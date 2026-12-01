@@ -1,0 +1,712 @@
+/* ============================================================
+   14. 功能抽屉（覆盖式，零布局占位）
+   ============================================================ */
+var DRAWER_KEYS = { hosts:'dr_hosts', snippets:'dr_snippets', runbooks:'dr_runbooks', audit:'dr_audit',
+  records:'dr_records', settings:'dr_settings', history:'dr_history', log:'dr_log', orch:'dr_orch' };
+var drawerOpen = null;
+
+function openDrawer(key){
+  closeMenu();
+  if(!DRAWER_KEYS[key]) return;
+  drawerOpen = key;
+  $('drawerTitle').textContent = t(DRAWER_KEYS[key]);
+  var body = $('drawerBody');
+  body.textContent = '';
+  var pane = el('div','dcontent');
+  body.appendChild(pane);
+  BUILDERS[key](pane);
+  $('drawer').hidden = false;
+  $('scrim').hidden = false;
+}
+function closeDrawer(){
+  drawerOpen = null;
+  $('drawer').hidden = true;
+  if($('palette').hidden && $('menu').hidden) $('scrim').hidden = true;
+}
+$('drawerClose').addEventListener('click', closeDrawer);
+
+function notice(pane, kind, text){
+  var n = el('div','notice ' + kind);
+  n.appendChild(svgIcon(kind==='err'||kind==='warn' ? 'M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z'
+    : 'M12 16v-4M12 8h.01M12 21a9 9 0 110-18 9 9 0 010 18z', 14));
+  n.appendChild(el('span',null, text));
+  pane.appendChild(n);
+  return n;
+}
+function swRow(pane, label, desc, checked, onChange){
+  var row = el('div','sw-row');
+  var main = el('div','sw-main');
+  main.appendChild(el('div','sw-l', label));
+  if(desc) main.appendChild(el('div','sw-d', desc));
+  row.appendChild(main);
+  var sw = el('button','switch');
+  sw.type = 'button';
+  sw.setAttribute('role','switch');
+  sw.setAttribute('aria-checked', checked ? 'true':'false');
+  sw.setAttribute('aria-label', label);
+  sw.appendChild(el('i'));
+  sw.addEventListener('click', function(){
+    var now = sw.getAttribute('aria-checked')!=='true';
+    sw.setAttribute('aria-checked', now ? 'true':'false');
+    if(onChange) onChange(now);
+  });
+  row.appendChild(sw);
+  pane.appendChild(row);
+  return sw;
+}
+function settingsGroup(pane, key, note, extra){
+  var card = el('div','rowcard');
+  var btn = el('button');
+  btn.type = 'button';
+  var main = el('div','row-main');
+  main.appendChild(el('div','row-title', t('settings_' + key)));
+  main.appendChild(el('div','row-sub', t('settings_' + key + '_sub')));
+  btn.appendChild(main);
+  btn.appendChild(el('span','chev','▾'));
+  card.appendChild(btn);
+  var detail = el('div','detail');
+  detail.hidden = true;
+  detail.appendChild(el('div','meta', note));
+  if(extra) extra(detail);
+  card.appendChild(detail);
+  btn.addEventListener('click', function(){
+    detail.hidden = !detail.hidden;
+    btn.lastChild.textContent = detail.hidden ? '▾' : '▴';
+  });
+  pane.appendChild(card);
+  return detail;
+}
+
+var BUILDERS = {
+  /* 主机管理 */
+  hosts: function(pane){
+    var search = el('input','search');
+    search.type = 'search';
+    search.placeholder = t('host_search');
+    search.setAttribute('aria-label', t('host_search'));
+    pane.appendChild(search);
+    var prodHead = el('div','group-head');
+    prodHead.appendChild(el('span',null, t('grp_prod')));
+    prodHead.appendChild(el('span','count-chip', t('grp_total',{n:HOSTS.filter(function(h){return h.group==='prod';}).length})));
+    pane.appendChild(prodHead);
+    var listBox = el('div');
+    listBox.style.display = 'flex';
+    listBox.style.flexDirection = 'column';
+    listBox.style.gap = '6px';
+    pane.appendChild(listBox);
+    var testHead = el('div','group-head');
+    testHead.appendChild(el('span',null, t('grp_test')));
+    testHead.appendChild(el('span','count-chip', t('grp_total',{n:HOSTS.filter(function(h){return h.group==='test';}).length})));
+    pane.appendChild(testHead);
+    var testBox = el('div');
+    testBox.style.display = 'flex';
+    testBox.style.flexDirection = 'column';
+    testBox.style.gap = '6px';
+    pane.appendChild(testBox);
+    var empty = el('div','empty', t('host_empty'));
+    empty.hidden = true;
+    pane.appendChild(empty);
+
+    function paint(){
+      var q = search.value.trim().toLowerCase();
+      var shown = 0;
+      for(var i=0;i<HOSTS.length;i++){
+        (function(h){
+          var hit = !q || (h.name + ' ' + h.ip + ' ' + h.os).toLowerCase().indexOf(q) >= 0;
+          if(hit) shown++;
+          var c = cardMap[h.id];
+          c.hidden = !hit;
+          /* 点与文字分开更新：直接写 .host-status 的 textContent 会连状态点一起清掉 */
+          c.querySelector('.host-status .st-lbl').textContent = statusLabel(h.st);
+          c.querySelector('.host-status .sd').style.background = statusColor(h.st);
+        })(HOSTS[i]);
+      }
+      empty.hidden = shown !== 0;
+    }
+    var cardMap = {};
+    for(var i=0;i<HOSTS.length;i++){
+      (function(h){
+        var c = el('button','host-card');
+        c.type = 'button';
+        c.style.setProperty('--bar', h.bar);
+        c.appendChild(el('span','avatar', h.av));
+        var meta = el('div','host-meta');
+        meta.appendChild(el('div','host-name', h.name));
+        meta.appendChild(el('div','host-ip', h.ip + ' · ' + h.os));
+        c.appendChild(meta);
+        var st = el('span','host-status');
+        var dot = el('span','sd');
+        dot.style.background = statusColor(h.st);
+        st.appendChild(dot);
+        st.appendChild(el('span','st-lbl', statusLabel(h.st)));
+        c.appendChild(st);
+        c.appendChild(el('span','chev','›'));
+        c.addEventListener('click', function(){
+          if(openTabs.indexOf(h.id) < 0) openTabs.push(h.id);
+          activateHost(h.id);
+          closeDrawer();
+          toast(t('conn_ok',{h:h.name}));
+        });
+        cardMap[h.id] = c;
+        (h.group==='prod' ? listBox : testBox).appendChild(c);
+      })(HOSTS[i]);
+    }
+    search.addEventListener('input', paint);
+    paint();
+  },
+
+  /* 快捷命令 */
+  snippets: function(pane){
+    notice(pane, 'info', t('snippet_note'));
+    for(var i=0;i<SNIPPETS.length;i++){
+      (function(s){
+        var card = el('div','rowcard');
+        var b = el('button');
+        b.type = 'button';
+        var main = el('div','row-main');
+        main.appendChild(el('div','row-title', ml(s.title)));
+        main.appendChild(el('div','row-sub mono-block', s.cmd));
+        b.appendChild(main);
+        b.appendChild(el('span','tagchip', ml(s.tag)));
+        card.appendChild(b);
+        b.addEventListener('click', function(){
+          insertCommand(s.cmd);
+          closeDrawer();
+        });
+        pane.appendChild(card);
+      })(SNIPPETS[i]);
+    }
+  },
+
+  /* 运维工作流 */
+  runbooks: function(pane){
+    notice(pane, 'info', t('runbook_note'));
+    for(var i=0;i<RUNBOOKS.length;i++){
+      (function(rb){
+        var card = el('div','rowcard');
+        var b = el('button');
+        b.type = 'button';
+        var main = el('div','row-main');
+        var ttl = el('div','row-title');
+        ttl.appendChild(document.createTextNode(ml(rb.title) + ' '));
+        ttl.appendChild(el('span','tagchip', t(rb.kind==='agent'?'rb_agent':'rb_cmd')));
+        main.appendChild(ttl);
+        main.appendChild(el('div','row-sub', t('rb_steps',{n:rb.steps.length}) + ' · ' + t('rb_last',{v:ml(rb.last)})));
+        b.appendChild(main);
+        b.appendChild(el('span','stchip ' + (rb.st==='ok'?'st-ok':rb.st==='warn'?'st-warn':'st-err'),
+          t(rb.st==='ok'?'st_completed':rb.st==='warn'?'st_running':'st_failed')));
+        card.appendChild(b);
+        var detail = el('div','detail');
+        detail.hidden = true;
+        var steps = el('div','steps');
+        for(var s=0;s<rb.steps.length;s++){
+          var row = el('div','step ' + rb.steps[s].s);
+          row.appendChild(el('span','ic', rb.steps[s].s==='done'?'✓':rb.steps[s].s==='fail'?'✗':rb.steps[s].s==='wait'?'◌':'○'));
+          row.appendChild(el('span',null, ml(rb.steps[s].k)));
+          steps.appendChild(row);
+        }
+        detail.appendChild(steps);
+        var foot = el('div','cmd-foot');
+        foot.style.padding = '2px 0 0';
+        var runBtn = el('button','mini-btn primary');
+        runBtn.type = 'button';
+        runBtn.textContent = t('builtin_run');
+        runBtn.addEventListener('click', function(){
+          closeDrawer();
+          runScenario(rb.kind==='agent' ? 'audit' : 'failure', ml(rb.title));
+        });
+        foot.appendChild(runBtn);
+        var ioBtn = el('button','mini-btn');
+        ioBtn.type = 'button';
+        ioBtn.textContent = t('builtin_import');
+        ioBtn.addEventListener('click', function(){ toast(t('builtin_import') + ' · YAML'); });
+        foot.appendChild(ioBtn);
+        detail.appendChild(foot);
+        card.appendChild(detail);
+        b.addEventListener('click', function(){ detail.hidden = !detail.hidden; });
+        pane.appendChild(card);
+      })(RUNBOOKS[i]);
+    }
+  },
+
+  /* 审计日志（命令台账） */
+  audit: function(pane){
+    notice(pane, 'info', t('audit_note'));
+    for(var i=0;i<AUDIT.length;i++){
+      var a = AUDIT[i];
+      var row = el('div','audit-row');
+      row.appendChild(el('span','audit-time', a.time));
+      row.appendChild(el('span','tagchip', a.host));
+      row.appendChild(el('span','audit-cmd', a.cmd));
+      var chip = el('span','exit-chip' + (a.exit ? ' bad' : ''));
+      chip.textContent = 'exit ' + a.exit;
+      row.appendChild(chip);
+      var cp = el('button','mini-btn');
+      cp.type = 'button';
+      cp.textContent = t('cmd_copy');
+      cp.addEventListener('click', function(cmd){ return function(){ insertCommand(cmd); closeDrawer(); }; }(a.cmd));
+      row.appendChild(cp);
+      pane.appendChild(row);
+    }
+  },
+
+  /* 变更台账 */
+  records: function(pane){
+    notice(pane, 'info', t('audit_note'));
+    var tbl = el('table','tbl');
+    var thead = document.createElement('thead');
+    var hr = document.createElement('tr');
+    [t('rec_col_time'), t('rec_col_host'), t('rec_col_type'), t('rec_col_target'), t('rec_col_st'), t('rec_col_act')].forEach(function(hh){
+      var th = document.createElement('th');
+      th.textContent = hh;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    tbl.appendChild(thead);
+    var tb = document.createElement('tbody');
+    for(var i=0;i<CHANGE_RECORDS.length;i++){
+      (function(r){
+        var tr = document.createElement('tr');
+        function td(txt, cls){
+          var d = document.createElement('td');
+          if(cls) d.className = cls;
+          d.textContent = txt;
+          tr.appendChild(d);
+          return d;
+        }
+        td(r.time);
+        td(r.host);
+        td(t(r.type==='install'?'chg_install':r.type==='config'?'chg_config':r.type==='service'?'chg_service':'chg_file'));
+        td(r.target);
+        var stTd = td('');
+        var chip = el('span','stchip ' + (r.st==='ok'?'st-ok':'st-err'));
+        chip.textContent = t(r.st==='ok'?'st_completed':'st_failed');
+        stTd.appendChild(chip);
+        var actTd = td('');
+        if(r.snap){
+          var b = el('button','mini-btn');
+          b.type = 'button';
+          b.textContent = t('chg_rollback_btn');
+          b.addEventListener('click', function(){ toast(t('toast_rolled',{v:r.snap})); });
+          actTd.appendChild(b);
+        } else {
+          actTd.textContent = '—';
+        }
+        tb.appendChild(tr);
+      })(CHANGE_RECORDS[i]);
+    }
+    tbl.appendChild(tb);
+    pane.appendChild(tbl);
+  },
+
+  /* 设置 */
+  settings: function(pane){
+    /* 外观 */
+    settingsGroup(pane, 'appearance', t('set_appearance_note'), function(d){
+      var chips = el('div','theme-chips');
+      function mk(label, pressed, on){
+        var b = el('button',null,label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', pressed ? 'true':'false');
+        b.addEventListener('click', function(){
+          var kids = chips.querySelectorAll('button');
+          for(var i=0;i<kids.length;i++) kids[i].setAttribute('aria-pressed','false');
+          b.setAttribute('aria-pressed','true');
+          on();
+        });
+        chips.appendChild(b);
+      }
+      mk(t('theme_dark'), state.theme==='dark', function(){ state.theme='dark'; applyTheme(); });
+      mk(t('theme_light'), state.theme==='light', function(){ state.theme='light'; applyTheme(); });
+      d.appendChild(chips);
+      var selWrap = el('div','group-head');
+      selWrap.appendChild(el('span',null, t('pal_palette')));
+      var sel = el('select','demo-select');
+      for(var i=0;i<TERMINAL_PALETTES.length;i++){
+        var o = document.createElement('option');
+        o.value = TERMINAL_PALETTES[i].id;
+        o.textContent = (lang==='zh'?TERMINAL_PALETTES[i].zh:TERMINAL_PALETTES[i].en) + (TERMINAL_PALETTES[i].hasLight?'':' *');
+        sel.appendChild(o);
+      }
+      sel.value = state.pal;
+      sel.addEventListener('change', function(){ state.pal = sel.value; applyTerminalPalette(); syncPaletteSelects(); });
+      selWrap.appendChild(sel);
+      d.appendChild(selWrap);
+      d.appendChild(el('div','meta', t('pal_note')));
+    });
+    /* AI 模型 */
+    settingsGroup(pane, 'ai', t('set_ai_note'), function(d){
+      var models = ['qwen3.8-flash-next High','Sonnet 4.6 High','GPT-5.2 High'];
+      for(var i=0;i<models.length;i++){
+        var row = el('div','sw-row');
+        var main = el('div','sw-main');
+        main.appendChild(el('div','sw-l', models[i]));
+        main.appendChild(el('div','sw-d', i===0 ? L('默认 · 带思考档位胶囊','Default · reasoning-effort chip in the header','既定 · 思考段階カプセル付き') : i===1 ? 'OpenAI-compatible' : L('本地部署 · OpenAI-compatible','Self-hosted · OpenAI-compatible','ローカル · OpenAI-compatible')));
+        row.appendChild(main);
+        (function(name, isDefault){
+          var b = el('button','mini-btn' + (isDefault?' primary':''));
+          b.type = 'button';
+          b.textContent = isDefault ? t('perm_auto') : t('sftp_open_in');
+          b.addEventListener('click', function(){
+            state.model = name;
+            var sel = $('modelSelect');
+            for(var k=0;k<sel.options.length;k++){ if(sel.options[k].text.indexOf(name)===0) sel.selectedIndex = k; }
+            $('modelChip').textContent = name;
+            $('permWrap').classList.toggle('p0', state.perm==='readonly');
+            toast(t('toast_model',{v:name}));
+          });
+          row.appendChild(b);
+        })(models[i], i===0);
+        d.appendChild(row);
+      }
+    });
+    /* Agent */
+    settingsGroup(pane, 'agent', t('set_agent_note'), function(d){
+      var sws = el('div','switches');
+      swRow(sws, t('m_ctx') + ' > 80%', L(
+        '自动压缩对话历史，保留操作单与退出码',
+        'Auto-compact history and keep sheets plus exit codes',
+        '履歴を自動圧縮し、操作チケットと終了コードは保持'), true);
+      swRow(sws, L('流式命令输出','Streaming command output','ストリーミング出力'), L(
+        '超出上限只保留末尾，避免上下文膨胀',
+        'Trim to the tail once the cap is hit so context never balloons',
+        '上限超過時は末尾のみ保持'), true);
+      d.appendChild(sws);
+    });
+    /* 安全 */
+    settingsGroup(pane, 'security', t('set_security_note'), function(d){
+      var tiers = [['perm_readonly','safe'],['perm_ask','warn'],['perm_auto','warn'],['perm_full','blocked']];
+      var tbl = el('table','tbl');
+      for(var i=0;i<tiers.length;i++){
+        var tr = document.createElement('tr');
+        var t1 = document.createElement('td'); t1.textContent = t(tiers[i][0]);
+        var t2 = document.createElement('td');
+        var chip = el('span','stchip ' + (tiers[i][1]==='safe'?'st-ok':tiers[i][1]==='warn'?'st-warn':'st-err'));
+        chip.textContent = t(tiers[i][1]==='safe'?'st_ready':tiers[i][1]==='warn'?'st_wait':'st_block');
+        t2.appendChild(chip);
+        tr.appendChild(t1); tr.appendChild(t2);
+        tbl.appendChild(tr);
+      }
+      d.appendChild(tbl);
+    });
+    /* MCP */
+    settingsGroup(pane, 'mcp', t('set_mcp_note'), function(d){
+      for(var i=0;i<MCP_SERVERS.length;i++){
+        var row = el('div','orch-row');
+        var dot = el('span','sd');
+        dot.style.background = MCP_SERVERS[i].ok ? 'var(--m-ok)' : 'var(--m-err)';
+        row.appendChild(dot);
+        row.appendChild(el('span',null, MCP_SERVERS[i].name));
+        row.appendChild(el('span','sp'));
+        row.appendChild(el('span','count-chip', MCP_SERVERS[i].ok ? t('st_online') : t('st_offline')));
+        d.appendChild(row);
+      }
+    });
+    /* 联网搜索 */
+    settingsGroup(pane, 'search', t('set_search_note'), function(d){
+      var url = el('input','search');
+      url.type = 'text';
+      url.value = 'https://search.internal.example/searxng';
+      url.setAttribute('aria-label','SearXNG');
+      d.appendChild(url);
+      var sws = el('div','switches');
+      swRow(sws, 'HTTP ' + L('代理','proxy','プロキシ'), L(
+        '仅搜索流量走代理','Only search traffic uses the proxy','検索トラフィックのみプロキシ'), false);
+      swRow(sws, L('结果注入回答','Inject results into answers','検索結果を回答に注入'), L(
+        '带来源链接，可点开原文','With source links you can open','出典リンク付きで原文を開けます'), true);
+      d.appendChild(sws);
+    });
+    /* 内部规范 */
+    settingsGroup(pane, 'rules', t('set_rules_note'), function(d){
+      d.appendChild(el('div','mono-block', L(
+        '1. 生产库禁止 DROP / TRUNCATE\n2. 变更必须先备份并写入台账\n3. 时区统一 Asia/Shanghai\n…',
+        '1. No DROP / TRUNCATE on production\n2. Back up and record every change\n3. Timezone is Asia/Shanghai\n…',
+        '1. 本番 DB で DROP / TRUNCATE 禁止\n2. 変更は必ずバックアップ後に台帳へ\n3. タイムゾーンは Asia/Shanghai\n…')));
+    });
+    /* 通知 */
+    settingsGroup(pane, 'notify', t('set_notify_note'), function(d){
+      var sws = el('div','switches');
+      swRow(sws, L('任务完成','Task completed','タスク完了'), L('系统通知','System notification','システム通知'), true);
+      swRow(sws, L('任务失败','Task failed','タスク失敗'), L('红色语义 + 保留操作单','Red semantics, sheet kept','赤のセマンティック + 操作チケット保持'), true);
+      d.appendChild(sws);
+    });
+  },
+
+  /* 会话历史 */
+  history: function(pane){
+    notice(pane, 'info', t('hist_note'));
+    for(var i=0;i<SESSIONS.length;i++){
+      (function(s){
+        var card = el('div','rowcard');
+        var b = el('button');
+        b.type = 'button';
+        var main = el('div','row-main');
+        var ttl = el('div','row-title');
+        ttl.appendChild(document.createTextNode(ml(s.title)));
+        if(s.cur) ttl.appendChild(el('span','count-chip', t('hist_cur')));
+        main.appendChild(ttl);
+        main.appendChild(el('div','row-sub', ml(s.time) + ' · ' + t('hist_msgs',{n:s.msgs})));
+        b.appendChild(main);
+        b.appendChild(el('span','stchip ' + (s.st==='run'?'st-run':s.st==='fail'?'st-err':'st-ok'),
+          t(s.st==='run'?'st_running':s.st==='fail'?'st_failed':'st_completed')));
+        b.addEventListener('click', function(){
+          closeDrawer();
+          toast(t('toast_history',{v:ml(s.title)}));
+        });
+        card.appendChild(b);
+        pane.appendChild(card);
+      })(SESSIONS[i]);
+    }
+  },
+
+  /* Agent 执行日志 */
+  log: function(pane){
+    notice(pane, 'info', t('log_note'));
+    for(var i=0;i<AGENT_LOG.length;i++){
+      var g = AGENT_LOG[i];
+      var row = el('div','audit-row');
+      row.appendChild(el('span','audit-time', g.t));
+      row.appendChild(el('span','tagchip', g.k));
+      row.appendChild(el('span','audit-cmd', ml(g.msg)));
+      pane.appendChild(row);
+    }
+  },
+
+  /* 多机编排 */
+  orch: function(pane){
+    notice(pane, 'info', t('orch_hint'));
+    var picks = [];
+    var hostBox = el('div');
+    for(var i=0;i<HOSTS.length;i++){
+      (function(h){
+        if(h.st==='offline') return;
+        var row = el('label','orch-row');
+        var cb = el('input');
+        cb.type = 'checkbox';
+        cb.checked = picks.length < 3 && h.group==='prod';
+        cb.addEventListener('change', function(){
+          state.orch = hostBox.querySelectorAll('input:checked').length > 0;
+          paintModeCapsule();
+        });
+        row.appendChild(cb);
+        var dot = el('span','sd');
+        dot.style.background = statusColor(h.st);
+        row.appendChild(dot);
+        row.appendChild(el('span',null, h.name));
+        row.appendChild(el('span','count-chip', statusLabel(h.st)));
+        hostBox.appendChild(row);
+        picks.push(cb);
+      })(HOSTS[i]);
+    }
+    pane.appendChild(hostBox);
+    var runBtn = el('button','mini-btn primary');
+    runBtn.type = 'button';
+    runBtn.style.alignSelf = 'flex-start';
+    runBtn.textContent = t('orch_run');
+    pane.appendChild(runBtn);
+    var tbl = el('table','matrix');
+    tbl.hidden = true;
+    pane.appendChild(tbl);
+    runBtn.addEventListener('click', function(){
+      var chosen = [];
+      var boxes = hostBox.querySelectorAll('input:checked');
+      for(var k=0;k<boxes.length;k++) chosen.push(boxes[k].parentNode.textContent.trim());
+      if(!chosen.length){ toast(t('toast_orch_off')); return; }
+      tbl.hidden = false;
+      tbl.textContent = '';
+      var hr = document.createElement('tr');
+      [t('orch_col_host'), t('orch_col_st'), t('orch_col_dur'), t('orch_col_out')].forEach(function(hh){
+        var th = document.createElement('th'); th.textContent = hh; hr.appendChild(th);
+      });
+      tbl.appendChild(hr);
+      for(var c=0;c<chosen.length;c++){
+        (function(name, idx){
+          var tr = document.createElement('tr');
+          var t1 = document.createElement('td'); t1.className='host'; t1.textContent = name;
+          var t2 = document.createElement('td');
+          var ok = idx !== 1;
+          var chip = el('span','stchip ' + (ok?'st-ok':'st-err'), ok ? 'exit 0' : 'exit 1');
+          t2.appendChild(chip);
+          var t3 = document.createElement('td'); t3.style.fontFamily='var(--font-code)'; t3.style.color='var(--m-gold)';
+          t3.textContent = (0.4 + idx*0.9).toFixed(1) + 's';
+          var t4 = document.createElement('td'); t4.className='sum';
+          t4.textContent = ml(ok ? 'zh:nginx active · /data 66%|en:nginx active · /data 66%|ja:nginx 稼働 · /data 66%'
+            : 'zh:worker 重启中，需人工确认|en:worker restarting, needs approval|ja:worker 再起動中、要確認');
+          tr.appendChild(t1); tr.appendChild(t2); tr.appendChild(t3); tr.appendChild(t4);
+          tbl.appendChild(tr);
+          later(function(){ tr.style.opacity = '1'; }, idx*160);
+        })(chosen[c], c);
+      }
+      var okCount = chosen.length - 1;
+      toast(t('orch_ok',{n:okCount, t:chosen.length}));
+      var retry = el('button','mini-btn');
+      retry.type = 'button';
+      retry.style.alignSelf = 'flex-start';
+      retry.textContent = t('orch_retry');
+      retry.addEventListener('click', function(){ toast(t('orch_retry')); });
+      pane.insertBefore(retry, tbl);
+    });
+  }
+};
+
+/* ============================================================
+   15. 命令面板（Ctrl+K，零布局占位）
+   ============================================================ */
+var PAL_ITEMS = [];
+function buildPaletteItems(){
+  PAL_ITEMS = [];
+  for(var i=0;i<HOSTS.length;i++){
+    (function(h){
+      PAL_ITEMS.push({ type:'ty_host', name:h.name, sub:h.ip + ' · ' + h.os + ' · ' + statusLabel(h.st),
+        run:function(){ if(openTabs.indexOf(h.id)<0) openTabs.push(h.id); activateHost(h.id); } });
+    })(HOSTS[i]);
+  }
+  for(var s=0;s<SNIPPETS.length;s++){
+    (function(sn){
+      PAL_ITEMS.push({ type:'ty_cmd', name:ml(sn.title), sub:sn.cmd,
+        run:function(){ insertCommand(sn.cmd); } });
+    })(SNIPPETS[s]);
+  }
+  for(var r=0;r<RUNBOOKS.length;r++){
+    (function(rb){
+      PAL_ITEMS.push({ type:'ty_flow', name:ml(rb.title), sub:t(rb.kind==='agent'?'rb_agent':'rb_cmd') + ' · ' + t('rb_steps',{n:rb.steps.length}),
+        run:function(){ openDrawer('runbooks'); } });
+    })(RUNBOOKS[r]);
+  }
+  for(var k=0;k<SCENARIO_KEYS.length;k++){
+    (function(key){
+      PAL_ITEMS.push({ type:'ty_flow', name:t('sc_'+key), sub:t('scenario'),
+        run:function(){ openAi(); runScenario(key); } });
+    })(SCENARIO_KEYS[k]);
+  }
+  var pages = ['hosts','snippets','runbooks','audit','records','settings','history','log','orch'];
+  for(var p=0;p<pages.length;p++){
+    (function(pg){
+      PAL_ITEMS.push({ type:'ty_page', name:t(DRAWER_KEYS[pg]), sub:t('drawer_note'),
+        run:function(){ openDrawer(pg); } });
+    })(pages[p]);
+  }
+  PAL_ITEMS.push({ type:'ty_act', name:t('mn_focus'), sub:t('mn_cycle_ms'), run:function(){ setFocus(!state.focus); } });
+  PAL_ITEMS.push({ type:'ty_act', name:t('mn_cycle'), sub:t('mn_cycle_ms'), run:function(){ cycleMode(); } });
+  PAL_ITEMS.push({ type:'ty_act', name:t('mn_sftp'), sub:t('mn_sftp_ms'), run:function(){ setSftp(!state.sftp); } });
+  PAL_ITEMS.push({ type:'ty_act', name:t('mn_monitor'), sub:t(state.monOn?'toast_monitor_off':'toast_monitor_on'), run:function(){ toggleMonitor(); } });
+  PAL_ITEMS.push({ type:'ty_act', name:t('theme_dark') + ' / ' + t('theme_light'), sub:t('settings_appearance'), run:function(){ state.theme = state.theme==='dark'?'light':'dark'; applyTheme(); } });
+}
+var palIdx = 0, palShown = [];
+function openPalette(){
+  buildPaletteItems();
+  $('palette').hidden = false;
+  $('scrim').hidden = false;
+  closeMenu();
+  $('drawer').hidden = true;
+  var inp = $('palInput');
+  inp.value = '';
+  renderPalette('');
+  setTimeout(function(){ inp.focus(); }, 20);
+}
+function closePalette(){
+  $('palette').hidden = true;
+  if($('menu').hidden && $('drawer').hidden) $('scrim').hidden = true;
+}
+function renderPalette(q){
+  q = q.trim().toLowerCase();
+  palShown = PAL_ITEMS.filter(function(it){
+    if(!q) return true;
+    var hay = (t(it.type) + ' ' + it.name + ' ' + it.sub).toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }).slice(0, 40);
+  palIdx = 0;
+  var list = $('palList');
+  list.textContent = '';
+  for(var i=0;i<palShown.length;i++){
+    (function(it, i){
+      var b = el('button','pal-item');
+      b.type = 'button';
+      b.setAttribute('role','option');
+      b.setAttribute('aria-selected', i===0 ? 'true':'false');
+      b.appendChild(el('span','pal-type', t(it.type)));
+      b.appendChild(el('span','pal-name', it.name));
+      b.appendChild(el('span','pal-sub', it.sub));
+      b.addEventListener('click', function(){ fire(it); });
+      b.addEventListener('mousemove', function(){ selectPal(i); });
+      list.appendChild(b);
+    })(palShown[i], i);
+  }
+  $('palEmpty').hidden = palShown.length !== 0;
+}
+function selectPal(i){
+  var kids = $('palList').children;
+  if(!kids.length) return;
+  palIdx = (i + kids.length) % kids.length;
+  for(var k=0;k<kids.length;k++) kids[k].setAttribute('aria-selected', k===palIdx ? 'true':'false');
+  kids[palIdx].scrollIntoView({ block:'nearest' });
+}
+function fire(it){
+  closePalette();
+  it.run();
+}
+$('palInput').addEventListener('input', function(){ renderPalette(this.value); });
+/* 键盘导航挂在 document 上：只要面板开着就生效，不依赖输入框是否已拿到焦点 */
+document.addEventListener('keydown', function(e){
+  if($('palette').hidden) return;
+  if(e.key==='ArrowDown'){ e.preventDefault(); selectPal(palIdx+1); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); selectPal(palIdx-1); }
+  else if(e.key==='Enter'){ e.preventDefault(); if(palShown[palIdx]) fire(palShown[palIdx]); }
+  else if(e.key==='Escape'){ e.preventDefault(); closePalette(); }
+});
+$('palBtn').addEventListener('click', function(){ $('palette').hidden ? openPalette() : closePalette(); });
+
+/* ============================================================
+   16. 功能菜单（网格图标）
+   ============================================================ */
+var MENU_ICONS = {
+  hosts:'M4 6h16M4 12h16M4 18h10', snippets:'M8 6L3 12l5 6M16 6l5 6-5 6M13 4l-2 16',
+  runbooks:'M13 2L4 14h6l-1 8 9-12h-6z', audit:'M9 6h11M9 12h11M9 18h11M4 5.5l1 1 2-2',
+  records:'M4 5h16v14H4zM4 10h16M9 10v9', settings:'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 01-.2 1.6l2 1.6-2 3.4-2.4-1a7 7 0 01-2.7 1.6L13.3 21h-2.6l-.4-2.4a7 7 0 01-2.7-1.6l-2.4 1-2-3.4 2-1.6A7 7 0 015 12a7 7 0 01.2-1.6l-2-1.6 2-3.4 2.4 1a7 7 0 012.7-1.6L10.7 3h2.6l.4 2.4a7 7 0 012.7 1.6l2.4-1 2 3.4-2 1.6c.1.5.2 1 .2 1.6z',
+  focus:'M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3',
+  cycle:'M4 8h13l-3-3M20 16H7l3 3', sftp:'M3 7a2 2 0 012-2h5l2 3h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z',
+  monitor:'M3 12h4l3-8 4 16 3-8h4', history:'M12 8v4l2.5 2.5M12 4a8 8 0 110 16 8 8 0 010-16z'
+};
+function buildMenu(){
+  var menu = $('menu');
+  menu.textContent = '';
+  var g1 = el('div','menu-group', t('menu_group1'));
+  menu.appendChild(g1);
+  function item(key, icon, label, sub, run){
+    var b = el('button');
+    b.type = 'button';
+    b.setAttribute('role','menuitem');
+    b.appendChild(svgIcon(MENU_ICONS[icon], 14));
+    b.appendChild(el('span','mn', label));
+    if(sub) b.appendChild(el('span','ms', sub));
+    b.addEventListener('click', function(){ closeMenu(); run(); });
+    menu.appendChild(b);
+  }
+  item('hosts','hosts', t('mn_hosts'), t('mn_hosts_ms',{n:HOSTS.length}), function(){ openDrawer('hosts'); });
+  item('snippets','snippets', t('mn_snippets'), t('mn_snippets_ms',{n:SNIPPETS.length}), function(){ openDrawer('snippets'); });
+  item('runbooks','runbooks', t('mn_runbooks'), t('mn_runbooks_ms',{n:RUNBOOKS.length}), function(){ openDrawer('runbooks'); });
+  item('audit','audit', t('mn_audit'), t('mn_audit_ms',{n:AUDIT.length}), function(){ openDrawer('audit'); });
+  item('records','records', t('mn_records'), t('mn_records_ms'), function(){ openDrawer('records'); });
+  item('history','history', t('dr_history'), t('mn_hosts_ms',{n:SESSIONS.length}), function(){ openDrawer('history'); });
+  item('settings','settings', t('mn_settings'), t('mn_settings_ms'), function(){ openDrawer('settings'); });
+  menu.appendChild(el('div','menu-group', t('menu_group2')));
+  item('focus','focus', t('mn_focus'), state.focus ? t('focus_off') : t('focus_on'), function(){ setFocus(!state.focus); });
+  item('cycle','cycle', t('mn_cycle'), t('mn_cycle_ms'), function(){ cycleMode(); });
+  item('sftp','sftp', t('mn_sftp'), t('mn_sftp_ms'), function(){ setSftp(!state.sftp); });
+  item('monitor','monitor', t('mn_monitor'), state.monOn ? t('toast_monitor_off') : t('toast_monitor_on'), function(){ toggleMonitor(); });
+}
+function openMenu(){
+  buildMenu();
+  $('menu').hidden = false;
+  $('scrim').hidden = false;
+  $('drawer').hidden = true;
+  closePalette();
+  $('menuBtn').setAttribute('aria-expanded','true');
+}
+function closeMenu(){
+  $('menu').hidden = true;
+  $('menuBtn').setAttribute('aria-expanded','false');
+  if($('palette').hidden && $('drawer').hidden) $('scrim').hidden = true;
+}
+$('menuBtn').addEventListener('click', function(){ $('menu').hidden ? openMenu() : closeMenu(); });
+$('scrim').addEventListener('click', function(){ closePalette(); closeMenu(); closeDrawer(); });

@@ -1,0 +1,427 @@
+/* ============================================================
+   4. 状态
+   ============================================================ */
+var shell = $('shell');
+var state = {
+  theme:'dark', pal:'default', mode:'m-right', focus:false, sftp:false,
+  host:'web-01', aiOn:true, monOn:true, perm:'ask', model:'qwen3.8-flash-next High',
+  web:false, orch:false, running:false, sortKey:'name', sortAsc:true
+};
+var MODE_ORDER = ['m-right','m-bottom','m-overlay'];
+var MODE_KEYS = { 'm-right':'st_right', 'm-bottom':'st_bottom', 'm-overlay':'st_overlay' };
+
+/* ============================================================
+   5. 主题 / 终端配色（8 套预设，与 terminal_themes.dart 同步）
+   ============================================================ */
+function paletteOf(){
+  var p = TERMINAL_PALETTES[0];
+  for(var i=0;i<TERMINAL_PALETTES.length;i++){ if(TERMINAL_PALETTES[i].id===state.pal) p = TERMINAL_PALETTES[i]; }
+  var t = state.theme==='light' ? (p.light || TERMINAL_PALETTES[0].light) : p.dark;
+  return { def:p, theme:t, fellBack: state.theme==='light' && !p.light };
+}
+function applyTerminalPalette(){
+  var r = paletteOf();
+  var keys = ['bg','fg','red','green','yellow','blue','magenta','cyan','white'];
+  for(var i=0;i<keys.length;i++) shell.style.setProperty('--t-'+keys[i], r.theme[keys[i]]);
+  shell.style.setProperty('--t-cursor', r.theme.cyan);
+  var sel = $('palSel');
+  if(sel) sel.value = r.def.id;
+  announce();
+  drawSpark();
+}
+function applyTheme(){
+  shell.setAttribute('data-theme', state.theme);
+  var btns = document.querySelectorAll('[data-theme-btn]');
+  for(var i=0;i<btns.length;i++) btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-theme-btn')===state.theme ? 'true':'false');
+  applyTerminalPalette();
+}
+function buildPaletteSelect(){
+  var sel = $('palSel');
+  sel.textContent = '';
+  for(var i=0;i<TERMINAL_PALETTES.length;i++){
+    var p = TERMINAL_PALETTES[i];
+    var o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = (lang==='zh'?p.zh:p.en) + (p.hasLight ? '' : ' *');
+    o.title = p.hasLight ? t('pal_palette') : t('pal_note');
+    sel.appendChild(o);
+  }
+  sel.value = state.pal;
+}
+
+/* ============================================================
+   6. 布局：AI 三态 + SFTP 正交 + 专注模式
+   ============================================================ */
+function sftpPos(){
+  var aiRight = state.mode==='m-right' && state.aiOn && !state.focus;
+  return aiRight ? 'bottom' : 'right';
+}
+function applyLayout(){
+  shell.classList.toggle('m-right', state.mode==='m-right');
+  shell.classList.toggle('m-bottom', state.mode==='m-bottom');
+  shell.classList.toggle('m-overlay', state.mode==='m-overlay');
+  shell.classList.toggle('ai-off', !state.aiOn);
+  shell.classList.toggle('focus', state.focus);
+  shell.classList.toggle('sftp-on', state.sftp && !state.focus);
+  var pos = sftpPos();
+  shell.classList.toggle('sftp-right', state.sftp && !state.focus && pos==='right');
+  shell.classList.toggle('sftp-bottom', state.sftp && !state.focus && pos==='bottom');
+  shell.classList.toggle('orch', state.orch);
+  var modeBtns = document.querySelectorAll('[data-mode]');
+  for(var i=0;i<modeBtns.length;i++) modeBtns[i].setAttribute('aria-pressed', modeBtns[i].getAttribute('data-mode')===state.mode?'true':'false');
+  $('aiToggle').setAttribute('aria-pressed', state.aiOn?'true':'false');
+  $('sftpToggle').setAttribute('aria-pressed', state.sftp?'true':'false');
+  var sc = $('sftpControl');
+  sc.setAttribute('aria-pressed', state.sftp?'true':'false');
+  sc.textContent = state.sftp ? t('sftp_close') : t('sftp_open');
+  var fb = $('focusBtn');
+  fb.setAttribute('aria-pressed', state.focus?'true':'false');
+  fb.textContent = state.focus ? t('focus_off') : t('focus_on');
+  renderMonitor();
+  announce();
+  setTimeout(updateLedger, 0);
+}
+function setMode(m){ state.mode = m; applyLayout(); toast(t('toast_ai_pos',{v:t(MODE_KEYS[m])})); }
+function cycleMode(){ setMode(MODE_ORDER[(MODE_ORDER.indexOf(state.mode)+1)%MODE_ORDER.length]); }
+function setFocus(on){
+  state.focus = on;
+  applyLayout();
+  toast(on ? t('toast_focus_on') : t('toast_focus_off'));
+}
+function setSftp(on){ state.sftp = on; applyLayout(); }
+function announce(){
+  var p = paletteOf();
+  $('statusText').textContent = t('layout_st', {
+    mode: state.focus ? t('st_focus') : t(MODE_KEYS[state.mode]),
+    sftp: (state.sftp && !state.focus) ? t(sftpPos()==='bottom' ? 'st_sftp_bottom' : 'st_sftp_right') : '',
+    theme: state.theme==='dark' ? t('st_dark') : t('st_light'),
+    pal: lang==='zh'?p.def.zh:p.def.en,
+    fb: p.fellBack ? t('st_fallback') : ''
+  });
+}
+
+/* 终端空间账本：随面板位置与窗口实时变化 */
+var charW = 7.5, lineH = 21;
+function measureChar(){
+  try{
+    var term = $('term');
+    var ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = getComputedStyle(term).font;
+    var w = ctx.measureText('MMMMMMMMMM').width / 10;
+    if(w>3 && w<20) charW = w;
+    var lh = parseFloat(getComputedStyle(term).lineHeight);
+    if(lh>12 && lh<40) lineH = lh;
+  }catch(e){}
+}
+function updateLedger(){
+  var term = $('term');
+  var px = Math.max(0, term.clientWidth - 28);
+  var py = Math.max(0, term.clientHeight - 24);
+  $('ledger').textContent = t('ledger_txt', { w:px, c:Math.floor(px/charW), r:Math.floor(py/lineH) });
+}
+if(typeof ResizeObserver !== 'undefined'){
+  new ResizeObserver(function(){ updateLedger(); }).observe(document.getElementById('term'));
+}
+window.addEventListener('resize', updateLedger);
+
+/* ============================================================
+   7. Toast
+   ============================================================ */
+var toastTimer = null;
+function toast(msg){
+  var n = $('toast');
+  n.textContent = msg;
+  n.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ n.classList.remove('show'); }, 2600);
+}
+
+/* ============================================================
+   8. 服务器标签
+   ============================================================ */
+var openTabs = ['web-01','db-01','cache-01'];
+function hostById(id){ for(var i=0;i<HOSTS.length;i++) if(HOSTS[i].id===id) return HOSTS[i]; return HOSTS[0]; }
+function statusColor(st){ return st==='online' ? 'var(--m-ok)' : st==='high' ? 'var(--m-warn)' : 'var(--m-muted)'; }
+function statusLabel(st){ return t(st==='online'?'st_online':st==='high'?'st_highload':'st_offline'); }
+function renderTabs(){
+  var box = $('tabs');
+  box.textContent = '';
+  for(var i=0;i<openTabs.length;i++){
+    (function(id){
+      var h = hostById(id);
+      var b = el('button','tab');
+      b.type = 'button';
+      b.setAttribute('data-host', id);
+      b.setAttribute('aria-pressed', id===state.host ? 'true':'false');
+      var dot = el('span','sd'); dot.style.background = statusColor(h.st);
+      b.appendChild(dot);
+      b.appendChild(document.createTextNode(h.name));
+      if(openTabs.length>1){
+        var x = el('span','tabx');
+        x.setAttribute('role','button');
+        x.setAttribute('aria-label','close');
+        x.appendChild(svgIcon('M6 6l12 12M18 6L6 18',11));
+        x.addEventListener('click', function(ev){
+          ev.stopPropagation();
+          openTabs = openTabs.filter(function(v){ return v!==id; });
+          if(state.host===id) activateHost(openTabs[0]);
+          else renderTabs();
+        });
+        b.appendChild(x);
+      }
+      b.addEventListener('click', function(){ activateHost(id); });
+      box.appendChild(b);
+    })(openTabs[i]);
+  }
+  $('tabAdd').disabled = openTabs.length >= 5;
+}
+function activateHost(id){
+  if(!id) return;
+  state.host = id;
+  var h = hostById(id);
+  renderTabs();
+  $('connText').textContent = h.st==='offline' ? t('conn_err') : t('conn_ok',{h:h.name});
+  $('connChip').classList.toggle('err', h.st==='offline');
+  $('sftpHost').textContent = h.name;
+  sftpPath = '/var/www'; sftpStack = []; sftpSel = null; closeEditor();
+  renderTerminal();
+  renderMonitor();
+  sftpRender();
+}
+$('tabAdd').addEventListener('click', function(){
+  var next = null;
+  for(var i=0;i<HOSTS.length;i++){ if(openTabs.indexOf(HOSTS[i].id)<0){ next = HOSTS[i].id; break; } }
+  if(!next) return;
+  openTabs.push(next);
+  activateHost(next);
+});
+/* 连接胶囊：断线 → 自动重连（对应 1.5.3 的半开断连秒级发现 + 任务续跑） */
+$('connChip').style.cursor = 'pointer';
+$('connChip').addEventListener('click', function(){
+  var h = hostById(state.host);
+  if(h.st!=='offline'){ toast(t('conn_ok',{h:h.name})); return; }
+  $('connText').textContent = t('conn_reconnecting');
+  $('connChip').classList.remove('err');
+  setTimeout(function(){
+    h.st = 'online';
+    $('connText').textContent = t('conn_ok',{h:h.name});
+    renderTabs(); renderTerminal(); renderMonitor(); sftpRender();
+    toast(t('toast_reconnect'));
+  }, 1400);
+});
+
+/* ============================================================
+   9. 终端（c: 命令回显 / o: 输出行）
+   ============================================================ */
+var TERM_SCRIPTS = {
+  'web-01': [
+    {c:'kubectl get pods -n production -o wide'},
+    {o:'NAME                      READY   STATUS    RESTARTS   AGE    IP            NODE', k:'t-dim'},
+    {o:'nginx-7d9f8b6c5-x2v4k     1/1     Running     0        3d2h   10.244.1.17   node-02'},
+    {o:'api-6c5f9d8b7-qw8zt       1/1     Running     1        5d     10.244.2.31   node-01'},
+    {o:'worker-5b8c7d6f9-k4m2n    0/1     Pending     0        12m    <none>        <none>', k:'t-yellow'},
+    {o:''},
+    {c:'df -h /data && systemctl is-active nginx'},
+    {o:'/dev/vdb1       200G  132G  68G  66% /data', k:'t-yellow'},
+    {o:'active', k:'t-green'},
+    {o:''}
+  ],
+  'web-02': [
+    {c:'sudo nginx -t && ss -tlnp | head -3'},
+    {o:'nginx: the configuration file /etc/nginx/nginx.conf syntax is ok', k:'t-green'},
+    {o:'nginx: configuration file /etc/nginx/nginx.conf test is successful', k:'t-green'},
+    {o:'State  Recv-Q Send-Q  Local Address:Port  Process', k:'t-dim'},
+    {o:'LISTEN 0      511     0.0.0.0:443   users:(("nginx",pid=1284,fd=6))'},
+    {o:''}
+  ],
+  'db-01': [
+    {c:'mysql -N -e "SELECT COUNT(*) FROM information_schema.processlist"'},
+    {o:'37'},
+    {o:''},
+    {c:'uptime'},
+    {o:' 12:04:11 up 41 days,  3:22,  2 users,  load average: 6.42, 5.98, 5.11', k:'t-yellow'},
+    {o:''}
+  ],
+  'cache-01': [
+    {c:'redis-cli info stats | grep -E "instantaneous|keyspace_hits"'},
+    {o:'instantaneous_ops_per_sec:18422'},
+    {o:'keyspace_hits:8824310'},
+    {o:''},
+    {c:'redis-cli --latency -i 1        # 交互式命令，Ctrl+C 退出', k:'t-dim'},
+    {o:'       1234 0.11 0.12 0.98 1234'},
+    {o:''}
+  ],
+  'staging-01': [
+    {c:'ssh staging-01'},
+    {o:'ssh: connect to host 10.0.2.31 port 22: Connection timed out', k:'t-red'},
+    {o:''},
+    {o:'# 1.5.3：半开断连秒级发现，任务不再干等到超时；点连接胶囊可续跑', k:'t-dim'}
+  ]
+};
+function renderTerminal(){
+  var term = $('term');
+  term.textContent = '';
+  var script = TERM_SCRIPTS[state.host] || [];
+  for(var i=0;i<script.length;i++){
+    var item = script[i];
+    if(item.c !== undefined){
+      var h = hostById(state.host);
+      var ln = el('div','ln');
+      ln.appendChild(el('span','t-green','keiskei@'+h.name));
+      ln.appendChild(el('span','t-dim',':'));
+      ln.appendChild(el('span','t-blue','~'));
+      ln.appendChild(el('span','t-dim','$ '));
+      var body = el('span', item.k||null, item.c);
+      ln.appendChild(body);
+      term.appendChild(ln);
+    } else {
+      var o = el('div','ln');
+      if(item.k) o.className = 'ln ' + item.k;
+      o.textContent = item.o === '' ? ' ' : item.o;
+      term.appendChild(o);
+    }
+  }
+  appendCursor();
+  term.scrollTop = term.scrollHeight;
+}
+function appendCursor(){
+  var term = $('term');
+  var cur = el('div','ln');
+  cur.id = 'cursorLine';
+  var h = hostById(state.host);
+  cur.appendChild(el('span','t-green','keiskei@'+h.name));
+  cur.appendChild(el('span','t-dim',':'));
+  cur.appendChild(el('span','t-blue','~'));
+  cur.appendChild(el('span','t-dim','$ '));
+  cur.appendChild(el('span','cursor'));
+  term.appendChild(cur);
+}
+/* 命令插入终端（命令面板 / 快捷命令 / 卡片「复制后执行」） */
+function insertCommand(cmd){
+  var term = $('term');
+  var cur = $('cursorLine');
+  var h = hostById(state.host);
+  var ln = el('div','ln');
+  ln.appendChild(el('span','t-green','keiskei@'+h.name));
+  ln.appendChild(el('span','t-dim',':'));
+  ln.appendChild(el('span','t-blue','~'));
+  ln.appendChild(el('span','t-dim','$ ' + cmd));
+  term.insertBefore(ln, cur);
+  var demo = el('div','ln t-dim');
+  demo.textContent = lang==='zh' ? '（样式演示：真实终端在此流式输出）'
+    : lang==='ja' ? '（デモ：実端末ならここにストリーミング出力）'
+    : '(style demo — the real terminal streams output here)';
+  term.insertBefore(demo, cur);
+  while(term.children.length > 40) term.removeChild(term.firstChild);
+  term.scrollTop = term.scrollHeight;
+  toast(t('toast_insert',{v:cmd}));
+}
+
+/* ============================================================
+   10. 监控条
+   ============================================================ */
+var MON = { cpu:23, mem:61, up:1.2, down:3.4, disk:66, load:0.42, uptime:3556920, users:2 };
+var sparkData = [];
+(function(){ var v = 22; for(var i=0;i<24;i++){ v = Math.max(6, Math.min(92, v + (Math.random()*16-8))); sparkData.push(v); } })();
+function drawSpark(){
+  var box = $('sparkBox');
+  if(!box) return;
+  var w = 52, h = 16;
+  box.textContent = '';
+  var s = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.setAttribute('viewBox','0 0 '+w+' '+h);
+  s.setAttribute('width', String(w)); s.setAttribute('height', String(h));
+  s.setAttribute('class','spark');
+  var pts = sparkData.map(function(v,i){ return (i/(sparkData.length-1)*w).toFixed(1) + ',' + (h - v/100*h).toFixed(1); }).join(' ');
+  var poly = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+  poly.setAttribute('points', pts);
+  poly.setAttribute('fill','none');
+  poly.setAttribute('stroke', MON.cpu>85 ? 'var(--m-err)' : 'var(--m-brand)');
+  poly.setAttribute('stroke-width','1.4');
+  s.appendChild(poly);
+  box.appendChild(s);
+}
+function monItem(label, value, barEl){
+  var n = el('span','mon');
+  n.appendChild(el('span',null,label+' '));
+  n.appendChild(el('b',null,value));
+  if(barEl) n.appendChild(barEl);
+  return n;
+}
+function bar(widthPct, hot){
+  var b = el('span','bar' + (hot?' hot':''));
+  var i = el('i');
+  i.style.width = widthPct + '%';
+  b.appendChild(i);
+  return b;
+}
+function renderMonitor(){
+  var m = $('monitor');
+  if(!m) return;
+  if(!state.monOn || state.focus){ m.hidden = true; return; }
+  m.hidden = false;
+  var pop = $('monPop');
+  m.textContent = '';
+  var h = hostById(state.host);
+  var off = h.st==='offline';
+  m.appendChild(monItem(t('mon_cpu'), off?'—':MON.cpu+'%', off?null:(function(){ var n=document.createDocumentFragment(); n.appendChild(bar(MON.cpu, MON.cpu>85)); var sb=el('span',null,''); sb.id='sparkBox'; n.appendChild(sb); return n; })()));
+  m.appendChild(monItem(t('mon_mem'), off?'—':MON.mem+'% · '+(MON.mem*0.16).toFixed(1)+'/16 GiB', off?null:bar(MON.mem)));
+  m.appendChild(monItem(t('mon_up'), off?'—':MON.up.toFixed(1)+' MB/s'));
+  m.appendChild(monItem(t('mon_down'), off?'—':MON.down.toFixed(1)+' MB/s'));
+  m.appendChild(monItem(t('mon_disk'), off?'—':MON.disk+'%', off?null:bar(MON.disk, MON.disk>85)));
+  m.appendChild(monItem(t('mon_uptime'), off?'—':fmtUptime(MON.uptime)));
+  m.appendChild(monItem(t('mon_load'), off?'—':MON.load.toFixed(2)));
+  var act = el('button','mon');
+  act.type = 'button';
+  act.style.border = '1px solid var(--m-border)';
+  act.appendChild(svgIcon('M4 18h6M14 18h6M4 12h10M4 6h4M16 6h4',12));
+  act.appendChild(el('span',null,' '+t('mon_detail_cpu')));
+  act.addEventListener('click', function(ev){ ev.stopPropagation(); toggleMonPop(); });
+  m.appendChild(act);
+  if(pop && !pop.hidden) m.appendChild(pop);
+  drawSpark();
+}
+function toggleMonPop(){
+  var pop = $('monPop');
+  if(pop && !pop.hidden){ pop.hidden = true; return; }
+  if(!pop){ pop = el('div','mon-pop'); pop.id = 'monPop'; $('monitor').appendChild(pop); }
+  var h = hostById(state.host);
+  pop.textContent = '';
+  pop.appendChild(el('h4',null, t('mon_detail_cpu') + ' · ' + h.name));
+  var tbl = document.createElement('table');
+  var rows = [
+    [t('mon_cpu'), MON.cpu + '%'],
+    [t('mon_load'), MON.load.toFixed(2) + ' / ' + (MON.load*1.18).toFixed(2) + ' / ' + (MON.load*0.92).toFixed(2)],
+    [t('mon_mem'), (MON.mem*0.16).toFixed(1) + ' / 16.0 GiB'],
+    ['iowait / steal', '1.1% / 0.4%'],
+    [t('mon_uptime'), fmtUptime(MON.uptime)],
+    [t('mon_pop_users'), String(MON.users)]
+  ];
+  for(var i=0;i<rows.length;i++){
+    var tr = document.createElement('tr');
+    var td1 = document.createElement('td'); td1.textContent = rows[i][0];
+    var td2 = document.createElement('td'); td2.textContent = rows[i][1];
+    tr.appendChild(td1); tr.appendChild(td2);
+    tbl.appendChild(tr);
+  }
+  pop.appendChild(tbl);
+  pop.appendChild(el('span','muted', t('mon_collect')));
+  pop.hidden = false;
+}
+document.addEventListener('click', function(e){
+  var pop = $('monPop');
+  if(pop && !pop.hidden && !pop.contains(e.target)) pop.hidden = true;
+});
+/* 指标实时抖动 */
+setInterval(function(){
+  if(document.hidden) return;
+  if(hostById(state.host).st==='offline') return;
+  MON.cpu = Math.round(Math.max(4, Math.min(96, MON.cpu + (Math.random()*10-5))));
+  MON.mem = Math.round(Math.max(30, Math.min(92, MON.mem + (Math.random()*4-2))));
+  MON.up = Math.max(0.1, MON.up + (Math.random()*0.8-0.4));
+  MON.down = Math.max(0.2, MON.down + (Math.random()*1.2-0.6));
+  MON.load = Math.max(0.05, MON.load + (Math.random()*0.2-0.1));
+  MON.uptime += 2;
+  sparkData.push(MON.cpu); if(sparkData.length>24) sparkData.shift();
+  renderMonitor();
+}, 2000);

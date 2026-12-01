@@ -1,0 +1,331 @@
+
+<!-- 新功能 -->
+<section class="sec" id="new">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow" data-i18n="new_eye">v1.5.1 – v1.5.3</span>
+      <h2 class="sec-title" data-i18n="new_t">这一轮，全花在「看得懂、断得起」上</h2>
+      <p class="sec-desc" data-i18n="new_d">Agent 一次任务要等几十条命令，最可怕的从来不是命令失败，而是链路静默失效——体感就是卡住干等到超时。</p>
+    </div>
+    <div class="nf reveal">
+      <div class="nf-card" style="--bar:var(--brand)">
+        <span class="ver">v1.5.3</span>
+        <h3 data-i18n="nf1_t">半开断连秒级发现</h3>
+        <p data-i18n="nf1_d">NAT 悄悄回收映射、服务器掉电时客户端收不到 FIN/RST，旧探活写的是即发即忘的 PTY 换行，永远不会抛错。现在改由活性看门狗接管：输出静默达阈值才发传输层 ping，自带超时、连续 2 次失败才判死，如实以「已断连」收尾。</p>
+      </div>
+      <div class="nf-card" style="--bar:var(--brand)">
+        <span class="ver">v1.5.3</span>
+        <h3 data-i18n="nf2_t">任务跑一半也能重连续跑</h3>
+        <p data-i18n="nf2_d">重连不再被「任务运行中」一口拒掉，改成只换执行器、不碰任务与终端视图；退避窗口 7s 拉到 63s 覆盖对端重启。重连成功后放宽连续失败预算，并注入一次性「新会话状态已丢失」提示，防止盲目重跑非幂等命令。</p>
+      </div>
+      <div class="nf-card" style="--bar:var(--brand)">
+        <span class="ver">v1.5.3</span>
+        <h3 data-i18n="nf3_t">命令卡知道自己在跑</h3>
+        <p data-i18n="nf3_d">以前引擎执行一条 25 秒的命令，卡片一直挂着「可执行」。运行信号改由任务阶段推导，头部换成「执行中」+ 进度圈 + 秒级刷新的已用时间（12s / 3m05s），且从真正开始执行那一刻算起，不把等待确认的时间混进耗时。</p>
+      </div>
+      <div class="nf-card" style="--bar:var(--gold)">
+        <span class="ver">v1.5.3</span>
+        <h3 data-i18n="nf4_t">会话标题看得出了</h3>
+        <p data-i18n="nf4_d">占位标题从 20 字扩到诉求前 50 字，历史列表按 60 字两行展示；首轮结束后由 AI 自动命名，你改过名的会话永不再覆盖。连接配置也不再骗人：超时滑杆真正生效，并中和 TMOUT 空闲登出。</p>
+      </div>
+      <div class="nf-card" style="--bar:var(--ok)">
+        <span class="ver">v1.5.2</span>
+        <h3 data-i18n="nf5_t">引擎分层 + 门禁学会 Windows</h3>
+        <p data-i18n="nf5_d">单文件引擎拆成各自带单测的分层（解析 / 事件 / 历史策略 / 提示词 / 终态守卫 / 命令执行 / 工具编排）；只读档现在能拦下 Set-Content、Out-File、Remove-Item，并在分级前剥离 powershell -Command 包装。约 200 处硬编码色改为主题令牌，浅色主题全线达标。</p>
+      </div>
+      <div class="nf-card" style="--bar:var(--ok)">
+        <span class="ver">v1.5.1</span>
+        <h3 data-i18n="nf6_t">失败要说得清</h3>
+        <p data-i18n="nf6_d">失败命令把真实输出、退出码与失败分类交回模型；清洗不再吃掉 [INFO] 与 JSON，退出码不再跨命令串值；半截响应与纯分析正文一律不执行。</p>
+      </div>
+    </div>
+    <div class="timeline-link reveal">
+      <span data-i18n="new_more">更早：</span>
+      <span class="tag" data-i18n="new_e1">v1.5.0 操作单国际化，14 种语言全覆盖</span>
+      <span class="tag" data-i18n="new_e2">v1.4.2 Agent 实测修复</span>
+      <span class="tag" data-i18n="new_e3">v1.4.1 FC 优先协议与上下文压缩</span>
+      <span class="tag" data-i18n="new_e4">v1.4.0 石墨青主题与操作单</span>
+      <a href="https://github.com/keiskeies/ai_terminal/releases" target="_blank" rel="noopener" class="tag brand" data-i18n="new_e5">全部更新记录 →</a>
+    </div>
+  </div>
+</section>
+
+<!-- 能力 -->
+<section class="sec" id="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow" data-i18n="fe_eye">能力</span>
+      <h2 class="sec-title" data-i18n="fe_t">终端该有的它都有，AI 需要的证据它也留</h2>
+      <p class="sec-desc" data-i18n="fe_d">下面每一项都对应代码里真实存在的能力，不是路线图。</p>
+    </div>
+    <div class="fgrid reveal">
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg></div>
+        <h3 data-i18n="f1_t">Agent 循环执行</h3>
+        <p data-i18n="f1_d">目标 → 计划 → 命令 → 校验 → 结论，直到任务达成；支持 Function Calling 优先协议，也兼容纯文本 ReAct。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div>
+        <h3 data-i18n="f2_t">四级权限档位</h3>
+        <p data-i18n="f2_d">只读 / 询问 / 自动 / 全自动，一条斜杠命令即可切换。只读档连写重定向都会拦下，全自动只在可信环境里开。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg></div>
+        <h3 data-i18n="f3_t">SafetyGuard 命令分级</h3>
+        <p data-i18n="f3_d">safe / info / warn / blocked 四级；不可逆操作（rm -rf /、mkfs、fork bomb）直接阻断，warn 必须先看到风险说明与回滚方案。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11M4 5.5l1 1 2-2"/></svg></div>
+        <h3 data-i18n="f4_t">操作单与时间线</h3>
+        <p data-i18n="f4_d">结论、变更、下一步分区块；每步思考与命令各占一行，运行中也能折叠回看，不用在长输出里翻。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 10-2.3 5.7M20 5v5h-5"/></svg></div>
+        <h3 data-i18n="f5_t">变更台账可回滚</h3>
+        <p data-i18n="f5_d">配置改写、服务重启、包装动作都记成一条变更，带快照与结果；台账页可按条回滚，与审计日志分开存放。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
+        <h3 data-i18n="f6_t">审计日志</h3>
+        <p data-i18n="f6_d">命令、来源、耗时、退出码全程留痕，可按主机与时间检索；出问题时先回答「谁在什么时候动了什么」。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 8l-4 4 4 4M17 8l4 4-4 4M14 4l-4 16"/></svg></div>
+        <h3 data-i18n="f7_t">SSH + 本地 PTY</h3>
+        <p data-i18n="f7_d">引用计数连接池、keepalive、-L / -R 端口转发；本地终端在 macOS / Linux / Windows 上都是真伪终端，vim、top、ssh 照常跑。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13h4l2 5 4-12 2 7h6"/></svg></div>
+        <h3 data-i18n="f8_t">服务器监控</h3>
+        <p data-i18n="f8_d">CPU、内存、磁盘、负载、逐网卡流量实时刷新，超阈值自动高亮；主机数不设上限，指标条可点开出明细。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/></svg></div>
+        <h3 data-i18n="f9_t">多机编排</h3>
+        <p data-i18n="f9_d">单 Agent 调度多台主机：只读命令并行、写操作串行；结果按主机矩阵回显 exit code、耗时与摘要，失败主机可单独重试。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h4"/></svg></div>
+        <h3 data-i18n="f10_t">运维工作流</h3>
+        <p data-i18n="f10_d">内置 12 个模板：健康巡检、服务宕机排查、CPU 与内存异常、磁盘检查、慢查询、配置下发、数据库备份、安全审计；也能把自己的流程存成 Runbook，分 Agent 型与命令型。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14v12H5z"/><path d="M8 10h.01M11 10h.01M14 10h.01M8 13h8"/></svg></div>
+        <h3 data-i18n="f11_t">Ctrl+K 与专注模式</h3>
+        <p data-i18n="f11_d">命令面板直达主机、片段、Runbook 与设置；专注模式一键只留终端。终端键位可自定义。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 007 0l2-2a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-2 2a5 5 0 007 7l1-1"/></svg></div>
+        <h3 data-i18n="f12_t">MCP 工具接入</h3>
+        <p data-i18n="f12_d">支持 Streamable HTTP、HTTP+SSE 与 stdio 三种传输，带 OAuth（授权码 + PKCE + DCR）；每个服务器可单独限定只读或全部工具。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg></div>
+        <h3 data-i18n="f13_t">AI 联网搜索</h3>
+        <p data-i18n="f13_d">11 个可用后端，Bing RSS、DuckDuckGo 与自建 SearXNG 免密钥即可用；多后端并发聚合，行内抽屉配置，不用跳出会话。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7z"/><path d="M10.5 20a2 2 0 003 0"/></svg></div>
+        <h3 data-i18n="f14_t">通知与 Webhook</h3>
+        <p data-i18n="f14_d">任务完成、异常告警进通知中心；也可推给钉钉、飞书、企业微信或自定义 Webhook，长任务不必盯着屏幕。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 11c2-2 5-1 5 2 0 3-2.5 5-5 7-2.5-2-5-4-5-7 0-3 3-4 5-2z"/><circle cx="12" cy="12" r="9"/></svg></div>
+        <h3 data-i18n="f15_t">凭据零明文</h3>
+        <p data-i18n="f15_d">密码与私钥口令先进系统钥匙串（Keychain / Keystore），不可用时回退到随机 IV 的加密存储；应用锁支持 Face ID / Touch ID / 指纹。</p>
+      </div>
+      <div class="fcard">
+        <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 20h8"/></svg></div>
+        <h3 data-i18n="f16_t">五个平台，14 种语言</h3>
+        <p data-i18n="f16_d">macOS、Windows、Linux、iOS 与 Android 同一套 Flutter 代码；界面 14 种语言，终端 8 套配色（其中 2 套带浅色变体）。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 工作方式 -->
+<section class="sec" id="flow">
+  <div class="wrap flow">
+    <div class="flow-side reveal">
+      <span class="eyebrow" data-i18n="fl_eye">工作方式</span>
+      <h2 class="sec-title" data-i18n="fl_t">从一句话到可复查的结论</h2>
+      <p class="sec-desc" data-i18n="fl_d">AI Terminal 不会把「模型说了什么」当成「事情做完了」。每条命令都要经过分级、执行、校验，最后写进操作单。</p>
+      <div class="tiers">
+        <span class="tag ok" data-i18n="tier0">只读</span>
+        <span class="tag brand" data-i18n="tier1">询问</span>
+        <span class="tag gold" data-i18n="tier2">自动</span>
+        <span class="tag warn" data-i18n="tier3">全自动</span>
+      </div>
+      <p class="note" data-i18n="fl_note">默认档位是「询问」：只读命令直接跑，写操作等你点头。</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="num">01</div>
+        <div>
+          <h3 data-i18n="fs1_t">说目标，不用背命令</h3>
+          <p data-i18n="fs1_d">直接写 <code>看下哪台机器磁盘快满了</code> 或 <code>把 nginx 上传限制调到 32m</code>。可以先问不执行，也可以指定只在某台主机上动。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">02</div>
+        <div>
+          <h3 data-i18n="fs2_t">Agent 给出计划与命令</h3>
+          <p data-i18n="fs2_d">模型把目标拆成执行清单并流式生成命令，长会话会做上下文压缩与滚动摘要；代码示例、半截响应不会被误当成命令执行。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">03</div>
+        <div>
+          <h3 data-i18n="fs3_t">安全分级决定要不要问你</h3>
+          <p data-i18n="fs3_d"><span style="color:var(--ok)">safe</span> 与 <span style="color:var(--brand)">info</span> 直接放行，<span style="color:var(--gold)">warn</span> 弹出内联确认并附回滚方案，<span style="color:var(--err)">blocked</span> 拒绝执行。确认卡默认不勾选，勾选后才能点执行。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">04</div>
+        <div>
+          <h3 data-i18n="fs4_t">执行，且知道自己跑到哪</h3>
+          <p data-i18n="fs4_d">命令卡显示「执行中」与逐秒刷新的耗时，退出码与输出按条留存；跑一半断线会自动重连续跑，而不是从头再来。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">05</div>
+        <div>
+          <h3 data-i18n="fs5_t">收结论，留台账</h3>
+          <p data-i18n="fs5_d">操作单给出状态、影响范围与下一步建议；文件与服务变更进变更台账可回滚，命令细节进审计日志。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 平台与下载 -->
+<section class="sec" id="platforms">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <span class="eyebrow" style="justify-content:center" data-i18n="dl_eye">平台与下载</span>
+      <h2 class="sec-title" data-i18n="dl_t">选你的平台，装上就能连第一台服务器</h2>
+      <p class="sec-desc" data-i18n="dl_d">开源免费，无需注册，不上传你的命令与凭据。v1.5.3 安装包，大小取自 GitHub Release 实际产物。</p>
+    </div>
+    <div class="dl-grid reveal" id="download">
+      <a class="dl feat" href="https://github.com/keiskeies/ai_terminal/releases/download/v1.5.3/AI_Terminal_v1.5.3_macOS.zip" target="_blank" rel="noopener">
+        <span class="star" data-i18n="dl_star">推荐</span>
+        <span class="os"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.9-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.7 2.2 1.1 0 1.5-.7 2.8-.7s1.7.7 2.8.7c1.1 0 1.9-1.1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.4 0 0-2.3-.9-2.3-3.4zM14.3 5.5c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.6-.9 2.6 1 0 2-.5 2.6-1.2z"/></svg>macOS</span>
+        <span class="fmt">.zip · 43.7 MB</span>
+        <span class="sz" data-i18n="dl_mac_sz">Intel + Apple Silicon</span>
+        <span class="hint" data-i18n="dl_mac_hint">首次打开需在「隐私与安全性」允许</span>
+      </a>
+      <a class="dl" href="https://github.com/keiskeies/ai_terminal/releases/download/v1.5.3/AI_Terminal_v1.5.3_Windows.zip" target="_blank" rel="noopener">
+        <span class="os"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.6l7.6-1v7.1H3zM11.6 4.4L21 3v8.7h-9.4zM3 12.7h7.6v7.1L3 18.8zM11.6 12.7H21V21l-9.4-1.3z"/></svg>Windows</span>
+        <span class="fmt">.zip · 32.2 MB</span>
+        <span class="sz">x64</span>
+        <span class="hint" data-i18n="dl_win_hint">解压即用，本地终端支持 PowerShell 与 cmd</span>
+      </a>
+      <a class="dl" href="https://github.com/keiskeies/ai_terminal/releases/download/v1.5.3/AI_Terminal_v1.5.3_Linux_x64.tar.gz" target="_blank" rel="noopener">
+        <span class="os"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c2.2 0 3.3 1.7 3.1 4.1-.2 2 .3 2.6 1.3 4 1.2 1.7 2.3 3.3 2.3 5.3 0 1.3-.5 2.3-1.4 2.9.3.9.2 1.9-.4 2.6-.8.9-2 .9-3 .3-.8-.5-1.5-.7-1.9-.7s-1.1.2-1.9.7c-1 .6-2.2.6-3-.3-.6-.7-.7-1.7-.4-2.6-.9-.6-1.4-1.6-1.4-2.9 0-2 1.1-3.6 2.3-5.3 1-1.4 1.5-2 1.3-4C8.7 3.7 9.8 2 12 2z"/></svg>Linux</span>
+        <span class="fmt">.tar.gz · 29.6 MB</span>
+        <span class="sz">x64</span>
+        <span class="hint" data-i18n="dl_linux_hint">需要 GTK 与 jsoncpp 运行库</span>
+      </a>
+      <a class="dl" href="https://github.com/keiskeies/ai_terminal/releases/download/v1.5.3/AI_Terminal_v1.5.3_Android.apk" target="_blank" rel="noopener">
+        <span class="os"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l1.6 2.6A6.6 6.6 0 0112 6c1.3 0 2.5.3 3.4 1L17 4l1 .6-1.6 2.5A5.6 5.6 0 0119 10H5a5.6 5.6 0 012.6-2.9L6 4.6zM5 11h14v6a1 1 0 01-1 1h-1v3.2a1.4 1.4 0 01-2.8 0V18H9.8v3.2a1.4 1.4 0 01-2.8 0V18H6a1 1 0 01-1-1z"/></svg>Android</span>
+        <span class="fmt">.apk · 102.6 MB</span>
+        <span class="sz">arm64-v8a</span>
+        <span class="hint" data-i18n="dl_and_hint">移动端以 SSH 与编排为主，无本地 PTY</span>
+      </a>
+      <a class="dl" href="https://github.com/keiskeies/ai_terminal/releases/download/v1.5.3/AI_Terminal_v1.5.3_iOS.ipa" target="_blank" rel="noopener">
+        <span class="os"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M15.8 12.5c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.8-1.4-.1-2.6.8-3.3.8-.6 0-1.7-.7-2.7-.7-1.4 0-2.8.8-3.5 2.2-1.5 2.6-.4 6.4 1.1 8.5.7 1 1.5 2.2 2.6 2.1 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2.1.5-.8.8-1.6.9-1.7 0 0-1.7-.7-1.7-3.9zM13.8 5.4c.6-.7.9-1.6.8-2.6-.9.1-1.9.6-2.5 1.3-.5.6-.9 1.5-.8 2.5.9.1 1.9-.5 2.5-1.2z"/></svg>iOS</span>
+        <span class="fmt">.ipa · 27.8 MB</span>
+        <span class="sz" data-i18n="dl_ios_sz">AltStore / 侧载</span>
+        <span class="hint" data-i18n="dl_ios_hint">需要 iOS 13 及以上</span>
+      </a>
+    </div>
+    <div class="dl-foot reveal">
+      <span data-i18n="dl_f1">下载慢？</span>
+      <a href="https://github.com/keiskeies/ai_terminal/releases" target="_blank" rel="noopener" data-i18n="dl_f2">Release 页面有全部产物与校验值</a>
+      <span class="dotsep">·</span>
+      <a href="https://github.com/keiskeies/ai_terminal/issues" target="_blank" rel="noopener" data-i18n="dl_f3">装不上或闪退？开 Issue 附上系统版本</a>
+    </div>
+  </div>
+</section>
+
+<!-- 适合谁 -->
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow" data-i18n="who_eye">适合谁</span>
+      <h2 class="sec-title" data-i18n="who_t">同一款应用，四种用法</h2>
+    </div>
+    <div class="who reveal">
+      <div class="who-i">
+        <h3 data-i18n="who1_t">刚买服务器的人</h3>
+        <p data-i18n="who1_d">不会命令行也没关系，先问「我该做什么」再让 AI 动手。</p>
+        <div class="say" data-i18n="who1_s">"帮我装好 Docker 并开放 8080"</div>
+      </div>
+      <div class="who-i">
+        <h3 data-i18n="who2_t">写业务的人</h3>
+        <p data-i18n="who2_d">同一条命令不用每周重新搜一遍，历史与台账替你记着。</p>
+        <div class="say" data-i18n="who2_s">"看上周哪个接口把 CPU 吃满的"</div>
+      </div>
+      <div class="who-i">
+        <h3 data-i18n="who3_t">运维 / DevOps</h3>
+        <p data-i18n="who3_d">重复的 SSH 交给编排，写操作串行、结果按主机核对。</p>
+        <div class="say" data-i18n="who3_s">"这 12 台滚动重启 nginx，失败告诉我"</div>
+      </div>
+      <div class="who-i">
+        <h3 data-i18n="who4_t">一人公司</h3>
+        <p data-i18n="who4_d">技术合伙人的活一个人干，出事时有台账可查。</p>
+        <div class="say" data-i18n="who4_s">"证书快到期了，续完顺便验证一遍"</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="cta-box reveal">
+      <h2 data-i18n="cta_t">下一次登服务器，先说一句人话</h2>
+      <p data-i18n="cta_d">MIT 开源、永久免费、无遥测。下载 v1.5.3，或先在交互演示里把整条流程走一遍。</p>
+      <div class="cta-acts">
+        <a href="#download" class="btn btn-primary" data-i18n="cta_b1">下载 v1.5.3</a>
+        <a href="demo.html" class="btn btn-ghost" data-i18n="cta_b2">打开交互演示</a>
+        <a href="https://github.com/keiskeies/ai_terminal" target="_blank" rel="noopener" class="btn btn-ghost" data-i18n="cta_b3">GitHub 加星</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <a href="#" class="brand">
+        <span class="brand-mark">&gt;_</span>
+        <span class="brand-txt">AI Terminal</span>
+      </a>
+      <div class="foot-links">
+        <a href="https://github.com/keiskeies/ai_terminal" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/keiskeies/ai_terminal/releases" target="_blank" rel="noopener" data-i18n="ft_releases">更新记录</a>
+        <a href="https://github.com/keiskeies/ai_terminal/issues" target="_blank" rel="noopener" data-i18n="ft_issues">问题反馈</a>
+        <a href="https://github.com/keiskeies/ai_terminal/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+        <a href="demo.html" data-i18n="ft_demo">交互演示</a>
+      </div>
+    </div>
+    <div class="foot-term">
+      <div><span class="pr">keiskei@web-01</span>:~$ cat LICENSE</div>
+      <div>MIT License — Copyright (c) 2025 AI Terminal contributors</div>
+      <div>Permission is hereby granted, free of charge, to any person obtaining a copy…</div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 AI Terminal · <span data-i18n="ft_rights">保留所有权利</span></span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">赣ICP备18001605号-2</a>
+    </div>
+  </div>
+</footer>
+
+<!-- 灯箱 -->
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+  <button class="x" onclick="closeLb()" aria-label="Close">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <img id="lbImg" alt="Screenshot">
+</div>

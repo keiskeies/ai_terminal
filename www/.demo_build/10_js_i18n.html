@@ -1,0 +1,306 @@
+/* ============================================================
+   18. 顶栏 / 工具栏动作
+   ============================================================ */
+function toggleMonitor(){
+  state.monOn = !state.monOn;
+  $('monToggle').setAttribute('aria-pressed', state.monOn ? 'true':'false');
+  renderMonitor();
+  setTimeout(updateLedger, 0);
+  toast(t(state.monOn ? 'toast_monitor_on' : 'toast_monitor_off'));
+}
+function openAi(){
+  if(!state.aiOn){ state.aiOn = true; applyLayout(); }
+  if(state.focus) setFocus(false);
+}
+function syncPaletteSelects(){
+  var sel = $('palSel');
+  if(sel) sel.value = state.pal;
+}
+$('monToggle').addEventListener('click', toggleMonitor);
+$('aiToggle').addEventListener('click', function(){
+  state.aiOn = !state.aiOn;
+  applyLayout();
+  if(state.aiOn) setTimeout(function(){ $('aiInput').focus(); }, 60);
+});
+$('sftpToggle').addEventListener('click', function(){ setSftp(!state.sftp); });
+$('sftpControl').addEventListener('click', function(){ setSftp(!state.sftp); });
+$('focusBtn').addEventListener('click', function(){ setFocus(!state.focus); });
+$('appearanceBtn').addEventListener('click', function(){ openDrawer('settings'); });
+$('aiSwap').addEventListener('click', cycleMode);
+var modeSegs = document.querySelectorAll('[data-mode]');
+for(var mi=0;mi<modeSegs.length;mi++){
+  (function(b){ b.addEventListener('click', function(){ setMode(b.getAttribute('data-mode')); }); })(modeSegs[mi]);
+}
+var themeBtns = document.querySelectorAll('[data-theme-btn]');
+for(var ti=0;ti<themeBtns.length;ti++){
+  (function(b){ b.addEventListener('click', function(){ state.theme = b.getAttribute('data-theme-btn'); applyTheme(); }); })(themeBtns[ti]);
+}
+$('palSel').addEventListener('change', function(){ state.pal = this.value; applyTerminalPalette(); });
+
+/* AI 工具栏 */
+$('logBtn').addEventListener('click', function(){ openDrawer('log'); });
+$('historyBtn').addEventListener('click', function(){ openDrawer('history'); this.querySelector('.ndot') && this.removeChild(this.querySelector('.ndot')); });
+$('newSessionBtn').addEventListener('click', function(){
+  stopRun(true);
+  renderIntro();
+  METRICS = { rounds:1, tokens:0, rate:0, cache:0, ctx:0 };
+  renderMetrics();
+  toast(t('toast_new_session'));
+});
+$('webBtn').addEventListener('click', function(){
+  state.web = !state.web;
+  this.setAttribute('aria-pressed', state.web ? 'true':'false');
+  toast(t('toast_web',{v:t(state.web ? 'toast_web_on' : 'toast_web_off')}));
+});
+$('runbookBtn').addEventListener('click', function(){ openDrawer('runbooks'); });
+$('orchBtn').addEventListener('click', function(){
+  if(state.orch){
+    state.orch = false;
+    this.setAttribute('aria-pressed','false');
+    $('modeCapsule').classList.remove('orch-on');
+    $('modeCapsule').lastChild.textContent = t('mode_agent');
+    toast(t('toast_orch_off'));
+  } else {
+    openDrawer('orch');
+  }
+});
+$('modeCapsule').addEventListener('click', function(){ openDrawer('orch'); });
+
+/* 权限 / 模型胶囊 */
+function paintPermCapsule(){
+  var w = $('permWrap');
+  w.className = 'cap-wrap p' + ['readonly','ask','auto','full'].indexOf(state.perm);
+}
+function paintModeCapsule(){
+  var cap = $('modeCapsule');
+  cap.classList.toggle('orch-on', state.orch);
+  cap.querySelector('.mc-lbl').textContent = t(state.orch ? 'mode_orch' : 'mode_agent');
+  $('orchBtn').setAttribute('aria-pressed', state.orch ? 'true':'false');
+  shell.classList.toggle('orch', state.orch);
+}
+$('permSelect').addEventListener('change', function(){
+  state.perm = this.value;
+  paintPermCapsule();
+  toast(t('toast_perm',{v:t('perm_' + state.perm)}));
+});
+$('modelSelect').addEventListener('change', function(){
+  state.model = this.options[this.selectedIndex].text;
+  $('modelChip').textContent = state.model.split(' ')[0];
+  toast(t('toast_model',{v:state.model}));
+});
+
+/* 斜杠命令：输入 / 时弹出 */
+var SLASH = [
+  { cmd:'/runbook', descKey:'slash_runbook', act:function(){ openDrawer('runbooks'); } },
+  { cmd:'/orchestrate', descKey:'dr_orch', act:function(){ openDrawer('orch'); } },
+  { cmd:'/compact', descKey:'m_ctx', act:function(){ toast(t('set_agent_note')); } },
+  { cmd:'/history', descKey:'dr_history', act:function(){ openDrawer('history'); } },
+  { cmd:'/palette', descKey:'tip_palette', act:function(){ openPalette(); } }
+];
+function renderSlash(q){
+  var pop = $('slashPop');
+  pop.textContent = '';
+  var shown = SLASH.filter(function(s){ return s.cmd.indexOf(q) === 0; });
+  if(!shown.length){ pop.hidden = true; return; }
+  for(var i=0;i<shown.length;i++){
+    (function(s){
+      var b = el('button','slash-row');
+      b.type = 'button';
+      b.appendChild(el('span','slash-cmd', s.cmd));
+      b.appendChild(el('span','slash-sp', t(s.descKey)));
+      b.addEventListener('click', function(){
+        $('aiInput').value = '';
+        pop.hidden = true;
+        s.act();
+      });
+      pop.appendChild(b);
+    })(shown[i]);
+  }
+  pop.hidden = false;
+}
+$('aiInput').addEventListener('input', function(){
+  var v = this.value;
+  if(v.charAt(0)==='/' && v.indexOf('\n') < 0 && v.length <= 14) renderSlash(v);
+  else $('slashPop').hidden = true;
+  this.placeholder = state.running ? t('steer_placeholder') : t('ai_placeholder');
+});
+$('aiInput').addEventListener('keydown', function(e){
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendFromInput(); }
+  else if(e.key==='Escape'){ $('slashPop').hidden = true; }
+});
+$('sendBtn').addEventListener('click', function(){
+  if(state.running){ stopRun(false); return; }
+  sendFromInput();
+});
+function sendFromInput(){
+  var box = $('aiInput');
+  var text = box.value.trim();
+  if(state.running){
+    box.value = '';
+    $('slashPop').hidden = true;
+    toast(t('steer_placeholder'));
+    return;
+  }
+  if(!text){ runScenario('audit'); return; }
+  box.value = '';
+  $('slashPop').hidden = true;
+  runScenario(guessScenario(text), text);
+}
+/* 自然语言 → 场景（演示用，够挑出三条脚本就够） */
+function guessScenario(text){
+  var s = text.toLowerCase();
+  if(/(fail|resize2fs|扩容|失败|error|grow|磁盘|disk)/.test(s)) return 'failure';
+  if(/(config|配置|reload|restart|改|修改|nginx|改配置|32m)/.test(s)) return 'config';
+  return 'audit';
+}
+
+/* 运行状态条：暂停 / 停止 */
+var paused = false;
+$('livePause').addEventListener('click', function(){
+  paused = !paused;
+  this.textContent = t(paused ? 'live_exec' : 'live_pause');
+  toast(t(paused ? 'toast_paused' : 'toast_resumed'));
+});
+$('liveStop').addEventListener('click', function(){ stopRun(false); });
+
+/* ============================================================
+   19. 全局键盘
+   ============================================================ */
+document.addEventListener('keydown', function(e){
+  var mod = e.ctrlKey || e.metaKey;
+  if(mod && (e.key==='k' || e.key==='K')){
+    e.preventDefault();
+    $('palette').hidden ? openPalette() : closePalette();
+    return;
+  }
+  if(e.key==='Escape'){
+    if(!$('palette').hidden) closePalette();
+    else if(!$('menu').hidden) closeMenu();
+    else if(!$('drawer').hidden) closeDrawer();
+    else if(state.focus) setFocus(false);
+    return;
+  }
+  if(mod && e.shiftKey && (e.key==='F' || e.key==='f')){ e.preventDefault(); setFocus(!state.focus); return; }
+  if(mod && (e.key==='s' || e.key==='S')){ e.preventDefault(); setSftp(!state.sftp); return; }
+  /* 数字键 1-9 切标签（输入框内不劫持） */
+  if(!mod && /^[1-5]$/.test(e.key) && document.activeElement !== $('aiInput') && document.activeElement !== $('palInput') && document.activeElement !== $('edBody')){
+    var idx = parseInt(e.key,10) - 1;
+    if(openTabs[idx]){ e.preventDefault(); activateHost(openTabs[idx]); }
+  }
+});
+
+/* ============================================================
+   20. 国际化：静态属性 + 动态重绘
+   ============================================================ */
+function applyDemoLang(next){
+  lang = next || localStorage.getItem('lang') || 'zh';
+  if(!I18N[lang]) lang = 'zh';
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  document.title = t('doc_title');
+  var nodes = document.querySelectorAll('[data-demo-i18n]');
+  for(var i=0;i<nodes.length;i++){
+    var key = nodes[i].getAttribute('data-demo-i18n');
+    if(I18N[lang][key] !== undefined) nodes[i].textContent = I18N[lang][key];
+  }
+  var ph = document.querySelectorAll('[data-demo-placeholder]');
+  for(var j=0;j<ph.length;j++){
+    var pk = ph[j].getAttribute('data-demo-placeholder');
+    if(I18N[lang][pk] !== undefined) ph[j].setAttribute('placeholder', I18N[lang][pk]);
+  }
+  var tips = document.querySelectorAll('[data-demo-title]');
+  for(var m=0;m<tips.length;m++){
+    var tk = tips[m].getAttribute('data-demo-title');
+    if(I18N[lang][tk] !== undefined) tips[m].setAttribute('title', I18N[lang][tk]);
+  }
+  $('langSel').value = lang;
+  /* 动态区域重绘（保留正在跑的任务不打断） */
+  buildPaletteSelect();
+  renderTabs();
+  renderMonitor();
+  announce();
+  updateLedger();
+  sftpRender();
+  paintPermCapsule();
+  paintModeCapsule();
+  if(drawerOpen) openDrawer(drawerOpen);
+  buildMenu();
+  /* 会话区里属于界面框架的文案（卡片标题、状态芯片、按钮）随语言重绘；
+     模型回答与命令说明按生成当时的语言保留，真实产品也不会重翻历史。 */
+  repaintChrome();
+  repaintLiveBar();
+  if(!$('slashPop').hidden) renderSlash($('aiInput').value);
+  if(!$('palette').hidden) renderPalette($('palInput').value);
+  $('livePause').textContent = t(paused ? 'live_exec' : 'live_pause');
+  $('sendBtn').setAttribute('aria-label', state.running ? t('live_stop') : t('send'));
+  $('aiInput').placeholder = state.running ? t('steer_placeholder') : t('ai_placeholder');
+  renderMetrics();
+}
+/* 语言/主题：独立页用控制条，嵌入官网时控制条被 CSS 隐藏，由官网通过 postMessage 下发；
+   两侧同源共享 localStorage，谁先改都会在对侧重启或切换时对齐。 */
+$('langSel').addEventListener('change', function(){
+  var next = this.value;
+  try{ localStorage.setItem('lang', next); }catch(err){}
+  applyDemoLang(next);
+});
+window.addEventListener('message', function(e){
+  var d = e.data;
+  if(!d || !d.type) return;
+  if(d.type === 'langChange' && d.lang && I18N[d.lang]){
+    try{ localStorage.setItem('lang', d.lang); }catch(err){}
+    applyDemoLang(d.lang);
+  }
+  if(d.type === 'themeChange' && (d.theme === 'dark' || d.theme === 'light')){
+    state.theme = d.theme;
+    try{ localStorage.setItem('theme', d.theme); }catch(err){}
+    applyTheme();
+  }
+});
+/* 嵌入态的明暗按钮：状态由 applyTheme 同步，这里只负责翻，并回灌官网对齐顶栏图标 */
+$('embedThemeBtn').addEventListener('click', function(){
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  try{ localStorage.setItem('theme', state.theme); }catch(err){}
+  applyTheme();
+  try{ parent.postMessage({ type:'embedTheme', theme:state.theme }, '*'); }catch(err){}
+});
+
+/* ============================================================
+   21. 初始化
+   ============================================================ */
+function init(){
+  var saved = 'zh';
+  try{ saved = localStorage.getItem('lang') || 'zh'; }catch(err){}
+  lang = I18N[saved] ? saved : 'zh';
+  if(EMBED){
+    document.body.setAttribute('data-embed','1');
+    try{
+      var st = localStorage.getItem('theme');
+      if(st === 'light' || st === 'dark') state.theme = st;
+    }catch(err){}
+  }
+  buildPaletteSelect();
+  renderTabs();
+  renderTerminal();
+  renderMonitor();
+  sftpRender();
+  applyTheme();
+  applyLayout();
+  paintPermCapsule();
+  $('modelChip').textContent = state.model.split(' ')[0];
+  $('connText').textContent = t('conn_ok',{h:hostById(state.host).name});
+  $('sftpHost').textContent = hostById(state.host).name;
+  measureChar();
+  renderMetrics();
+  buildMenu();
+  buildPaletteItems();
+  var startKey = 'zh';
+  try{ startKey = localStorage.getItem('demoScenario') || ''; }catch(err){}
+  if(SCENARIOS[startKey]) runScenario(startKey);
+  else renderIntro();
+  applyDemoLang(lang);
+  try{ parent.postMessage({ type:'demoReady' }, '*'); }catch(err){}
+}
+init();
+})();
+</script>
+</body>
+</html>

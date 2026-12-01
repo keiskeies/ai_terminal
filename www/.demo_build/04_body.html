@@ -1,0 +1,243 @@
+<body>
+<div class="shell m-right" id="shell" data-theme="dark">
+
+  <!-- 演示控制条（外壳，不属于产品界面） -->
+  <div class="demo-bar">
+    <span class="demo-tag"><span class="dotp"></span><span data-demo-i18n="demo_badge">DEMO · 数据为模拟展示</span></span>
+    <div class="seg" role="group" aria-label="AI 面板位置">
+      <button type="button" class="segbtn" data-mode="m-right" aria-pressed="true" data-demo-i18n="mode_right">右侧分栏</button>
+      <button type="button" class="segbtn" data-mode="m-bottom" aria-pressed="false" data-demo-i18n="mode_bottom">底部面板</button>
+      <button type="button" class="segbtn" data-mode="m-overlay" aria-pressed="false" data-demo-i18n="mode_overlay">悬浮覆盖</button>
+    </div>
+    <button type="button" class="demo-act" id="focusBtn" aria-pressed="false" data-demo-i18n="focus_on">专注模式</button>
+    <button type="button" class="demo-act" id="sftpControl" aria-pressed="false" data-demo-i18n="sftp_open">打开 SFTP</button>
+    <div class="seg own-site" role="group" aria-label="界面主题">
+      <button type="button" class="segbtn" data-theme-btn="dark" aria-pressed="true" data-demo-i18n="theme_dark">深色</button>
+      <button type="button" class="segbtn" data-theme-btn="light" aria-pressed="false" data-demo-i18n="theme_light">浅色</button>
+    </div>
+    <!-- 嵌入官网：语言与深浅色由官网统一下发，这里只留一个明暗切换，避免两套控件打架 -->
+    <span class="embed-only">
+      <button type="button" class="demo-act" id="embedThemeBtn" data-demo-title="tip_theme_switch" aria-label="切换深浅色">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18h1.5a2 2 0 002-2 2 2 0 012-2H19a3 3 0 003-3 9 9 0 00-10-11z"/></svg>
+        <span data-demo-i18n="theme_switch">明暗</span>
+      </button>
+    </span>
+    <label class="sr-only" for="palSel" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">终端配色</label>
+    <select class="demo-select" id="palSel" data-demo-title="pal_palette"></select>
+    <span class="demo-spacer"></span>
+    <label class="own-site" style="font-size:11px;color:var(--m-sub)" for="langSel" data-demo-i18n="lang_label">语言</label>
+    <select class="demo-select own-site" id="langSel">
+      <option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option>
+    </select>
+    <a class="demo-home own-site" href="index.html" data-demo-i18n="back_home">← 返回官网</a>
+  </div>
+
+  <!-- 产品顶栏 -->
+  <div class="topbar">
+    <div class="tabs" id="tabs"></div>
+    <button type="button" class="tab-add" id="tabAdd" data-demo-title="tab_add" aria-label="新建服务器标签">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <span style="width:6px;flex:none"></span>
+    <span class="conn-chip" id="connChip"><span class="sd" style="background:var(--m-ok)"></span><span id="connText" data-demo-i18n="conn_ok">已连接 web-01</span></span>
+    <span class="top-spacer"></span>
+    <button type="button" class="top-act pal-btn" id="palBtn" data-demo-title="tip_palette" aria-label="命令面板">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" class="top-act" id="appearanceBtn" data-demo-title="tip_appearance" aria-label="外观">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18h1.5a2 2 0 002-2 2 2 0 012-2H19a3 3 0 003-3 9 9 0 00-10-11z"/><circle cx="8.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10.5" r="1"/></svg>
+    </button>
+    <button type="button" class="top-act" id="aiToggle" aria-pressed="true" data-demo-title="tip_ai" aria-label="AI 面板">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+    </button>
+    <button type="button" class="top-act" id="sftpToggle" aria-pressed="false" data-demo-title="tip_sftp" aria-label="SFTP 面板">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h5l2 3h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 11v6M9 14l3 3 3-3"/></svg>
+    </button>
+    <button type="button" class="top-act" id="monToggle" aria-pressed="true" data-demo-title="tip_monitor" aria-label="监控">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+    </button>
+    <button type="button" class="top-act" id="menuBtn" aria-expanded="false" data-demo-title="tip_menu" aria-label="功能菜单">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+    </button>
+  </div>
+
+  <!-- 主体 -->
+  <div class="shell-body">
+    <div class="center">
+      <div class="view">
+        <div class="term" id="term" aria-label="终端"></div>
+        <div class="term-tip">
+          <span data-demo-i18n="term_tip">这是终端样式预览；真实终端为完整 xterm，支持流式输出、交互命令与 256 色</span>
+          <span class="demo-spacer"></span>
+          <span><kbd data-demo-i18n="term_tip_k">Ctrl+K</kbd> <span data-demo-i18n="term_tip_kd">命令面板</span></span>
+          <span><kbd>Esc</kbd> <span data-demo-i18n="term_tip_esc">关闭浮层</span></span>
+        </div>
+        <div class="monitor" id="monitor"></div>
+      </div>
+    </div>
+
+    <!-- AI 面板 -->
+    <aside class="ai-panel" aria-label="AI 助手">
+      <div class="ai-head">
+        <span class="avatar-fox" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+        </span>
+        <span class="t" data-demo-i18n="ai_title">AI 助手</span>
+        <span class="model-chip" id="modelChip">qwen3.8-flash-next</span>
+        <button type="button" class="sftp-act ghost" id="aiSwap" data-demo-title="tip_swap" aria-label="切换面板位置">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3"/></svg>
+        </button>
+        <span class="demo-chip" data-demo-i18n="demo_chip">样式演示</span>
+      </div>
+      <div class="ai-body" id="aiBody"></div>
+      <div class="ai-footer">
+        <div class="live-bar" id="liveBar" hidden>
+          <div class="live-top">
+            <span class="pulse"></span><b id="livePhase" data-demo-i18n="live_exec">执行中</b>
+            <span id="liveTarget" class="meta">web-01 · 步骤 2/3</span>
+            <span class="sp"></span>
+            <button type="button" class="mini-btn" id="livePause" data-demo-i18n="live_pause">暂停</button>
+            <button type="button" class="mini-btn danger" id="liveStop" data-demo-i18n="live_stop">停止</button>
+          </div>
+          <div class="live-metrics" id="liveMetrics"></div>
+          <div class="plan-progress"><i id="liveProgress" style="width:66%"></i></div>
+        </div>
+        <div class="ai-tools" role="toolbar" aria-label="AI 工具栏">
+          <button type="button" class="mode-capsule" id="modeCapsule" data-demo-title="tip_mode">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span class="mc-lbl" data-demo-i18n="mode_agent">Agent</span>
+          </button>
+          <button type="button" class="tool-btn" id="logBtn" data-demo-title="tip_log" aria-label="执行日志">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>
+          </button>
+          <button type="button" class="tool-btn" id="historyBtn" data-demo-title="tip_history" aria-label="会话历史">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>
+            <span class="ndot"></span>
+          </button>
+          <button type="button" class="tool-btn" id="newSessionBtn" data-demo-title="tip_newsession" aria-label="新建会话">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+          </button>
+          <button type="button" class="tool-btn" id="webBtn" aria-pressed="false" data-demo-title="tip_web" aria-label="联网搜索">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18-3-4-3-14 0-18z"/></svg>
+          </button>
+          <button type="button" class="tool-btn" id="runbookBtn" data-demo-title="tip_runbook" aria-label="运维工作流">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>
+          </button>
+          <button type="button" class="tool-btn" id="orchBtn" aria-pressed="false" data-demo-title="tip_orch" aria-label="多机编排">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11l-6 6M12 11l6 6"/></svg>
+          </button>
+          <span class="run-ind" id="runInd" hidden><span class="spin"></span><span data-demo-i18n="ind_thinking">思考中…</span></span>
+        </div>
+        <div class="slash-pop" id="slashPop" hidden></div>
+        <div class="ai-compose">
+          <label for="aiInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">AI 输入</label>
+          <textarea id="aiInput" rows="2" data-demo-placeholder="ai_placeholder" placeholder="描述需求，Agent 自动执行…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <div class="ai-compose-bar">
+            <span class="cap-wrap p0" id="permWrap">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/></svg>
+              <select id="permSelect" aria-label="执行权限档位">
+                <option value="readonly" data-demo-i18n="perm_readonly">只读</option>
+                <option value="ask" selected data-demo-i18n="perm_ask">询问</option>
+                <option value="auto" data-demo-i18n="perm_auto">自动</option>
+                <option value="full" data-demo-i18n="perm_full">全自动</option>
+              </select>
+            </span>
+            <span class="compose-spacer"></span>
+            <span class="cap-wrap model-wrap">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 01-.2 1.6l2 1.6-2 3.4-2.4-1a7 7 0 01-2.7 1.6L13.3 21h-2.6l-.4-2.4a7 7 0 01-2.7-1.6l-2.4 1-2-3.4 2-1.6A7 7 0 015 12a7 7 0 01.2-1.6l-2-1.6 2-3.4 2.4 1a7 7 0 012.7-1.6L10.7 3h2.6l.4 2.4a7 7 0 012.7 1.6l2.4-1 2 3.4-2 1.6c.1.5.2 1 .2 1.6z"/></svg>
+              <select id="modelSelect" aria-label="模型与思考档位">
+                <option selected>qwen3.8-flash-next High</option>
+                <option>qwen3.8-flash-next Low</option>
+                <option>Sonnet 4.6 High</option>
+                <option>Sonnet 4.6 Low</option>
+                <option>GPT-5.2 High</option>
+              </select>
+            </span>
+            <button type="button" class="send" id="sendBtn" aria-label="发送">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="metrics-bar" id="metricsBar"></div>
+      </div>
+    </aside>
+
+    <!-- SFTP 面板：与 AI 正交 -->
+    <aside class="sftp-panel" id="sftpPanel" aria-label="SFTP 文件面板">
+      <div class="sftp-head">
+        <span class="sftp-title">SFTP</span>
+        <span class="sftp-host" id="sftpHost">web-01</span>
+        <span style="flex:1;min-width:2px"></span>
+        <button type="button" class="sftp-act" data-sftp="upload" data-demo-title="tip_upload" aria-label="上传"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 17V7M7 12l5-5 5 5"/></svg></button>
+        <button type="button" class="sftp-act" data-sftp="mkdir" data-demo-title="tip_mkdir" aria-label="新建目录"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7a2 2 0 012-2h5l2 3h7a2 2 0 012 2v8a2 2 0 012 2H5a2 2 0 01-2-2z"/><path d="M12 11v6"/></svg></button>
+        <button type="button" class="sftp-act" data-sftp="refresh" data-demo-title="tip_refresh" aria-label="刷新"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 10-2.3 5.7"/><path d="M20 5v5h-5"/></svg></button>
+        <button type="button" class="sftp-act" data-sftp="close" data-demo-title="tip_close" aria-label="关闭 SFTP"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="sftp-path">
+        <button type="button" class="sftp-act ghost" data-sftp="back" data-demo-title="tip_back" aria-label="返回上级"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <span class="sftp-crumbs" id="sftpCrumbs"></span>
+        <button type="button" class="sftp-act ghost" data-sftp="home" data-demo-title="tip_home" aria-label="根目录"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg></button>
+      </div>
+      <div class="sftp-sort">
+        <button type="button" data-sort="name" aria-pressed="true"><span data-demo-i18n="col_name">名称</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" data-sort="size" aria-pressed="false" data-demo-i18n="col_size">大小</button>
+        <button type="button" data-sort="mtime" aria-pressed="false" data-demo-i18n="col_mtime">修改时间</button>
+      </div>
+      <div class="sftp-list" id="sftpList"></div>
+      <div class="xfer" id="xfer" hidden>
+        <div class="xfer-top"><span class="spin"></span><span id="xferName">app.conf</span><span class="sp"></span><span class="meta" id="xferPct">0%</span></div>
+        <div class="xfer-bar"><i id="xferBar" style="width:0%"></i></div>
+      </div>
+      <div class="sftp-editor" id="sftpEditor" hidden>
+        <div class="ed-top">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/></svg>
+          <b id="edName">app.conf</b>
+          <span class="stchip st-warn" id="edDirty" hidden data-demo-i18n="ed_dirty">已修改</span>
+          <span class="sp" style="flex:1"></span>
+          <button type="button" class="mini-btn" id="edCancel" data-demo-i18n="ed_cancel">取消</button>
+          <button type="button" class="mini-btn primary" id="edSave" data-demo-i18n="ed_save">保存</button>
+          <button type="button" class="sftp-act ghost" id="edClose" aria-label="关闭编辑器"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <textarea id="edBody" spellcheck="false"></textarea>
+        <span class="meta" data-demo-i18n="ed_note">安全写入：临时文件 + rename 原子替换，保留 BOM / CRLF 与原始字节，失败不截断原文件</span>
+      </div>
+      <div class="sftp-foot" id="sftpFoot" aria-live="polite"></div>
+    </aside>
+  </div>
+
+  <!-- 命令面板 -->
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="palette" id="palette" hidden role="dialog" aria-label="命令面板">
+    <div class="pal-input-row">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="palInput" type="text" data-demo-placeholder="pal_placeholder" placeholder="搜索主机、命令、工作流、页面、操作…" aria-label="命令面板搜索" aria-controls="palList" autocomplete="off">
+      <kbd>Esc</kbd>
+    </div>
+    <div class="pal-list" id="palList" role="listbox" aria-label="搜索结果"></div>
+    <div class="pal-empty" id="palEmpty" hidden data-demo-i18n="pal_empty">没有匹配项</div>
+    <div class="pal-foot"><span data-demo-i18n="pal_f1">↑↓ 选择</span><span data-demo-i18n="pal_f2">Enter 执行</span><span data-demo-i18n="pal_f3">Esc 关闭</span><span data-demo-i18n="pal_f4">命令类结果直接插入终端</span></div>
+  </div>
+
+  <!-- 功能菜单 -->
+  <div class="menu" id="menu" hidden role="menu" aria-label="功能菜单"></div>
+
+  <!-- 功能抽屉 -->
+  <div class="drawer" id="drawer" hidden role="dialog" aria-label="功能抽屉">
+    <div class="drawer-head">
+      <span class="drawer-title" id="drawerTitle">主机管理</span>
+      <span class="count-chip" data-demo-i18n="drawer_note">覆盖式 · 不占布局</span>
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="关闭抽屉"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+
+  <div class="watermark" data-demo-i18n="wm">模拟数据 · 非真实主机</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 状态栏 -->
+  <div class="statusbar">
+    <span data-demo-i18n="status_label">状态</span><b id="statusText">—</b>
+    <span id="ledger" aria-live="polite"></span>
+    <span class="kbd-hint"><span data-demo-i18n="status_hint">AI / SFTP 正交：AI 在右时 SFTP 挂在终端下方，切换位置即自动换轴</span></span>
+  </div>
+</div>

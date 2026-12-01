@@ -1,0 +1,592 @@
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   0. 工具
+   ============================================================ */
+var $ = function(id){ return document.getElementById(id); };
+/* 嵌入官网首页 iframe 时为真：控制条里的语言/主题由官网接管，页面自己不再显示这些控件 */
+var EMBED = window.top !== window.self;
+function el(tag, cls, txt){
+  var n = document.createElement(tag);
+  if(cls) n.className = cls;
+  if(txt !== undefined && txt !== null) n.textContent = txt;
+  return n;
+}
+function svgIcon(path, size){
+  var s = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.setAttribute('viewBox','0 0 24 24');
+  s.setAttribute('width', String(size||13));
+  s.setAttribute('height', String(size||13));
+  s.setAttribute('fill','none');
+  s.setAttribute('stroke','currentColor');
+  s.setAttribute('stroke-width','2');
+  s.setAttribute('stroke-linecap','round');
+  s.setAttribute('stroke-linejoin','round');
+  var p = document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('d', path);
+  s.appendChild(p);
+  return s;
+}
+function esc(s){ return String(s).replace(/[&<>]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]; }); }
+function fmtDur(sec){
+  if(sec < 60) return sec + 's';
+  var m = Math.floor(sec/60), s = sec % 60;
+  if(m < 60) return m + 'm' + (s<10?'0':'') + s + 's';
+  return Math.floor(m/60) + 'h' + (m%60) + 'm';
+}
+/* 与执行中计时器一致的耗时格式 */
+function fmtSeconds(sec){
+  if(sec < 1) return sec.toFixed(1) + 's';
+  if(sec < 60) return Math.round(sec) + 's';
+  return fmtDur(Math.round(sec));
+}
+function fmtUptime(sec){
+  var d = Math.floor(sec/86400), h = Math.floor(sec%86400/3600), m = Math.floor(sec%3600/60);
+  if(d>0) return d + 'd ' + h + 'h';
+  if(h>0) return h + 'h ' + m + 'm';
+  return m + 'm';
+}
+
+/* ============================================================
+   1. 终端配色预设 —— 与 lib/core/terminal_themes.dart 同步
+   light: null 表示无亮色变体，亮色主题下回落到默认亮青
+   ============================================================ */
+var TERMINAL_PALETTES = [
+  { id:'default', zh:'默认（青）', en:'Default (teal)', hasLight:true,
+    dark:{bg:'#040707',fg:'#E6ECE8',red:'#F07C86',green:'#6FD39A',yellow:'#F09A5C',blue:'#6AA9FF',magenta:'#D98AD9',cyan:'#45C8C3',white:'#E6ECE8'},
+    light:{bg:'#E8EBE8',fg:'#1A1F1D',red:'#B42318',green:'#1B7F4B',yellow:'#8A5D0A',blue:'#1F5FA8',magenta:'#8A3A8A',cyan:'#0B7A75',white:'#6F7872'} },
+  { id:'one-dark', zh:'One Dark', en:'One Dark', hasLight:false,
+    dark:{bg:'#282C34',fg:'#ABB2BF',red:'#E06C75',green:'#98C379',yellow:'#E5C07B',blue:'#61AFEF',magenta:'#C678DD',cyan:'#56B6C2',white:'#ABB2BF'} },
+  { id:'dracula', zh:'Dracula', en:'Dracula', hasLight:false,
+    dark:{bg:'#282A36',fg:'#F8F8F2',red:'#FF555F',green:'#50FA7B',yellow:'#F1FA8C',blue:'#BD93F9',magenta:'#FF79C6',cyan:'#8BE9FD',white:'#F8F8F2'} },
+  { id:'solarized', zh:'Solarized', en:'Solarized', hasLight:true,
+    dark:{bg:'#002B36',fg:'#93A1A1',red:'#DC322F',green:'#859900',yellow:'#B58900',blue:'#268BD2',magenta:'#D33682',cyan:'#2AA198',white:'#EEE8D5'},
+    light:{bg:'#FDF6E3',fg:'#657B83',red:'#DC322F',green:'#859900',yellow:'#B58900',blue:'#268BD2',magenta:'#D33682',cyan:'#2AA198',white:'#EEE8D5'} },
+  { id:'gruvbox', zh:'Gruvbox', en:'Gruvbox', hasLight:false,
+    dark:{bg:'#282828',fg:'#EBDBB2',red:'#FB4934',green:'#B8BB26',yellow:'#FABD2F',blue:'#83A598',magenta:'#D3869B',cyan:'#8EC07C',white:'#EBDBB2'} },
+  { id:'catppuccin-mocha', zh:'Catppuccin Mocha', en:'Catppuccin Mocha', hasLight:false,
+    dark:{bg:'#1E1E2E',fg:'#CDD6F4',red:'#F38BA8',green:'#A6E3A1',yellow:'#F9E2AF',blue:'#89B4FA',magenta:'#F5C2E7',cyan:'#94E2D5',white:'#BAC2DE'} },
+  { id:'tokyo-night', zh:'Tokyo Night', en:'Tokyo Night', hasLight:false,
+    dark:{bg:'#1A1B26',fg:'#C0CAF5',red:'#F7768E',green:'#9ECE6A',yellow:'#E0AF68',blue:'#7AA2F7',magenta:'#BB9AF7',cyan:'#7DCFFF',white:'#A9B1D6'} },
+  { id:'nord', zh:'Nord', en:'Nord', hasLight:false,
+    dark:{bg:'#2E3440',fg:'#D8DEE9',red:'#BF616A',green:'#A3BE8C',yellow:'#EBCB8B',blue:'#81A1C1',magenta:'#B48EAD',cyan:'#88C0D0',white:'#E5E9F0'} }
+];
+
+/* ============================================================
+   2. i18n —— 界面外壳文案（zh / en / ja 全量）
+   ============================================================ */
+var I18N = {
+  zh: {
+    doc_title:'AI Terminal · 交互演示',
+    demo_badge:'DEMO · 数据为模拟展示', mode_right:'右侧分栏', mode_bottom:'底部面板', mode_overlay:'悬浮覆盖',
+    focus_on:'专注模式', focus_off:'退出专注', sftp_open:'打开 SFTP', sftp_close:'关闭 SFTP',
+    theme_dark:'深色', theme_light:'浅色', lang_label:'语言', theme_switch:'明暗', tip_theme_switch:'切换深浅色', back_home:'← 返回官网',
+    pal_palette:'终端配色', pal_note:'8 套预设，浅色下无亮色变体的预设自动回落默认亮青',
+    tab_add:'新建服务器标签', conn_ok:'已连接 {h}', conn_err:'连接已断开', conn_reconnecting:'重连中…',
+    tip_palette:'命令面板（Ctrl+K）', tip_appearance:'外观与终端配色', tip_ai:'开关 AI 面板',
+    tip_sftp:'SFTP 文件面板（与 AI 正交）', tip_monitor:'开关监控条', tip_menu:'功能菜单', tip_swap:'切换 AI 面板位置',
+    term_tip:'这是终端样式预览；真实终端为完整 xterm，支持流式输出、交互命令与 256 色',
+    term_tip_k:'Ctrl+K', term_tip_kd:'命令面板', term_tip_esc:'关闭浮层',
+    ai_title:'AI 助手', demo_chip:'样式演示',
+    mode_agent:'Agent', mode_orch:'编排',
+    tip_log:'执行日志', tip_history:'会话历史', tip_newsession:'新建会话', tip_web:'联网搜索（下次任务生效）',
+    tip_runbook:'运维工作流', tip_orch:'多机编排',
+    ind_thinking:'思考中…', ind_exec:'执行中…', ind_idle:'空闲',
+    ai_placeholder:'描述需求，Agent 自动执行…（Enter 发送，Shift+Enter 换行）',
+    perm_readonly:'只读', perm_ask:'询问', perm_auto:'自动', perm_full:'全自动',
+    live_exec:'执行中', live_pause:'暂停', live_stop:'停止', live_target:'{h} · 步骤 {c}/{t}',
+    m_round:'轮次', m_tokens:'token', m_rate:'速率', m_cache:'缓存命中', m_ctx:'上下文',
+    role_agent:'Agent', you:'你',
+    tl_title:'过程与证据', tl_rows:'{n} 步', tl_think:'思考', tl_exec:'命令', tl_tool:'工具',
+    st_tool:'工具调用', st_block:'风险阻断', st_wait:'待确认', st_run:'执行中', st_skip:'未执行',
+    st_allow:'允许执行', st_done:'已运行', st_ready:'可执行', st_fail:'失败',
+    out_full:'查看完整输出', out_collapse:'收起输出', cmd_copy:'复制', cmd_run:'执行',
+    cmd_confirm:'确认后执行', cmd_cancel:'取消',
+    risk_title:'风险提示', rollback:'回滚方案',
+    sheet_title:'操作单', sheet_st_ok:'已完成', sheet_st_part:'部分完成', sheet_st_fail:'失败', sheet_st_run:'进行中',
+    sheet_meta:'{h} · {s} 步 · {c} 条命令 · {f} 失败 · {g} 处变更',
+    sec_plan:'执行清单', sec_answer:'回答', sec_changes:'变更与回滚', sec_next:'建议下一步', sec_evidence:'过程与证据',
+    chg_install:'安装', chg_config:'改配置', chg_service:'启停服务', chg_file:'写文件', chg_pkg:'卸载',
+    chg_rollback_ok:'可回滚', chg_rollback_no:'需人工', chg_rollback_btn:'回滚', chg_to_audit:'查看台账',
+    plan_done:'{c}/{t}',
+    sftp_title:'SFTP', col_name:'名称', col_size:'大小', col_mtime:'修改时间',
+    tip_upload:'上传到当前目录', tip_mkdir:'新建目录', tip_refresh:'刷新目录', tip_close:'关闭 SFTP',
+    tip_back:'返回上级', tip_home:'回到根目录',
+    sftp_foot:'已连接 {h} · {p} · {n} 项', sftp_sel:'已选中 {n} · 上传/下载走真实 SFTP 通道', sftp_empty:'空目录',
+    sftp_open_in:'打开', sftp_download:'下载', sftp_edit:'编辑', sftp_rename:'重命名', sftp_delete:'删除', sftp_preview:'预览',
+    xfer_down:'下载中', xfer_up:'上传中', xfer_done:'传输完成 · {n}',
+    ed_dirty:'已修改', ed_save:'保存', ed_cancel:'取消',
+    ed_note:'安全写入：临时文件 + rename 原子替换，保留 BOM / CRLF 与原始字节，失败不截断原文件',
+    ed_confirm:'确认以原子写入覆盖 {n}？', ed_saved:'已原子写入 {n}',
+    drop_hint:'松开以上传到当前目录',
+    pal_placeholder:'搜索主机、命令、工作流、页面、操作…', pal_empty:'没有匹配项',
+    pal_f1:'↑↓ 选择', pal_f2:'Enter 执行', pal_f3:'Esc 关闭', pal_f4:'命令类结果直接插入终端',
+    ty_host:'主机', ty_cmd:'命令', ty_flow:'流程', ty_page:'页面', ty_act:'操作',
+    menu_group1:'功能板块（覆盖式，不占布局）', menu_group2:'视图与操作',
+    mn_hosts:'主机管理', mn_snippets:'快捷命令', mn_runbooks:'运维工作流', mn_audit:'审计日志',
+    mn_records:'变更台账', mn_settings:'设置',
+    mn_focus:'专注模式', mn_cycle:'切换 AI 面板位置', mn_sftp:'开关 SFTP 面板', mn_monitor:'开关监控条', mn_records_ms:'近 7 天 24 条',
+    mn_hosts_ms:'{n} 台', mn_snippets_ms:'{n} 条', mn_runbooks_ms:'{n} 个', mn_audit_ms:'今日 {n} 条', mn_settings_ms:'8 组',
+    mn_cycle_ms:'右 / 底 / 悬浮', mn_sftp_ms:'与 AI 正交',
+    drawer_note:'覆盖式 · 不占布局',
+    dr_hosts:'主机管理', dr_snippets:'快捷命令', dr_runbooks:'运维工作流', dr_audit:'审计日志',
+    dr_records:'变更台账', dr_settings:'设置', dr_history:'会话历史', dr_log:'Agent 执行日志', dr_orch:'多机编排',
+    host_search:'搜索名称 / IP / 标签', grp_prod:'生产环境', grp_test:'测试环境', grp_total:'共 {n} 台',
+    st_online:'在线', st_highload:'高负载', st_offline:'离线', host_empty:'没有匹配的主机',
+    mon_cpu:'CPU', mon_mem:'内存', mon_up:'↑上行', mon_down:'↓下行', mon_disk:'磁盘', mon_uptime:'运行时长',
+    mon_load:'负载', mon_users:'用户',
+    mon_detail_cpu:'CPU 明细', mon_detail_net:'网络明细', mon_detail_disk:'磁盘明细', mon_detail_uptime:'系统信息',
+    mon_collect:'采集 10s · 正常', mon_iface:'接口', mon_disk_mount:'挂载点',
+    status_label:'状态', status_hint:'AI / SFTP 正交：AI 在右时 SFTP 挂在终端下方，切换位置即自动换轴',
+    ledger_txt:'终端 {w}px ≈ {c} 列 · {r} 行',
+    wm:'模拟数据 · 非真实主机',
+    layout_st:'{mode}{sftp} · {theme} · {pal}{fb}', st_focus:'专注模式', st_right:'右侧分栏', st_bottom:'底部面板', st_overlay:'悬浮覆盖',
+    st_dark:'深色', st_light:'浅色', st_sftp_right:' · SFTP 右', st_sftp_bottom:' · SFTP 下', st_fallback:'（亮色回落默认亮青）',
+    toast_perm:'执行权限：{v}', toast_model:'模型 / 思考档位：{v}', toast_web:'联网搜索：{v}',
+    toast_web_on:'已启用（下次任务生效）', toast_web_off:'未启用',
+    toast_orch_on:'多机编排：已选 {n} 台主机', toast_orch_off:'已退出多机编排',
+    toast_new_session:'已新建会话', toast_history:'已载入会话：{v}', toast_insert:'已插入命令：{v}',
+    toast_sftp_path:'SFTP：{v}', toast_sftp_refresh:'SFTP：已刷新 {v}', toast_sftp_upload:'已上传 {n} 到 {p}',
+    toast_sftp_mkdir:'已创建目录 {v}', toast_focus_on:'专注模式：终端全宽', toast_focus_off:'已退出专注模式',
+    toast_monitor_on:'监控条已显示', toast_monitor_off:'监控条已隐藏',
+    toast_ai_pos:'AI 面板：{v}', toast_rolled:'已提交回滚：{v}', toast_reconnect:'重连成功 · 已换执行器，任务继续',
+    toast_block:'SafetyGuard 拦截：{v} 级命令需人工确认', toast_paused:'任务已暂停', toast_resumed:'任务继续',
+    toast_stopped:'任务已停止',
+    orch_hint:'勾选目标主机，任务并行下发并按主机汇总结果', orch_last:'上次批量', orch_ok:'{n}/{t} 成功',
+    orch_run:'批量下发', orch_retry:'重试失败主机', orch_col_host:'主机', orch_col_st:'状态', orch_col_dur:'耗时', orch_col_out:'结果摘要',
+    settings_appearance:'外观', settings_appearance_sub:'主题模式 · 终端配色 · 字体',
+    settings_ai:'AI 模型', settings_ai_sub:'3 个已配置',
+    settings_agent:'Agent', settings_agent_sub:'步数上限 · 超时 · 自动压缩',
+    settings_security:'安全', settings_security_sub:'凭据加密 · 危险命令分级',
+    settings_mcp:'MCP 服务器', settings_mcp_sub:'2 个已连接',
+    settings_search:'联网搜索', settings_search_sub:'SearXNG 自建实例 · 条数 / 并发 / 代理',
+    settings_rules:'内部规范', settings_rules_sub:'12 条 · 注入 AI 上下文',
+    settings_notify:'通知', settings_notify_sub:'任务完成 / 失败提醒（钉钉 · 飞书 · 企业微信）',
+    set_appearance_note:'终端配色 8 套预设，点击即同步到上方终端预览。',
+    set_ai_note:'Claude Sonnet 4.6（默认）· GPT-5.2 · 本地 Qwen3；默认模型以胶囊常驻 AI 面板头。',
+    set_agent_note:'最大 30 步 · 单命令 60s · 对话历史超 80% 自动压缩。',
+    set_security_note:'凭据走系统安全存储 + AES 回落；rm / dd / mkfs 类命令按 warn / blocked 分级拦截。',
+    set_mcp_note:'knowledge-center · browser；状态点用语义绿 / 红。',
+    set_search_note:'独立页已改为行内抽屉：自建实例地址 + 可选 Token，返回条数 / 并发 / 超时 / HTTP 代理按后端能力配置。',
+    set_rules_note:'组织约定由用户自维护，注入链独立成模块并带提示词级守卫。',
+    set_notify_note:'长任务完成 / 失败时系统通知，失败用红色语义。',
+    hist_cur:'（当前会话）', hist_msgs:'{n} 条消息', st_running:'进行中', st_completed:'已完成', st_failed:'失败',
+    hist_note:'点击历史会话即恢复对话与上下文；「新建会话」按钮同排，不用先进这里。',
+    log_note:'完整日志落在本地文件，抽屉只是快速预览；与审计日志（命令台账）分开。',
+    audit_note:'审计（命令台账）与变更台账是两张表：前者记命令与退出码，后者记文件 / 服务变更与回滚状态。',
+    rec_col_time:'时间', rec_col_host:'主机', rec_col_type:'类型', rec_col_target:'对象', rec_col_st:'状态', rec_col_act:'操作',
+    snippet_note:'快捷命令在命令面板里选中即插入终端，可编辑后再执行。',
+    runbook_note:'工作流分两类：agent 类把提示词交给 AI 自主执行，command 类按变量替换后逐条执行。',
+    rb_agent:'Agent 类', rb_cmd:'命令类', rb_steps:'{n} 步', rb_last:'上次运行 {v}',
+    builtin_run:'运行', builtin_import:'导入 / 导出',
+    scenario:'演示脚本', sc_audit:'服务器巡检', sc_config:'改配置并重启', sc_fail:'包含失败命令',
+    sc_hint:'点右侧按钮载入一段脚本，或直接在输入框里提需求',
+    slash_title:'斜杠命令', slash_runbook:'运维工作流',
+    steer_placeholder:'任务运行中，补充指令会注入当前任务…',
+    empty_hosts_title:'还没有服务器', empty_hosts_btn:'添加第一台服务器',
+    mon_pop_users:'登录用户',
+    intro_title:'挑一个场景，或直接提需求', intro_sub:'Agent 会自己拆步骤、执行命令、汇总变更；失败也照实写进操作单',
+    sc_st_audit:'只读安全', sc_st_config:'含写操作', sc_st_failure:'含失败分支',
+    anchor_label:'第 {n} 轮', anchor_cmds:'{n} 条命令', anchor_fails:'{n} 失败',
+    rollback_label:'回滚方案', confirm_hint:'逐项确认：勾选后才允许下发', confirm_blocked:'{v}命令默认阻断，需要显式批准',
+    safety_warn:'高危', safety_blocked:'极高危', sheet_owners:'失败已标记待人工',
+    evidence_note:'上方时间线就是完整证据链：每条命令的思考、参数、退出码与耗时都留在会话里，可整轮导出。',
+    send:'发送', stopped_note:'已停止任务：执行过的命令与退出码都保留在上面的时间线里，未下发的命令不会补跑。',
+    sftp_upload:'上传', tip_mode:'Agent / 编排模式切换（编排抽屉）',
+    sftp_upload:'Upload', tip_mode:'Agent / orchestration mode (opens the orchestration drawer)',
+    sftp_upload:'アップロード', tip_mode:'Agent / 編成モード（編成ドロワーを開く）',
+    toast_done:'任务结束 · 用时 {d}s'
+  },
+  en: {
+    doc_title:'AI Terminal · Interactive Demo',
+    demo_badge:'DEMO · simulated data', mode_right:'Right panel', mode_bottom:'Bottom panel', mode_overlay:'Floating',
+    focus_on:'Focus mode', focus_off:'Exit focus', sftp_open:'Show SFTP', sftp_close:'Hide SFTP',
+    theme_dark:'Dark', theme_light:'Light', lang_label:'Language', theme_switch:'Theme', tip_theme_switch:'Toggle light / dark', back_home:'← Back to site',
+    pal_palette:'Terminal palette', pal_note:'8 presets; presets without a light variant fall back to the default light teal',
+    tab_add:'New server tab', conn_ok:'Connected to {h}', conn_err:'Connection lost', conn_reconnecting:'Reconnecting…',
+    tip_palette:'Command palette (Ctrl+K)', tip_appearance:'Appearance & terminal palette', tip_ai:'Toggle AI panel',
+    tip_sftp:'SFTP panel (orthogonal to AI)', tip_monitor:'Toggle monitor bar', tip_menu:'Feature menu', tip_swap:'Move AI panel',
+    term_tip:'Styling preview only; the real terminal is full xterm with streaming output, interactive commands and 256 colours',
+    term_tip_k:'Ctrl+K', term_tip_kd:'command palette', term_tip_esc:'close overlays',
+    ai_title:'AI Assistant', demo_chip:'style demo',
+    mode_agent:'Agent', mode_orch:'Orchestrate',
+    tip_log:'Execution log', tip_history:'Session history', tip_newsession:'New session', tip_web:'Web search (next task)',
+    tip_runbook:'Ops runbooks', tip_orch:'Multi-host orchestration',
+    ind_thinking:'thinking…', ind_exec:'running…', ind_idle:'idle',
+    ai_placeholder:'Describe the goal, the Agent executes it… (Enter sends, Shift+Enter newline)',
+    perm_readonly:'Read-only', perm_ask:'Ask', perm_auto:'Auto', perm_full:'Full auto',
+    live_exec:'Running', live_pause:'Pause', live_stop:'Stop', live_target:'{h} · step {c}/{t}',
+    m_round:'turns', m_tokens:'tokens', m_rate:'rate', m_cache:'cache hit', m_ctx:'context',
+    role_agent:'Agent', you:'You',
+    tl_title:'Process & evidence', tl_rows:'{n} steps', tl_think:'think', tl_exec:'exec', tl_tool:'tool',
+    st_tool:'Tool call', st_block:'Blocked', st_wait:'Awaiting confirm', st_run:'Running', st_skip:'Not run',
+    st_allow:'Allowed', st_done:'Ran', st_ready:'Executable', st_fail:'Failed',
+    out_full:'View full output', out_collapse:'Collapse output', cmd_copy:'Copy', cmd_run:'Run',
+    cmd_confirm:'Confirm & run', cmd_cancel:'Cancel',
+    risk_title:'Risk', rollback:'Rollback plan',
+    sheet_title:'Operation sheet', sheet_st_ok:'Completed', sheet_st_part:'Partially done', sheet_st_fail:'Failed', sheet_st_run:'In progress',
+    sheet_meta:'{h} · {s} steps · {c} commands · {f} failed · {g} changes',
+    sec_plan:'Execution plan', sec_answer:'Answer', sec_changes:'Changes & rollback', sec_next:'Suggested next steps', sec_evidence:'Process & evidence',
+    chg_install:'Install', chg_config:'Config', chg_service:'Service', chg_file:'File', chg_pkg:'Uninstall',
+    chg_rollback_ok:'Rollbackable', chg_rollback_no:'Manual', chg_rollback_btn:'Roll back', chg_to_audit:'Open records',
+    plan_done:'{c}/{t}',
+    sftp_title:'SFTP', col_name:'Name', col_size:'Size', col_mtime:'Modified',
+    tip_upload:'Upload to current directory', tip_mkdir:'New directory', tip_refresh:'Refresh', tip_close:'Close SFTP',
+    tip_back:'Up one level', tip_home:'Root directory',
+    sftp_foot:'Connected {h} · {p} · {n} items', sftp_sel:'Selected {n} · transfers use the real SFTP channel', sftp_empty:'Empty directory',
+    sftp_open_in:'Open', sftp_download:'Download', sftp_edit:'Edit', sftp_rename:'Rename', sftp_delete:'Delete', sftp_preview:'Preview',
+    xfer_down:'Downloading', xfer_up:'Uploading', xfer_done:'Transfer complete · {n}',
+    ed_dirty:'Modified', ed_save:'Save', ed_cancel:'Cancel',
+    ed_note:'Safe write: temp file + atomic rename, preserves BOM / CRLF and raw bytes; failures never truncate',
+    ed_confirm:'Overwrite {n} with an atomic write?', ed_saved:'Atomically wrote {n}',
+    drop_hint:'Release to upload to this directory',
+    pal_placeholder:'Search hosts, commands, runbooks, pages, actions…', pal_empty:'No matches',
+    pal_f1:'↑↓ select', pal_f2:'Enter run', pal_f3:'Esc close', pal_f4:'Commands insert straight into the terminal',
+    ty_host:'Host', ty_cmd:'Cmd', ty_flow:'Flow', ty_page:'Page', ty_act:'Action',
+    menu_group1:'Modules (overlay, zero layout cost)', menu_group2:'View & actions',
+    mn_hosts:'Hosts', mn_snippets:'Snippets', mn_runbooks:'Runbooks', mn_audit:'Audit log',
+    mn_records:'Change records', mn_settings:'Settings',
+    mn_focus:'Focus mode', mn_cycle:'Move AI panel', mn_sftp:'Toggle SFTP panel', mn_monitor:'Toggle monitor', mn_records_ms:'24 in 7 days',
+    mn_hosts_ms:'{n} hosts', mn_snippets_ms:'{n}', mn_runbooks_ms:'{n}', mn_audit_ms:'{n} today', mn_settings_ms:'8 groups',
+    mn_cycle_ms:'right / bottom / float', mn_sftp_ms:'orthogonal to AI',
+    drawer_note:'overlay · no layout cost',
+    dr_hosts:'Hosts', dr_snippets:'Snippets', dr_runbooks:'Runbooks', dr_audit:'Audit log',
+    dr_records:'Change records', dr_settings:'Settings', dr_history:'Session history', dr_log:'Agent execution log', dr_orch:'Orchestration',
+    host_search:'Search name / IP / tag', grp_prod:'Production', grp_test:'Staging', grp_total:'{n} hosts',
+    st_online:'Online', st_highload:'High load', st_offline:'Offline', host_empty:'No matching host',
+    mon_cpu:'CPU', mon_mem:'Memory', mon_up:'↑ up', mon_down:'↓ down', mon_disk:'Disk', mon_uptime:'Uptime',
+    mon_load:'Load', mon_users:'Users',
+    mon_detail_cpu:'CPU detail', mon_detail_net:'Network detail', mon_detail_disk:'Disk detail', mon_detail_uptime:'System info',
+    mon_collect:'Polling 10s · healthy', mon_iface:'Interface', mon_disk_mount:'Mount',
+    status_label:'Status', status_hint:'AI and SFTP stay orthogonal: with AI on the right, SFTP docks under the terminal — move AI and it swaps axis',
+    ledger_txt:'terminal {w}px ≈ {c} cols · {r} rows',
+    wm:'simulated data · not real hosts',
+    layout_st:'{mode}{sftp} · {theme} · {pal}{fb}', st_focus:'Focus', st_right:'Right panel', st_bottom:'Bottom panel', st_overlay:'Floating',
+    st_dark:'Dark', st_light:'Light', st_sftp_right:' · SFTP right', st_sftp_bottom:' · SFTP bottom', st_fallback:'(falls back to light teal)',
+    toast_perm:'Permission: {v}', toast_model:'Model / reasoning effort: {v}', toast_web:'Web search: {v}',
+    toast_web_on:'enabled (next task)', toast_web_off:'off',
+    toast_orch_on:'Orchestration: {n} hosts selected', toast_orch_off:'Left orchestration',
+    toast_new_session:'New session started', toast_history:'Loaded session: {v}', toast_insert:'Command inserted: {v}',
+    toast_sftp_path:'SFTP: {v}', toast_sftp_refresh:'SFTP: refreshed {v}', toast_sftp_upload:'Uploaded {n} to {p}',
+    toast_sftp_mkdir:'Created directory {v}', toast_focus_on:'Focus mode: full-width terminal', toast_focus_off:'Focus mode off',
+    toast_monitor_on:'Monitor shown', toast_monitor_off:'Monitor hidden',
+    toast_ai_pos:'AI panel: {v}', toast_rolled:'Rollback submitted: {v}', toast_reconnect:'Reconnected · executor swapped, task continues',
+    toast_block:'SafetyGuard: {v}-level command needs approval', toast_paused:'Task paused', toast_resumed:'Task resumed',
+    toast_stopped:'Task stopped',
+    orch_hint:'Tick the targets; the task fans out in parallel and aggregates per host', orch_last:'Last batch', orch_ok:'{n}/{t} ok',
+    orch_run:'Run batch', orch_retry:'Retry failed hosts', orch_col_host:'Host', orch_col_st:'Status', orch_col_dur:'Duration', orch_col_out:'Summary',
+    settings_appearance:'Appearance', settings_appearance_sub:'Theme · terminal palette · fonts',
+    settings_ai:'AI models', settings_ai_sub:'3 configured',
+    settings_agent:'Agent', settings_agent_sub:'Max steps · timeouts · auto-compact',
+    settings_security:'Security', settings_security_sub:'Credential vault · command tiers',
+    settings_mcp:'MCP servers', settings_mcp_sub:'2 connected',
+    settings_search:'Web search', settings_search_sub:'Self-hosted SearXNG · results / concurrency / proxy',
+    settings_rules:'Internal conventions', settings_rules_sub:'12 rules injected into context',
+    settings_notify:'Notifications', settings_notify_sub:'Task done / failed (DingTalk · Feishu · WeCom)',
+    set_appearance_note:'8 terminal presets; picking one repaints the terminal preview above instantly.',
+    set_ai_note:'Claude Sonnet 4.6 (default) · GPT-5.2 · local Qwen3; the default model stays as a chip in the AI header.',
+    set_agent_note:'30 steps max · 60s per command · history auto-compacts past 80%.',
+    set_security_note:'Credentials live in system secure storage with an AES fallback; rm / dd / mkfs get warn or blocked tiers.',
+    set_mcp_note:'knowledge-center · browser; status dots use semantic green / red.',
+    set_search_note:'The separate page became an inline drawer: instance URL + optional token, plus result count / concurrency / timeout / proxy per backend.',
+    set_rules_note:'Conventions are user-owned; the injection chain is its own module with prompt-level guards.',
+    set_notify_note:'System notifications when long tasks finish or fail, red semantics for failures.',
+    hist_cur:'(current)', hist_msgs:'{n} messages', st_running:'Running', st_completed:'Done', st_failed:'Failed',
+    hist_note:'Clicking a session restores its conversation and context; the new-session button sits beside it.',
+    log_note:'The full log lives in a local file; the drawer is a quick preview, separate from the command audit trail.',
+    audit_note:'Audit (command trail) and change records are two tables: exit codes on one, file/service changes and rollback state on the other.',
+    rec_col_time:'Time', rec_col_host:'Host', rec_col_type:'Type', rec_col_target:'Target', rec_col_st:'Status', rec_col_act:'Action',
+    snippet_note:'A snippet selected in the palette inserts into the terminal and stays editable before you run it.',
+    runbook_note:'Two kinds: agent runbooks hand a prompt to the AI, command runbooks substitute variables and run each step.',
+    rb_agent:'Agent', rb_cmd:'Command', rb_steps:'{n} steps', rb_last:'Last run {v}',
+    builtin_run:'Run', builtin_import:'Import / export',
+    scenario:'Scenarios', sc_audit:'Health check', sc_config:'Edit config & restart', sc_fail:'With a failing command',
+    sc_hint:'Load a script from the buttons, or just type a request',
+    slash_title:'Slash commands', slash_runbook:'Runbooks',
+    steer_placeholder:'Task running — extra instructions are injected into it…',
+    empty_hosts_title:'No servers yet', empty_hosts_btn:'Add your first server',
+    mon_pop_users:'Logged-in users',
+    intro_title:'Pick a scenario, or just state the goal', intro_sub:'The Agent plans the steps, runs the commands and reports the changes — failures included',
+    sc_st_audit:'read-only', sc_st_config:'writes', sc_st_failure:'has failures',
+    anchor_label:'Turn {n}', anchor_cmds:'{n} commands', anchor_fails:'{n} failed',
+    rollback_label:'Rollback', confirm_hint:'Tick to authorise before this goes out', confirm_blocked:'{v} command blocked by default — explicit approval required',
+    safety_warn:'High-risk', safety_blocked:'Critical', sheet_owners:'failures flagged for a human',
+    evidence_note:'The timeline above is the evidence chain: every command keeps its reasoning, arguments, exit code and duration, and the round exports.',
+    send:'Send', stopped_note:'Task stopped: executed commands and exit codes stay in the timeline, and queued commands never run afterwards.',
+    toast_done:'Task finished · {d}s'
+  },
+  ja: {
+    doc_title:'AI Terminal · インタラクティブ デモ',
+    demo_badge:'DEMO · データは想定', mode_right:'右パネル', mode_bottom:'下部パネル', mode_overlay:'フローティング',
+    focus_on:'集中モード', focus_off:'集中を終了', sftp_open:'SFTP を開く', sftp_close:'SFTP を閉じる',
+    theme_dark:'ダーク', theme_light:'ライト', lang_label:'言語', theme_switch:'テーマ', tip_theme_switch:'ディスパスト/ライト切り替え', back_home:'← サイトへ戻る',
+    pal_palette:'ターミナル配色', pal_note:'8 プリセット。ライト版が無いものは既定の淡い青にフォールバック',
+    tab_add:'サーバータブを追加', conn_ok:'{h} に接続中', conn_err:'接続が切れました', conn_reconnecting:'再接続中…',
+    tip_palette:'コマンドパレット（Ctrl+K）', tip_appearance:'外観とターミナル配色', tip_ai:'AI パネル切替',
+    tip_sftp:'SFTP パネル（AI と直交）', tip_monitor:'モニタバー切替', tip_menu:'機能メニュー', tip_swap:'AI パネルの位置を変更',
+    term_tip:'スタイル確認用のプレビューです。実端末は完全な xterm で、ストリーミング出力・対話コマンド・256 色に対応します',
+    term_tip_k:'Ctrl+K', term_tip_kd:'コマンドパレット', term_tip_esc:'オーバーレイを閉じる',
+    ai_title:'AI アシスタント', demo_chip:'スタイル演示',
+    mode_agent:'Agent', mode_orch:'編成',
+    tip_log:'実行ログ', tip_history:'セッション履歴', tip_newsession:'新規セッション', tip_web:'Web 検索（次回タスク）',
+    tip_runbook:'運用ランブック', tip_orch:'マルチホスト編成',
+    ind_thinking:'思考中…', ind_exec:'実行中…', ind_idle:'待機',
+    ai_placeholder:'やりたい事を入力すると Agent が実行します…（Enter で送信、Shift+Enter で改行）',
+    perm_readonly:'読み取りのみ', perm_ask:'確認する', perm_auto:'自動', perm_full:'全自動',
+    live_exec:'実行中', live_pause:'一時停止', live_stop:'停止', live_target:'{h} · ステップ {c}/{t}',
+    m_round:'ターン', m_tokens:'token', m_rate:'速度', m_cache:'キャッシュ', m_ctx:'コンテキスト',
+    role_agent:'Agent', you:'あなた',
+    tl_title:'プロセスと証拠', tl_rows:'{n} 手', tl_think:'思考', tl_exec:'実行', tl_tool:'ツール',
+    st_tool:'ツール呼び出し', st_block:'リスク遮断', st_wait:'確認待ち', st_run:'実行中', st_skip:'未実行',
+    st_allow:'実行可', st_done:'実行済み', st_ready:'実行可能', st_fail:'失敗',
+    out_full:'全出力を見る', out_collapse:'出力を畳む', cmd_copy:'コピー', cmd_run:'実行',
+    cmd_confirm:'確認して実行', cmd_cancel:'キャンセル',
+    risk_title:'リスク', rollback:'ロールバック方針',
+    sheet_title:'操作チケット', sheet_st_ok:'完了', sheet_st_part:'一部完了', sheet_st_fail:'失敗', sheet_st_run:'実行中',
+    sheet_meta:'{h} · {s} ステップ · コマンド {c} · 失敗 {f} · 変更 {g}',
+    sec_plan:'実行リスト', sec_answer:'回答', sec_changes:'変更とロールバック', sec_next:'次の推奨', sec_evidence:'プロセスと証拠',
+    chg_install:'インストール', chg_config:'設定変更', chg_service:'サービス', chg_file:'ファイル書込', chg_pkg:'アンインストール',
+    chg_rollback_ok:'ロールバック可', chg_rollback_no:'手動対応', chg_rollback_btn:'戻す', chg_to_audit:'台帳を見る',
+    plan_done:'{c}/{t}',
+    sftp_title:'SFTP', col_name:'名前', col_size:'サイズ', col_mtime:'更新日時',
+    tip_upload:'現ディレクトリへアップロード', tip_mkdir:'新規ディレクトリ', tip_refresh:'更新', tip_close:'SFTP を閉じる',
+    tip_back:'親へ戻る', tip_home:'ルートへ',
+    sftp_foot:'{h} 接続中 · {p} · {n} 件', sftp_sel:'{n} を選択 · 転送は実際の SFTP 経路', sftp_empty:'空のディレクトリ',
+    sftp_open_in:'開く', sftp_download:'ダウンロード', sftp_edit:'編集', sftp_rename:'名前変更', sftp_delete:'削除', sftp_preview:'プレビュー',
+    xfer_down:'ダウンロード中', xfer_up:'アップロード中', xfer_done:'転送完了 · {n}',
+    ed_dirty:'変更済み', ed_save:'保存', ed_cancel:'キャンセル',
+    ed_note:'安全な書込：一時ファイル + rename のアトミック置換。BOM / CRLF と元のバイト列を保持し、失敗時も元ファイルを切り詰めません',
+    ed_confirm:'{n} をアトミック書込で上書きしますか？', ed_saved:'{n} をアトミック書込しました',
+    drop_hint:'離すとこのディレクトリへアップロード',
+    pal_placeholder:'ホスト・コマンド・ワークフロー・ページ・操作を検索…', pal_empty:'一致する項目がありません',
+    pal_f1:'↑↓ 選択', pal_f2:'Enter 実行', pal_f3:'Esc 閉じる', pal_f4:'コマンドは端末へ直接挿入',
+    ty_host:'ホスト', ty_cmd:'コマンド', ty_flow:'フロー', ty_page:'ページ', ty_act:'操作',
+    menu_group1:'機能ブロック（オーバーレイ、レイアウト占有ゼロ）', menu_group2:'表示と操作',
+    mn_hosts:'ホスト管理', mn_snippets:'ショートカット', mn_runbooks:'運用ワークフロー', mn_audit:'監査ログ',
+    mn_records:'変更台帳', mn_settings:'設定',
+    mn_focus:'集中モード', mn_cycle:'AI パネルの位置', mn_sftp:'SFTP パネル切替', mn_monitor:'モニタバー切替', mn_records_ms:'7 日間で 24 件',
+    mn_hosts_ms:'{n} 台', mn_snippets_ms:'{n} 件', mn_runbooks_ms:'{n} 件', mn_audit_ms:'本日 {n} 件', mn_settings_ms:'8 グループ',
+    mn_cycle_ms:'右 / 下 / 浮遊', mn_sftp_ms:'AI と直交',
+    drawer_note:'オーバーレイ · レイアウト占有なし',
+    dr_hosts:'ホスト管理', dr_snippets:'ショートカット', dr_runbooks:'運用ワークフロー', dr_audit:'監査ログ',
+    dr_records:'変更台帳', dr_settings:'設定', dr_history:'セッション履歴', dr_log:'Agent 実行ログ', dr_orch:'マルチホスト編成',
+    host_search:'名前 / IP / タグを検索', grp_prod:'本番環境', grp_test:'検証環境', grp_total:'計 {n} 台',
+    st_online:'オンライン', st_highload:'高負荷', st_offline:'オフライン', host_empty:'一致するホストがありません',
+    mon_cpu:'CPU', mon_mem:'メモリ', mon_up:'↑送信', mon_down:'↓受信', mon_disk:'ディスク', mon_uptime:'稼働時間',
+    mon_load:'ロード', mon_users:'ユーザー',
+    mon_detail_cpu:'CPU 詳細', mon_detail_net:'ネットワーク詳細', mon_detail_disk:'ディスク詳細', mon_detail_uptime:'システム情報',
+    mon_collect:'10 秒間隔 · 正常', mon_iface:'インターフェース', mon_disk_mount:'マウント',
+    status_label:'状態', status_hint:'AI と SFTP は常に直交：AI が右のとき SFTP は端末の下に、位置を変えると軸が入れ替わります',
+    ledger_txt:'端末 {w}px ≈ {c} 桁 · {r} 行',
+    wm:'想定データ · 実ホストではありません',
+    layout_st:'{mode}{sftp} · {theme} · {pal}{fb}', st_focus:'集中モード', st_right:'右パネル', st_bottom:'下部パネル', st_overlay:'フローティング',
+    st_dark:'ダーク', st_light:'ライト', st_sftp_right:' · SFTP 右', st_sftp_bottom:' · SFTP 下', st_fallback:'（ライトは既定の淡い青）',
+    toast_perm:'実行権限：{v}', toast_model:'モデル / 思考段階：{v}', toast_web:'Web 検索：{v}',
+    toast_web_on:'有効（次回タスクから）', toast_web_off:'無効',
+    toast_orch_on:'編成モード：{n} 台を選択', toast_orch_off:'編成モードを終了',
+    toast_new_session:'新規セッションを作成しました', toast_history:'セッションを読み込み：{v}', toast_insert:'コマンドを挿入：{v}',
+    toast_sftp_path:'SFTP：{v}', toast_sftp_refresh:'SFTP：{v} を更新', toast_sftp_upload:'{n} を {p} にアップロード',
+    toast_sftp_mkdir:'ディレクトリ {v} を作成', toast_focus_on:'集中モード：端末を全幅表示', toast_focus_off:'集中モードを終了',
+    toast_monitor_on:'モニタを表示', toast_monitor_off:'モニタを非表示',
+    toast_ai_pos:'AI パネル：{v}', toast_rolled:'ロールバックを申請：{v}', toast_reconnect:'再接続完了 · 実行者だけ差し替え、タスクは継続',
+    toast_block:'SafetyGuard：{v} レベルは承認が必要です', toast_paused:'タスクを一時停止', toast_resumed:'タスクを再開',
+    toast_stopped:'タスクを停止',
+    orch_hint:'対象ホストにチェックると、並列で配布し結果をホスト別に集約します', orch_last:'前回の一括', orch_ok:'{n}/{t} 成功',
+    orch_run:'一括実行', orch_retry:'失敗ホストを再試行', orch_col_host:'ホスト', orch_col_st:'状態', orch_col_dur:'所要', orch_col_out:'結果概要',
+    settings_appearance:'外観', settings_appearance_sub:'テーマ · ターミナル配色 · フォント',
+    settings_ai:'AI モデル', settings_ai_sub:'3 件登録済み',
+    settings_agent:'Agent', settings_agent_sub:'最大ステップ · タイムアウト · 自動圧縮',
+    settings_security:'セキュリティ', settings_security_sub:'認証暗号化 · 危険コマンドの段階制御',
+    settings_mcp:'MCP サーバー', settings_mcp_sub:'2 件接続済み',
+    settings_search:'Web 検索', settings_search_sub:'SearXNG 自前運用 · 件数 / 並列 / プロキシ',
+    settings_rules:'社内規約', settings_rules_sub:'12 件をコンテキストへ注入',
+    settings_notify:'通知', settings_notify_sub:'タスク完了 / 失敗（DingTalk · Feishu · WeCom）',
+    set_appearance_note:'ターミナル配色は 8 プリセット。選択すると上の端末プレビューへ即座に反映されます。',
+    set_ai_note:'Claude Sonnet 4.6（既定）· GPT-5.2 · ローカル Qwen3。既定モデルは AI ヘッダーのチップに常駐します。',
+    set_agent_note:'最大 30 ステップ · 1 コマンド 60 秒 · 履歴が 80% 超で自動圧縮。',
+    set_security_note:'認証情報はシステム安全ストレージ + AES。rm / dd / mkfs 系は warn / blocked で遮断します。',
+    set_mcp_note:'knowledge-center · browser。状態点はセマンティックな緑 / 赤。',
+    set_search_note:'独立ページ行内ドロワーに変更。自前インスタンス URL とトークン、件数 / 並列 / タイムアウト / プロキシをバックエンド単位で設定できます。',
+    set_rules_note:'規約はユーザーが管理。注入チェーンは独立モジュールで、プロンプトレベルのガードを備えます。',
+    set_notify_note:'長いタスクの完了 / 失敗時にシステム通知、失敗は赤のセマンティック。',
+    hist_cur:'（現在のセッション）', hist_msgs:'{n} 件', st_running:'実行中', st_completed:'完了', st_failed:'失敗',
+    hist_note:'履歴をクリックすると対話とコンテキストを復元します。「新規セッション」は同じ列にあります。',
+    log_note:'完全なログはローカルファイルに保存。ドロワーは簡易プレビューで、監査ログ（コマンド台帳）とは別物です。',
+    audit_note:'監査（コマンド台帳）と変更台帳は別のテーブルです。前者は終了コード、後者はファイル / サービス変更とロールバック状態を記録します。',
+    rec_col_time:'時刻', rec_col_host:'ホスト', rec_col_type:'種別', rec_col_target:'対象', rec_col_st:'状態', rec_col_act:'操作',
+    snippet_note:'パレットで選ぶと端末へ挿入され、実行前に編集できます。',
+    runbook_note:'種別は 2 つ：agent 型はプロンプトを AI に委謡、command 型は変数展開後に順次実行します。',
+    rb_agent:'Agent 型', rb_cmd:'コマンド型', rb_steps:'{n} ステップ', rb_last:'前回実行 {v}',
+    builtin_run:'実行', builtin_import:'インポート / エクスポート',
+    scenario:'デモ手順', sc_audit:'サーバー健全性確認', sc_config:'設定変更して再起動', sc_fail:'失敗コマンドを含む',
+    sc_hint:'ボタンで手順を読み込むか、入力欄に要件を書いてください',
+    slash_title:'スラッシュコマンド', slash_runbook:'運用ワークフロー',
+    steer_placeholder:'タスク実行中です。補足指示は現在のタスクに注入されます…',
+    empty_hosts_title:'サーバーがまだありません', empty_hosts_btn:'最初のサーバーを追加',
+    mon_pop_users:'ログインユーザー',
+    intro_title:'シナリオを選ぶか、やりたい事を書いてください', intro_sub:'Agent が手順を分解し、コマンドを実行し、変更をまとめます。失敗もそのまま操作チケットに記載します',
+    sc_st_audit:'読み取りのみ', sc_st_config:'書込あり', sc_st_failure:'失敗含む',
+    anchor_label:'ターン {n}', anchor_cmds:'コマンド {n} 件', anchor_fails:'失敗 {n} 件',
+    rollback_label:'ロールバック', confirm_hint:'チェックした項目だけ実行されます', confirm_blocked:'{v}コマンドは既定で遮断。明示的な承認が必要です',
+    safety_warn:'高危', safety_blocked:'最高危', sheet_owners:'失敗は人手対応マーク済み',
+    evidence_note:'上のタイムラインが完全な証拠連鎖です。各コマンドの思考・引数・終了コード・所要時間が残り、ターン単位で書き出せます。',
+    send:'送信', stopped_note:'タスクを停止しました。実行済みのコマンドと終了コードはタイムラインに残り、未実行のコマンドは後で走りません。',
+    toast_done:'タスク完了 · {d} 秒'
+  }
+};
+
+var lang = 'zh';
+function t(key, vars){
+  var d = I18N[lang] || I18N.zh;
+  var s = d[key];
+  if(s === undefined) s = I18N.en[key];
+  if(s === undefined) s = key;
+  if(vars){ Object.keys(vars).forEach(function(k){ s = s.replace(new RegExp('\\{'+k+'\\}','g'), vars[k]); }); }
+  return s;
+}
+
+/* 界面框架文案：注册后随语言切换重绘。模型内容（回答/思考/命令说明）不进这里，
+   它按生成当时的语言保留——真实产品也不会把历史回复重新翻译一遍。 */
+var chromeNodes = [];
+function onLang(node, render){
+  for(var i=chromeNodes.length-1;i>=0;i--){ if(chromeNodes[i][0] === node) chromeNodes.splice(i, 1); }
+  chromeNodes.push([node, render]);
+  render();
+  return node;
+}
+function repaintChrome(){
+  chromeNodes = chromeNodes.filter(function(pair){ return pair[0].isConnected; });
+  for(var i=0;i<chromeNodes.length;i++) chromeNodes[i][1]();
+}
+function elL(tag, cls, key, vars){
+  var n = el(tag, cls);
+  return onLang(n, function(){ n.textContent = t(key, vars); });
+}
+function setL(node, key, vars){
+  return onLang(node, function(){ node.textContent = t(key, vars); });
+}
+
+/* ============================================================
+   3. 数据（模拟）
+   ============================================================ */
+var HOSTS = [
+  { id:'web-01', name:'web-01', ip:'10.0.1.11', os:'Ubuntu 24.04', group:'prod', st:'online', bar:'#45C8C3', av:'W1' },
+  { id:'web-02', name:'web-02', ip:'10.0.1.12', os:'Ubuntu 24.04', group:'prod', st:'online', bar:'#45C8C3', av:'W2' },
+  { id:'db-01',  name:'db-01',  ip:'10.0.1.21', os:'MySQL 8.4',   group:'prod', st:'high',  bar:'#E0AF63', av:'D1' },
+  { id:'cache-01', name:'cache-01', ip:'10.0.1.31', os:'Redis 7.2', group:'prod', st:'online', bar:'#45C8C3', av:'C1' },
+  { id:'staging-01', name:'staging-01', ip:'10.0.2.31', os:'Debian 13', group:'test', st:'offline', bar:'#7A827C', av:'S1' }
+];
+var SNIPPETS = [
+  { title:'zh:查看端口占用|en:Listening ports|ja:ポート確認', cmd:'ss -tlnp', tag:'zh:网络|en:Network|ja:ネットワーク' },
+  { title:'zh:清理 7 天前日志|en:Purge logs older than 7d|ja:7 日前のログを掃除', cmd:'sudo journalctl --vacuum-time=7d', tag:'zh:日志|en:Logs|ja:ログ' },
+  { title:'zh:磁盘占用总览|en:Disk usage overview|ja:ディスク使用量', cmd:'df -h --exclude-type=tmpfs', tag:'zh:磁盘|en:Disk|ja:ディスク' },
+  { title:'zh:内存 Top 10 进程|en:Top 10 processes by memory|ja:メモリ上位 10 プロセス', cmd:"ps aux --sort=-%mem | head -11", tag:'zh:进程|en:Process|ja:プロセス' },
+  { title:'zh:nginx 平滑重载|en:Nginx graceful reload|ja:nginx 再読込', cmd:'sudo nginx -t && sudo systemctl reload nginx', tag:'zh:服务|en:Service|ja:サービス' }
+];
+var RUNBOOKS = [
+  { id:'rb-nginx', kind:'agent', title:'zh:Nginx 平滑重启|en:Nginx graceful restart|ja:Nginx 平滑再起動',
+    steps:[ {s:'done',k:'zh:检查配置语法 nginx -t|en:Validate config with nginx -t|ja:nginx -t で構文チェック'},
+            {s:'done',k:'zh:重载服务 systemctl reload|en:Reload service via systemctl|ja:systemctl で再読込'},
+            {s:'done',k:'zh:验证状态与响应码|en:Verify status and response code|ja:状態とレスポンスコード確認'},
+            {s:'done',k:'zh:写入变更台账|en:Record into change ledger|ja:変更台帳に記録'} ],
+    st:'ok', last:'zh:2 小时前|en:2h ago|ja:2 時間前' },
+  { id:'rb-mysql', kind:'command', title:'zh:MySQL 慢查询排查|en:MySQL slow-query triage|ja:MySQL スロークエリ調査',
+    steps:[ {s:'done',k:'zh:抓取慢日志最近 1 小时|en:Collect last hour of slow log|ja:直近 1 時間のスロークエリ取得'},
+            {s:'done',k:'zh:分析 Top 5 慢 SQL|en:Analyse top 5 slow SQL|ja:Top 5 を分析'},
+            {s:'wait',k:'zh:生成索引建议 — 等待人工确认|en:Index proposal — awaiting approval|ja:索引提案 — 承認待ち'},
+            {s:'todo',k:'zh:执行变更|en:Apply the change|ja:変更を適用'},
+            {s:'todo',k:'zh:回归验证|en:Regression check|ja:回帰確認'},
+            {s:'todo',k:'zh:写入变更台账|en:Record into change ledger|ja:変更台帳に記録'} ],
+    st:'warn', last:'zh:进行中 · 已耗时 48s|en:running · 48s elapsed|ja:実行中 · 48 秒' },
+  { id:'rb-disk', kind:'command', title:'zh:磁盘扩容检查|en:Disk expansion check|ja:ディスク拡張チェック',
+    steps:[ {s:'done',k:'zh:检查分区表|en:Inspect partition table|ja:パーティション表を確認'},
+            {s:'fail',k:'zh:扩容文件系统 — resize2fs 退出码 1|en:Grow filesystem — resize2fs exit 1|ja:ファイルシステム拡張 — resize2fs 終了コード 1'},
+            {s:'todo',k:'zh:验证挂载与容量|en:Verify mount and size|ja:マウントと容量を検証'} ],
+    st:'err', last:'zh:昨天 23:40|en:yesterday 23:40|ja:昨日 23:40' }
+];
+var AUDIT = [
+  { time:'12:04', cmd:'systemctl status nginx', exit:0, host:'web-01' },
+  { time:'12:03', cmd:'df -h /data', exit:0, host:'web-01' },
+  { time:'11:47', cmd:'resize2fs /dev/vdb1', exit:1, host:'db-01' },
+  { time:'11:20', cmd:'journalctl --vacuum-time=7d', exit:0, host:'web-02' },
+  { time:'10:58', cmd:'mysql -e "SHOW PROCESSLIST"', exit:0, host:'db-01' },
+  { time:'10:31', cmd:'nginx -t', exit:0, host:'web-01' }
+];
+var CHANGE_RECORDS = [
+  { time:'11-15 12:04', host:'web-01', type:'config', target:'/etc/nginx/conf.d/app.conf', st:'ok', snap:'snap-20261115-12' },
+  { time:'11-15 11:52', host:'web-01', type:'service', target:'nginx.service reload', st:'ok', snap:null },
+  { time:'11-15 11:47', host:'db-01', type:'file', target:'/var/lib/mysql/ibdata1', st:'fail', snap:null },
+  { time:'11-14 22:10', host:'web-02', type:'install', target:'nodejs 22.14 · apt', st:'ok', snap:'snap-20261114-22' },
+  { time:'11-14 21:58', host:'web-01', type:'file', target:'/var/www/html/index.html', st:'ok', snap:'snap-20261114-21' }
+];
+var SESSIONS = [
+  { id:'s1', title:'zh:巡检 web-01|en:Health-check web-01|ja:web-01 の健全性確認', time:'zh:今天 12:04|en:today 12:04|ja:今日 12:04', msgs:6, st:'run', cur:true },
+  { id:'s2', title:'zh:MySQL 慢查询|en:MySQL slow queries|ja:MySQL スロークエリ', time:'zh:今天 11:20|en:today 11:20|ja:今日 11:20', msgs:18, st:'fail' },
+  { id:'s3', title:'zh:Nginx 平滑重启|en:Nginx graceful restart|ja:Nginx 平滑再起動', time:'zh:昨天 22:10|en:yesterday 22:10|ja:昨日 22:10', msgs:9, st:'done' },
+  { id:'s4', title:'zh:证书到期体检|en:Certificate expiry sweep|ja:証明書の有効期限確認', time:'zh:11-13|en:11-13|ja:11-13', msgs:5, st:'done' }
+];
+var AGENT_LOG = [
+  { t:'12:04:11', k:'plan', msg:'zh:拆解任务 → 3 步|en:planned → 3 steps|ja:タスク分解 → 3 ステップ' },
+  { t:'12:04:12', k:'exec', msg:'systemctl status nginx → exit 0 (1.2s)' },
+  { t:'12:04:13', k:'exec', msg:'df -h /data → exit 0 (0.4s)' },
+  { t:'12:04:13', k:'exec', msg:'ps aux --sort=-%mem | head -6 → exit 0 (0.3s)' },
+  { t:'12:04:14', k:'write', msg:'zh:会话持久化 conv-0f3a|en:persisted session conv-0f3a|ja:セッション永続化 conv-0f3a' },
+  { t:'12:04:15', k:'stream', msg:'zh:生成操作单…|en:writing operation sheet…|ja:操作チケット生成中…' }
+];
+var MCP_SERVERS = [ {name:'knowledge-center', ok:true}, {name:'browser', ok:true} ];
+var FS = {
+  '/':[ {n:'home',d:1}, {n:'var',d:1}, {n:'etc',d:1}, {n:'opt',d:1}, {n:'backup-20261114.tar.gz',s:2583216128,m:'2026-11-14 22:10'} ],
+  '/var':[ {n:'www',d:1}, {n:'log',d:1}, {n:'lib',d:1} ],
+  '/var/www':[ {n:'html',d:1}, {n:'releases',d:1}, {n:'shared',d:1}, {n:'nginx.conf',s:1843,m:'2026-11-14 22:10'}, {n:'app.conf',s:640,m:'2026-11-12 09:31'}, {n:'cert.pem',s:3178,m:'2026-10-02 03:00'} ],
+  '/var/www/html':[ {n:'index.html',s:4302,m:'2026-11-14 21:58'}, {n:'favicon.ico',s:15044,m:'2026-09-18 12:04'}, {n:'assets',d:1} ],
+  '/var/www/html/assets':[ {n:'app.7c2f1a.js',s:284310,m:'2026-11-14 21:58'}, {n:'app.7c2f1a.css',s:41220,m:'2026-11-14 21:58'} ],
+  '/var/www/releases':[ {n:'20261113',d:1}, {n:'20261101',d:1}, {n:'rollback.sh',s:1129,m:'2026-11-13 23:40'} ],
+  '/var/www/shared':[ {n:'uploads',d:1} ],
+  '/var/www/shared/uploads':[ {n:'logo-2026.png',s:24811,m:'2026-11-05 14:22'} ],
+  '/var/log':[ {n:'syslog',s:18874368,m:'2026-11-15 12:02'}, {n:'nginx-access.log',s:67108864,m:'2026-11-15 11:59'}, {n:'nginx-error.log',s:41234,m:'2026-11-15 09:12'} ],
+  '/var/lib':[ {n:'mysql',d:1}, {n:'docker',d:1} ],
+  '/var/lib/mysql':[ {n:'ibdata1',s:214748364,m:'2026-11-15 11:47'} ],
+  '/var/lib/docker':[ {n:'overlay2',d:1} ],
+  '/etc':[ {n:'nginx',d:1}, {n:'systemd',d:1}, {n:'fstab',s:921,m:'2026-08-01 10:00'} ],
+  '/etc/nginx':[ {n:'nginx.conf',s:1490,m:'2026-11-14 22:10'}, {n:'conf.d',d:1} ],
+  '/etc/nginx/conf.d':[ {n:'app.conf',s:668,m:'2026-11-15 12:04'}, {n:'upstream.conf',s:212,m:'2026-10-11 08:20'} ],
+  '/etc/systemd':[ {n:'system',d:1} ],
+  '/etc/systemd/system':[ {n:'nginx.service.d',d:1} ],
+  '/etc/systemd/system/nginx.service.d':[ {n:'override.conf',s:132,m:'2026-11-10 16:00'} ],
+  '/opt':[ {n:'app',d:1} ],
+  '/opt/app':[ {n:'config.yaml',s:1042,m:'2026-11-14 20:11'}, {n:'app.service',s:812,m:'2026-11-14 20:11'} ],
+  '/home':[ {n:'keiskei',d:1} ],
+  '/home/keiskei':[ {n:'deploy.sh',s:2210,m:'2026-11-13 23:40'}, {n:'.ssh',d:1} ],
+  '/home/keiskei/.ssh':[ {n:'authorized_keys',s:578,m:'2026-09-02 11:00'} ]
+};
+var FILE_BODIES = {
+  'app.conf':[
+    'server {',
+    '  listen 443 ssl http2;',
+    '  server_name app.keiskei.top;',
+    '',
+    '  client_max_body_size 32m;',
+    '  keepalive_timeout 65;',
+    '',
+    '  location /api/ {',
+    '    proxy_pass http://127.0.0.1:8080;',
+    '    proxy_set_header Host $host;',
+    '  }',
+    '}'
+  ].join('\n'),
+  'nginx.conf':[ 'user nginx;', 'worker_processes auto;', 'error_log /var/log/nginx/error.log warn;', 'events { worker_connections 1024; }' ].join('\n'),
+  'config.yaml':[ 'server:', '  port: 8080', '  read_timeout: 15s', 'log:', '  level: info' ].join('\n'),
+  'rollback.sh':[ '#!/usr/bin/env bash', 'set -euo pipefail', 'read -r PREVIOUS < .release', 'ln -sfn "releases/$PREVIOUS" current' ].join('\n')
+};
+function ml(v){
+  // 解析 "zh:…|en:…|ja:…" 多语言串
+  if(!v) return '';
+  if(v.indexOf('|')<0) return v;
+  var parts = v.split('|');
+  for(var i=0;i<parts.length;i++){ if(parts[i].indexOf(lang+':')===0) return parts[i].slice(lang.length+1); }
+  return parts[0];
+}
+/* 三语内联串，避免模板里写一长串三元表达式 */
+function L(zh, en, ja){ return lang==='zh' ? zh : lang==='ja' ? ja : en; }

@@ -1,0 +1,208 @@
+/* ============================================================
+   17. SFTP 面板（与 AI 正交）
+   ============================================================ */
+var sftpPath = '/var/www';
+var sftpStack = [];
+var sftpSel = null;
+var sftpEditing = null;
+
+function fmtSize(b){
+  if(b === undefined || b === null) return '—';
+  if(b < 1024) return b + ' B';
+  if(b < 1024*1024) return (b/1024).toFixed(1) + 'K';
+  if(b < 1024*1024*1024) return (b/1024/1024).toFixed(1) + 'M';
+  return (b/1024/1024/1024).toFixed(1) + 'G';
+}
+function sftpEntries(){
+  var list = (FS[sftpPath] || []).slice();
+  var k = state.sortKey, asc = state.sortAsc ? 1 : -1;
+  list.sort(function(a,b){
+    if(a.d && !b.d) return -1;
+    if(!a.d && b.d) return 1;
+    if(k==='size') return ((a.s||0) - (b.s||0)) * asc;
+    if(k==='mtime') return String(a.m||'').localeCompare(String(b.m||'')) * asc;
+    return String(a.n).localeCompare(String(b.n)) * asc;
+  });
+  return list;
+}
+function renderCrumbs(){
+  var box = $('sftpCrumbs');
+  box.textContent = '';
+  var segs = sftpPath.split('/').filter(function(s){ return s.length; });
+  var root = el('button','sftp-crumb', '/');
+  root.type = 'button';
+  root.addEventListener('click', function(){ sftpGo('/'); });
+  box.appendChild(root);
+  var acc = '';
+  for(var i=0;i<segs.length;i++){
+    (function(seg, i){
+      acc += '/' + seg;
+      var target = acc;
+      if(i>0){
+        var sep = el('span','sftp-crumb sep','/');
+        box.appendChild(sep);
+      }
+      var b = el('button','sftp-crumb', seg);
+      b.type = 'button';
+      b.addEventListener('click', function(){ sftpGo(target); });
+      box.appendChild(b);
+    })(segs[i], i);
+  }
+  box.scrollLeft = box.scrollWidth;
+}
+function sftpGo(p, silent){
+  if(!FS[p] && p !== '/'){ toast(t('sftp_empty')); return; }
+  sftpStack.push(sftpPath);
+  sftpPath = p;
+  sftpSel = null;
+  closeEditor();
+  sftpRender();
+  if(!silent) toast(t('toast_sftp_path',{v:p}));
+}
+function sftpBack(){
+  if(!sftpStack.length) return;
+  sftpPath = sftpStack.pop();
+  sftpSel = null;
+  closeEditor();
+  sftpRender();
+}
+function closeEditor(){
+  sftpEditing = null;
+  $('sftpEditor').hidden = true;
+  $('edDirty').hidden = true;
+}
+function openEditor(name){
+  var body = FILE_BODIES[name];
+  if(body === undefined){ toast(t('sftp_preview') + ' · ' + name); return; }
+  sftpEditing = name;
+  $('edName').textContent = name;
+  $('edBody').value = body;
+  $('edDirty').hidden = true;
+  $('sftpEditor').hidden = false;
+  $('sftpFoot').textContent = t('sftp_edit') + ' · ' + name;
+}
+function sftpRender(){
+  renderCrumbs();
+  var list = $('sftpList');
+  list.textContent = '';
+  var entries = sftpEntries();
+  if(!entries.length){
+    list.appendChild(el('div','sftp-empty', t('sftp_empty')));
+  }
+  for(var i=0;i<entries.length;i++){
+    (function(e){
+      var row = el('button','sftp-row' + (e.d ? ' dir' : ' file'));
+      row.type = 'button';
+      row.setAttribute('aria-pressed', sftpSel===e.n ? 'true':'false');
+      var nm = el('span','sftp-name');
+      var ic = el('span','sftp-ic');
+      ic.appendChild(svgIcon(e.d ? 'M3 7a2 2 0 012-2h5l2 3h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z'
+        : 'M14 3v5h5M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z', 13));
+      nm.appendChild(ic);
+      nm.appendChild(el('span',null, e.n));
+      row.appendChild(nm);
+      row.appendChild(el('span','sftp-size', e.d ? '—' : fmtSize(e.s)));
+      row.appendChild(el('span','sftp-mtime', e.m || '—'));
+      var menu = el('span','row-menu');
+      function mini(icon, label, fn){
+        var b = el('button','mini-btn');
+        b.type = 'button';
+        b.style.height = '22px';
+        b.style.padding = '0 6px';
+        b.appendChild(svgIcon(icon, 11));
+        b.setAttribute('aria-label', label);
+        b.title = label;
+        b.addEventListener('click', function(ev){ ev.stopPropagation(); fn(); });
+        menu.appendChild(b);
+      }
+      mini('M14 3v5h5M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z', t(e.d?'sftp_open_in':'sftp_edit'), function(){
+        if(e.d) sftpGo(sftpPath === '/' ? '/' + e.n : sftpPath + '/' + e.n);
+        else openEditor(e.n);
+      });
+      if(!e.d) mini('M12 4v11M7 11l5 5 5-5M5 20h14', t('sftp_download'), function(){ startXfer('down', e.n, e.s||2048); });
+      if(!e.d) mini('M12 17V7M7 12l5-5 5 5', t('sftp_upload'), function(){ startXfer('up', e.n, e.s||2048); });
+      row.appendChild(menu);
+      row.addEventListener('click', function(){
+        if(e.d){ sftpGo(sftpPath === '/' ? '/' + e.n : sftpPath + '/' + e.n); return; }
+        sftpSel = e.n;
+        sftpRender();
+        $('sftpFoot').textContent = t('sftp_sel',{n:e.n});
+      });
+      row.addEventListener('dblclick', function(){ if(!e.d) openEditor(e.n); });
+      list.appendChild(row);
+    })(entries[i]);
+  }
+  $('sftpFoot').textContent = sftpSel ? t('sftp_sel',{n:sftpSel})
+    : t('sftp_foot',{ h:hostById(state.host).name, p:sftpPath, n:entries.length });
+}
+/* 传输进度模拟 */
+var xferTimer = null;
+function startXfer(dir, name, bytes){
+  if(xferTimer) clearInterval(xferTimer);
+  $('xfer').hidden = false;
+  $('xferName').textContent = t(dir==='up'?'xfer_up':'xfer_down') + ' · ' + name + ' · ' + fmtSize(bytes);
+  var pct = 0;
+  xferTimer = setInterval(function(){
+    pct = Math.min(100, pct + 6 + Math.random()*14);
+    $('xferBar').style.width = pct + '%';
+    $('xferPct').textContent = Math.round(pct) + '%';
+    if(pct >= 100){
+      clearInterval(xferTimer);
+      xferTimer = null;
+      setTimeout(function(){
+        $('xfer').hidden = true;
+        $('xferBar').style.width = '0%';
+        toast(t('xfer_done',{n:name}));
+      }, 320);
+    }
+  }, 220);
+}
+/* 行内动作 */
+document.addEventListener('click', function(e){
+  var act = e.target.closest ? e.target.closest('[data-sftp]') : null;
+  if(!act) return;
+  var kind = act.getAttribute('data-sftp');
+  if(kind==='close'){ setSftp(false); }
+  else if(kind==='back'){ sftpBack(); }
+  else if(kind==='home'){ sftpGo('/'); }
+  else if(kind==='refresh'){ toast(t('toast_sftp_refresh',{v:sftpPath})); sftpRender(); }
+  else if(kind==='upload'){ startXfer('up', 'deploy.tar.gz', 18485760); }
+  else if(kind==='mkdir'){ toast(t('toast_sftp_mkdir',{v:'new-folder'})); }
+});
+var sortBtns = document.querySelectorAll('[data-sort]');
+for(var si=0;si<sortBtns.length;si++){
+  (function(b){
+    b.addEventListener('click', function(){
+      var k = b.getAttribute('data-sort');
+      if(state.sortKey === k) state.sortAsc = !state.sortAsc;
+      else { state.sortKey = k; state.sortAsc = true; }
+      for(var i=0;i<sortBtns.length;i++) sortBtns[i].setAttribute('aria-pressed', sortBtns[i]===b ? 'true':'false');
+      sftpRender();
+    });
+  })(sortBtns[si]);
+}
+$('edBody').addEventListener('input', function(){ $('edDirty').hidden = false; });
+$('edClose').addEventListener('click', closeEditor);
+$('edCancel').addEventListener('click', closeEditor);
+$('edSave').addEventListener('click', function(){
+  var name = sftpEditing || 'file';
+  if(!window.confirm(t('ed_confirm',{n:name}))) return;
+  closeEditor();
+  toast(t('ed_saved',{n:name}));
+});
+/* 拖拽上传提示 */
+var dropHint = null;
+var sftpPanel = $('sftpPanel');
+sftpPanel.addEventListener('dragover', function(e){
+  e.preventDefault();
+  if(!dropHint){
+    dropHint = el('div','drop-hint', t('drop_hint'));
+    sftpPanel.appendChild(dropHint);
+  }
+});
+sftpPanel.addEventListener('dragleave', function(){ if(dropHint){ dropHint.remove(); dropHint = null; } });
+sftpPanel.addEventListener('drop', function(e){
+  e.preventDefault();
+  if(dropHint){ dropHint.remove(); dropHint = null; }
+  startXfer('up', 'dropped-file.tar.gz', 9437184);
+});

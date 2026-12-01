@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Terminal — 用自然语言操作服务器，AI 替你敲命令</title>
+<meta name="description" content="AI Terminal v1.5.3：把 AI 助手、SSH 远程终端与本地终端装进同一个跨平台应用。Agent 规划、执行、校验服务器操作并输出结论优先的操作单；四级权限档位、SafetyGuard 命令分级、SFTP 原子写入、变更台账可回滚、多机编排。开源免费。">
+<meta name="theme-color" content="#090C0C">
+<link rel="canonical" href="https://ai-terminal.keiskei.top/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Terminal">
+<meta property="og:title" content="AI Terminal v1.5.3 — 用自然语言操作服务器">
+<meta property="og:description" content="Agent 规划、执行并校验服务器操作，输出可追溯的操作单。SSH / 本地终端 / SFTP / 多机编排 / MCP，一个应用完成。">
+<meta property="og:image" content="https://ai-terminal.keiskei.top/img/operation-sheet-dark-en.png">
+<meta property="og:url" content="https://ai-terminal.keiskei.top/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI Terminal v1.5.3 — 用自然语言操作服务器">
+<meta name="twitter:description" content="Agent 规划、执行并校验服务器操作，输出可追溯的操作单。">
+<meta name="twitter:image" content="https://ai-terminal.keiskei.top/img/operation-sheet-dark-en.png">
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.loli.net">
+<link rel="preconnect" href="https://gstatic.loli.net" crossorigin>
+<link href="https://fonts.loli.net/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   AI Terminal 官网
+   配色令牌与 ai_terminal/lib/core/constants.dart 保持一致：
+   深色表面阶梯 代码 040707 → 内联 0A0D0D → 卡片 131616 → 面板 1C2020 → 控件 292C2C
+   青色标记交互与当前状态，金色只用于数据
+   ============================================================ */
+:root{
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Roboto,"Helvetica Neue",sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"Liberation Mono",Menlo,monospace;
+  --r10:10px;--r12:12px;--r14:14px;--r18:18px;
+  --maxw:1180px;
+}
+[data-theme="dark"]{
+  --bg:#090C0C;--code:#040707;--inset:#0A0D0D;--card:#131616;--elev:#1C2020;--surface:#292C2C;
+  --b1:rgba(255,255,255,.12);--b2:rgba(255,255,255,.22);--hair:rgba(255,255,255,.07);
+  --t1:#F1F3F1;--t2:#B8BEBA;--t3:#858D88;--t4:#7A827C;
+  --brand:#45C8C3;--brand-h:#6ADDD8;--brand-bg:rgba(69,200,195,.10);--on-brand:#090C0C;
+  --gold:#E0AF63;--gold-bg:rgba(224,175,99,.10);
+  --ok:#6FD39A;--ok-bg:rgba(111,211,154,.10);--warn:#F09A5C;--warn-bg:rgba(240,154,92,.10);--err:#F07C86;--err-bg:rgba(240,124,134,.10);
+  --shadow:0 16px 40px rgba(0,0,0,.42);
+  --nav-bg:rgba(9,12,12,.72);--nav-bg2:rgba(9,12,12,.92);--overlay:rgba(0,0,0,.78);
+  --grid:rgba(255,255,255,.035);
+  --term-bg:#040707;--term-fg:#E6ECE8;--term-green:#6FD39A;--term-blue:#6AA9FF;--term-yellow:#F09A5C;--term-red:#F07C86;--term-dim:rgba(230,236,232,.5);
+}
+[data-theme="light"]{
+  --bg:#EEF1EE;--code:#E1E5E1;--inset:#E8EBE8;--card:#FAFBFA;--elev:#FFFFFF;--surface:#E4E9E4;
+  --b1:rgba(0,0,0,.14);--b2:rgba(0,0,0,.23);--hair:rgba(0,0,0,.07);
+  --t1:#171B19;--t2:#4B534E;--t3:#68716B;--t4:#8A938D;
+  --brand:#0B7A75;--brand-h:#096B67;--brand-bg:rgba(11,122,117,.08);--on-brand:#FFFFFF;
+  --gold:#8A5D0A;--gold-bg:rgba(138,93,10,.08);
+  --ok:#1B7F4B;--ok-bg:rgba(27,127,75,.08);--warn:#A65B00;--warn-bg:rgba(166,91,0,.08);--err:#B42318;--err-bg:rgba(180,35,24,.08);
+  --shadow:0 16px 40px rgba(0,0,0,.12);
+  --nav-bg:rgba(238,241,238,.8);--nav-bg2:rgba(250,251,250,.94);--overlay:rgba(20,26,24,.6);
+  --grid:rgba(0,0,0,.035);
+  --term-bg:#E8EBE8;--term-fg:#1A1F1D;--term-green:#1B7F4B;--term-blue:#1F5FA8;--term-yellow:#8A5D0A;--term-red:#B42318;--term-dim:rgba(26,31,29,.55);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;scroll-padding-top:78px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
+body{background:var(--bg);color:var(--t1);font-family:var(--sans);font-size:15px;line-height:1.68;overflow-x:hidden;}
+img{max-width:100%;display:block;}
+a{color:inherit;text-decoration:none;}
+button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer;}
+::selection{background:var(--brand-bg);}
+.wrap{width:100%;max-width:var(--maxw);margin:0 auto;padding:0 24px;}
+.mono{font-family:var(--mono);}
+section{position:relative;}
+
+/* ---------- 背景：细网格 + 一处青色辉光，不用彩色光球 ---------- */
+.backdrop{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:64px 64px;
+  mask-image:radial-gradient(120% 80% at 50% 0,#000 25%,transparent 78%);
+  -webkit-mask-image:radial-gradient(120% 80% at 50% 0,#000 25%,transparent 78%);}
+.backdrop::after{content:"";position:absolute;top:-14%;right:-6%;width:52vw;height:52vw;border-radius:50%;
+  background:radial-gradient(circle,var(--brand-bg) 0,transparent 62%);}
+
+/* ---------- 导航 ---------- */
+.nav{position:sticky;top:0;z-index:60;background:var(--nav-bg);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid transparent;transition:background .2s,border-color .2s;}
+.nav.scrolled{background:var(--nav-bg2);border-bottom-color:var(--hair);}
+.nav-in{display:flex;align-items:center;gap:14px;height:64px;max-width:var(--maxw);margin:0 auto;padding:0 24px;}
+.brand{display:inline-flex;align-items:center;gap:9px;flex:none;}
+.brand-mark{width:28px;height:28px;border-radius:8px;background:var(--code);border:1px solid var(--b1);color:var(--brand);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:700;flex:none;}
+.brand-txt{font-family:var(--mono);font-size:14.5px;font-weight:500;letter-spacing:.01em;}
+.brand-txt .cur{display:inline-block;width:7px;height:14px;background:var(--brand);vertical-align:-2px;margin-left:2px;animation:blink 1.1s steps(1) infinite;}
+@keyframes blink{50%{opacity:0;}}
+.nav-links{display:flex;align-items:center;gap:2px;list-style:none;margin-left:8px;flex:1;}
+.nav-links a{display:block;padding:7px 11px;border-radius:8px;font-size:13.5px;color:var(--t3);transition:color .15s,background .15s;}
+.nav-links a:hover{color:var(--t1);background:var(--card);}
+.nav-right{display:flex;align-items:center;gap:8px;flex:none;}
+.lang{position:relative;}
+.lang-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:9px;border:1px solid var(--b1);color:var(--t2);font-size:12.5px;}
+.lang-btn:hover{color:var(--t1);border-color:var(--b2);}
+.lang-btn .ar{font-size:9px;color:var(--t4);transition:transform .15s;}
+.lang.open .lang-btn .ar{transform:rotate(180deg);}
+.lang-menu{position:absolute;top:calc(100% + 7px);right:0;min-width:158px;background:var(--elev);border:1px solid var(--b1);border-radius:var(--r12);box-shadow:var(--shadow);padding:5px;z-index:70;display:none;max-height:64vh;overflow:auto;}
+.lang.open .lang-menu{display:block;}
+.lang-menu li{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:8px;font-size:13px;color:var(--t2);cursor:pointer;}
+.lang-menu li:hover{background:var(--surface);color:var(--t1);}
+.lang-menu li[aria-selected="true"]{color:var(--brand);}
+.lang-menu li .ck{opacity:0;font-size:12px;}
+.lang-menu li[aria-selected="true"] .ck{opacity:1;}
+.icon-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--b1);color:var(--t2);display:grid;place-items:center;}
+.icon-btn:hover{color:var(--t1);border-color:var(--b2);background:var(--card);}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:var(--r10);font-size:14px;font-weight:500;transition:transform .12s,background .15s,border-color .15s;white-space:nowrap;}
+.btn-primary{background:var(--brand);color:var(--on-brand);}
+.btn-primary:hover{background:var(--brand-h);transform:translateY(-1px);}
+.btn-ghost{border:1px solid var(--b1);color:var(--t2);}
+.btn-ghost:hover{color:var(--t1);border-color:var(--b2);background:var(--card);}
+.btn-sm{height:34px;padding:0 13px;font-size:13px;border-radius:9px;}
+.burger{display:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--b1);color:var(--t2);place-items:center;}
+
+/* ---------- 通用段落头 ---------- */
+.sec{padding:88px 0;}
+.sec-head{max-width:760px;margin-bottom:36px;}
+.sec-head.center{margin-left:auto;margin-right:auto;text-align:center;}
+.eyebrow{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--brand);margin-bottom:12px;}
+.eyebrow::before{content:"";width:16px;height:1px;background:var(--brand);}
+.sec-title{font-size:clamp(26px,3.6vw,38px);line-height:1.25;font-weight:600;letter-spacing:-.015em;}
+.sec-title .lt{display:block;}
+.sec-desc{margin-top:12px;color:var(--t3);font-size:15.5px;}
+.tag{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--b1);color:var(--t3);}
+.tag.ok{color:var(--ok);border-color:transparent;background:var(--ok-bg);}
+.tag.gold{color:var(--gold);border-color:transparent;background:var(--gold-bg);}
+.tag.warn{color:var(--warn);border-color:transparent;background:var(--warn-bg);}
+.tag.brand{color:var(--brand);border-color:transparent;background:var(--brand-bg);}
+.reveal{opacity:0;transform:translateY(16px);}
+.reveal.in{opacity:1;transform:none;transition:opacity .5s ease,transform .5s ease;}
+
+/* ---------- HERO ---------- */
+.hero{padding:56px 0 72px;}
+/* 首屏比普通区块宽 140px，右列优先吃满 860px：右边是可交互演示，
+   画布每窄一点缩放比就小一点、字就小一点，宁可让标题多折一行。 */
+.hero-grid{display:grid;grid-template-columns:minmax(340px,1fr) minmax(0,860px);gap:34px;align-items:center;max-width:1320px;}
+.hero h1{font-size:clamp(28px,2.9vw,40px);line-height:1.18;font-weight:650;letter-spacing:-.02em;}
+.hero h1 .hl{color:var(--brand);}
+.hero-badge{display:inline-flex;align-items:center;gap:9px;font-size:12.5px;color:var(--gold);background:var(--gold-bg);border-radius:999px;padding:4px 12px;margin-bottom:20px;}
+.hero-badge .dot{width:6px;height:6px;border-radius:50%;background:var(--gold);}
+.hero-badge b{font-family:var(--mono);font-weight:500;}
+.hero-sub{margin-top:18px;color:var(--t2);font-size:16px;max-width:52ch;}
+.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;}
+.hero-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;}
+.hero-meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--t4);}
+.hero-meta a{color:var(--brand);}
+.hero-meta a:hover{color:var(--brand-h);}
+
+/* 终端窗口（英雄区与各展示位共用） */
+.win{background:var(--elev);border:1px solid var(--b1);border-radius:var(--r14);box-shadow:var(--shadow);overflow:hidden;}
+.win-bar{display:flex;align-items:center;gap:10px;padding:9px 13px;border-bottom:1px solid var(--hair);background:var(--inset);}
+.dots{display:inline-flex;gap:6px;}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--surface);display:block;}
+.dots i:first-child{background:var(--err);}.dots i:nth-child(2){background:var(--warn);}.dots i:nth-child(3){background:var(--ok);}
+.win-tab{font-family:var(--mono);font-size:11.5px;color:var(--t3);}
+.win-sp{flex:1;}
+.win-link{font-family:var(--mono);font-size:11.5px;color:var(--brand);}
+.win-link:hover{color:var(--brand-h);}
+/* 英雄区内嵌演示画布：demo 在 900px 以下会把 AI 面板挤到底部堆叠，
+   所以铺一张固定尺寸的画布再整体缩进容器——iframe 里永远是完整桌面布局。
+   画布尺寸、缩放比与容器高度全部由 fitDemoFrame() 按 DEMO_W/DEMO_H 计算，
+   这里只定缩放原点和兜底底色，避免 CSS 与 JS 各写一套尺寸。
+   窄屏（≤640px）不再缩到不可读，改为固定 0.72 倍 + 横向滑动查看。 */
+.hero-embed{position:relative;overflow:hidden;background:var(--term-bg);min-height:290px;}
+.hero-embed iframe{border:0;display:block;transform-origin:top left;}
+@media (max-width:640px){
+  .hero-embed{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;}
+}
+.win-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 13px;border-top:1px solid var(--hair);background:var(--inset);font-family:var(--mono);font-size:11px;color:var(--t4);}
+.win-foot .k{color:var(--t3);}
+.win-foot .dotsep{color:var(--t4);opacity:.6;}

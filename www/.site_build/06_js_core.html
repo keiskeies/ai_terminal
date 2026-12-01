@@ -1,0 +1,202 @@
+
+<script>
+/* ============================================================
+   行为脚本：主题 / 语言 / 揭示动画 / 灯箱 / 英雄区终端脚本
+   ============================================================ */
+(function(){
+'use strict';
+
+var $ = function(id){ return document.getElementById(id); };
+var root = document.documentElement;
+var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- 主题 ---------- */
+var theme = 'dark';
+try{
+  theme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('theme') || 'dark';
+}catch(e){}
+if(theme !== 'light') theme = 'dark';
+function applyTheme(next){
+  theme = next;
+  root.setAttribute('data-theme', theme);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', theme === 'dark' ? '#090C0C' : '#EEF1EE');
+  $('iconMoon').hidden = theme === 'light';
+  $('iconSun').hidden = theme !== 'light';
+  try{ localStorage.setItem('theme', theme); }catch(e){}
+  sendToDemo({ type:'themeChange', theme:theme });
+}
+
+/* ---------- 语言 ---------- */
+var LANG_NAMES = { zh:'简体中文', en:'English', ja:'日本語', ko:'한국어', de:'Deutsch', fr:'Français', es:'Español', pt:'Português', ru:'Русский', it:'Italiano' };
+var HTML_LANG = { zh:'zh-CN', en:'en', ja:'ja', ko:'ko', de:'de', fr:'fr', es:'es', pt:'pt', ru:'ru', it:'it' };
+var lang = 'zh';
+try{
+  lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lang') || 'zh';
+}catch(e){}
+if(!I18N[lang]) lang = 'zh';
+
+function t(key){
+  var pack = I18N[lang] || I18N.zh;
+  if(pack[key] !== undefined) return pack[key];
+  if(I18N.en[key] !== undefined) return I18N.en[key];
+  return I18N.zh[key];
+}
+function applyLang(next){
+  if(next && I18N[next]) lang = next;
+  root.lang = HTML_LANG[lang] || lang;
+  var nodes = document.querySelectorAll('[data-i18n]');
+  for(var i=0;i<nodes.length;i++){
+    var val = t(nodes[i].getAttribute('data-i18n'));
+    if(val !== undefined) nodes[i].innerHTML = val;
+  }
+  document.title = t('page_title');
+  var desc = document.querySelector('meta[name="description"]');
+  if(desc) desc.setAttribute('content', t('meta_desc'));
+  var zooms = document.querySelectorAll('.show-media');
+  for(var j=0;j<zooms.length;j++) zooms[j].setAttribute('data-zoom', t('zoom_hint'));
+  $('langLbl').textContent = LANG_NAMES[lang];
+  var items = document.querySelectorAll('#langMenu li');
+  for(var k=0;k<items.length;k++){
+    items[k].setAttribute('aria-selected', items[k].getAttribute('data-lang') === lang ? 'true' : 'false');
+  }
+  try{ localStorage.setItem('lang', lang); }catch(e){}
+  document.dispatchEvent(new CustomEvent('site:lang', { detail:{ lang:lang } }));
+}
+
+/* ---------- 揭示动画 ---------- */
+function initReveal(){
+  var items = document.querySelectorAll('.reveal');
+  if(reduced || !('IntersectionObserver' in window)){
+    for(var i=0;i<items.length;i++) items[i].classList.add('in');
+    return;
+  }
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+    });
+  }, { threshold:0.08, rootMargin:'0px 0px -40px 0px' });
+  for(var j=0;j<items.length;j++) io.observe(items[j]);
+}
+
+/* ---------- 灯箱 ---------- */
+window.openLb = function(src, alt){
+  $('lbImg').src = src;
+  $('lbImg').alt = alt || 'Screenshot';
+  $('lb').classList.add('on');
+  document.body.style.overflow = 'hidden';
+};
+window.closeLb = function(){
+  $('lb').classList.remove('on');
+  document.body.style.overflow = '';
+};
+
+/* ---------- 英雄区内嵌演示 ----------
+   缩放：iframe 铺一张 DEMO_W×DEMO_H 的固定画布，再按容器实际宽度整体缩小。
+   demo 在 900px 以下会把 AI 面板挤到底部堆叠，缩比法保证 iframe 里始终是桌面布局；
+   容器高度同步成缩放后的画布高度，win-foot 才会紧贴演示底部而不留白。
+   同步：官网与 demo 同源，语言/深浅色通过 postMessage 下发，demo 就绪（demoReady）后补发一次当前状态。 */
+var DEMO_W = 820, DEMO_H = 660, DEMO_MOBILE_SCALE = 0.72;
+/* demo 的语言包只有 zh / en / ja 三套（App 本身有 14 种界面语言，演示页没跟满），
+   官网切到其余 7 种时把演示落到英文，而不是被 demo 侧 I18N[lang] 判定失败、整页留在上一次的语言。 */
+var DEMO_LANGS = { zh:'zh', en:'en', ja:'ja' };
+function demoLang(){ return DEMO_LANGS[lang] || 'en'; }
+var demoReady = false;
+function sendToDemo(msg){
+  var f = $('demoFrame');
+  if(!f || !f.contentWindow || !demoReady) return;
+  try{ f.contentWindow.postMessage(msg, location.origin); }catch(e){}
+}
+function fitDemoFrame(){
+  var box = $('heroEmbed'), f = $('demoFrame');
+  if(!box || !f) return;
+  var narrow = window.matchMedia('(max-width:640px)').matches;
+  var s = narrow ? DEMO_MOBILE_SCALE : Math.min(1, box.clientWidth / DEMO_W);
+  if(!(s > 0)) return;
+  f.style.width = DEMO_W + 'px';
+  f.style.height = DEMO_H + 'px';
+  f.style.transform = 'scale(' + s.toFixed(4) + ')';
+  box.style.height = Math.round(DEMO_H * s) + 'px';
+}
+function initDemoEmbed(){
+  var f = $('demoFrame'), box = $('heroEmbed');
+  if(!f || !box) return;
+  fitDemoFrame();
+  if('ResizeObserver' in window){
+    new ResizeObserver(function(){ fitDemoFrame(); }).observe(box);
+  } else {
+    window.addEventListener('resize', fitDemoFrame);
+  }
+  function markReady(){
+    if(demoReady) return;
+    demoReady = true;
+    sendToDemo({ type:'langChange', lang:demoLang() });
+    sendToDemo({ type:'themeChange', theme:theme });
+  }
+  window.addEventListener('message', function(e){
+    if(e.origin !== location.origin) return;
+    var d = e.data;
+    if(!d || !d.type) return;
+    if(d.type === 'demoReady') markReady();
+    /* demo 控制条里的明暗按钮：把状态回灌官网，两侧按钮不会各显一套 */
+    if(d.type === 'embedTheme' && (d.theme === 'dark' || d.theme === 'light')) applyTheme(d.theme);
+  });
+  /* iframe 在文档流里排在本脚本之前，子页面完全可能先跑完 init 就把 demoReady 发进无人监听的窗口。
+     同源，所以直接看子文档状态兜底：readyState 到 complete 说明它的内联脚本（含 init）已经执行过。 */
+  if(f.contentDocument && f.contentDocument.readyState === 'complete') markReady();
+  else f.addEventListener('load', function(){ setTimeout(markReady, 50); });
+  document.addEventListener('site:lang', function(){ sendToDemo({ type:'langChange', lang:demoLang() }); });
+}
+
+/* ---------- 事件绑定 ---------- */
+function initEvents(){
+  var nav = $('nav');
+  window.addEventListener('scroll', function(){
+    nav.classList.toggle('scrolled', window.scrollY > 12);
+  }, { passive:true });
+  nav.classList.toggle('scrolled', window.scrollY > 12);
+
+  $('themeBtn').addEventListener('click', function(){ applyTheme(theme === 'dark' ? 'light' : 'dark'); });
+
+  var langBox = $('lang'), langBtn = $('langBtn');
+  langBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    var open = langBox.classList.toggle('open');
+    langBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(){
+    langBox.classList.remove('open');
+    langBtn.setAttribute('aria-expanded','false');
+  });
+  var items = document.querySelectorAll('#langMenu li');
+  for(var i=0;i<items.length;i++){
+    items[i].addEventListener('click', function(){ applyLang(this.getAttribute('data-lang')); });
+  }
+
+  var burger = $('burger'), links = $('navLinks');
+  burger.addEventListener('click', function(e){
+    e.stopPropagation();
+    var open = links.classList.toggle('open');
+    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  var anchors = links.querySelectorAll('a');
+  for(var a=0;a<anchors.length;a++){
+    anchors[a].addEventListener('click', function(){
+      links.classList.remove('open');
+      burger.setAttribute('aria-expanded','false');
+    });
+  }
+
+  $('lb').addEventListener('click', function(e){ if(e.target === this) closeLb(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeLb(); });
+}
+
+applyTheme(theme);
+applyLang(lang);
+initEvents();
+initReveal();
+initDemoEmbed();
+})();
+</script>
+</body>
+</html>

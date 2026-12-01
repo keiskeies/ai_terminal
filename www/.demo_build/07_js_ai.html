@@ -1,0 +1,685 @@
+/* ============================================================
+   11. 演示脚本（Agent 任务）
+   ============================================================ */
+var SCENARIOS = {
+  audit: {
+    ask:'zh:巡检一下 web-01：nginx 状态、/data 磁盘和内存大户，只读操作，不要改任何东西。|en:Health-check web-01: nginx status, /data disk usage and the top memory consumers. Read-only — change nothing.|ja:web-01 を点検：nginx 状態、/data の使用率、メモリ上位プロセス。読み取り専用で変更なしで。',
+    steps:[
+      'zh:检查 nginx 服务状态|en:Check the nginx service|ja:nginx サービス状態を確認',
+      'zh:检查 /data 磁盘占用|en:Check /data disk usage|ja:/data の使用率を確認',
+      'zh:找出内存 Top 5 进程|en:Find the top 5 memory consumers|ja:メモリ上位 5 プロセスを特定',
+      'zh:生成巡检摘要|en:Write the health summary|ja:点検サマリを作成'
+    ],
+    turns:[
+      { think:'zh:用户要的是体检，不是变更：按只读边界执行，选非破坏性命令并准备汇总。|en:The user wants a health check, not a change — stay inside the read-only boundary and pick non-destructive commands.|ja:要求は点検であって変更ではない。読み取り境界内で安全なコマンドを選ぶ。',
+        cmd:'systemctl status nginx --no-pager | head -12', safety:'safe', dur:1.2, exit:0,
+        out:'● nginx.service - A high performance web server\n     Loaded: loaded (/lib/systemd/system/nginx.service; enabled; preset: enabled)\n     Active: active (running) since Fri 2026-11-14 22:10:03 CST; 3 days ago\n   Main PID: 1284 (nginx)\n      Tasks: 9 (limit: 18915)\n     CGroup: /system.slice/nginx.service\n             ├─1284 "nginx: master process /usr/sbin/nginx -g daemon off"\n             └─1291 "nginx: worker process"' },
+      { think:'zh:服务正常，继续看磁盘。只查这一个挂载点，避免整盘输出刷进上下文。|en:Service is healthy; next the disk. Query just this mount so the whole table never floods the context.|ja:サービスは正常。次はディスク。このマウントのみ照会して出力を抑える。',
+        cmd:'df -h /data | tail -1', safety:'safe', dur:0.4, exit:0,
+        out:'/dev/vdb1       200G  132G   68G  66% /data' },
+      { think:'zh:再看内存大户，head 限行防止刷屏，超出部分不会进历史。|en:Then the memory hogs, capped with head so oversized output never reaches history.|ja:続いてメモリ上位。head で行数を制限し、超過分は履歴に入れない。' ,
+        cmd:'ps aux --sort=-%mem | head -6', safety:'safe', dur:0.3, exit:0,
+        out:'USER  PID %CPU %MEM    VSZ   RSS TTY  START   TIME COMMAND\nwww     1291  1.8 11.4 812440 372904 ?   Nov14  42:11 nginx: worker\napp     2210  6.2  9.8 1284310 320110 ?   Nov14  88:02 java -jar app.jar\nmysql   3044  4.1  7.2 2104880 235700 ?   Nov10 401:22 /usr/sbin/mysqld\nroot    1024  0.0  0.4  98220  14220 ?    Nov10   3:41 /usr/lib/systemd/journald' }
+    ],
+    sheet:{
+      st:'ok',
+      answer:'zh:web-01 三项指标全部正常：nginx 已运行 3 天且 worker 健康；/data 用掉 66%，仍在安全水位；内存最大占用者是 nginx worker（11.4%），没有异常大户。**本次没有做任何变更。**|en:All three checks on web-01 are healthy: nginx has run 3 days with healthy workers, /data sits at 66% which is still safe, and the biggest memory consumer is the nginx worker at 11.4% with no anomalies. **Nothing was changed.**|ja:web-01 の 3 項目はいずれも正常：nginx は 3 日稼働で worker も健全、/data は 66% で安全域、メモリ最大は nginx worker（11.4%）で異常なし。**今回は一切変更していません。**',
+      changes:[],
+      next:['zh:/data 已用 66%，可以提前规划扩容，或清理 30 天前的旧发布包|en:/data is at 66% — plan an expansion, or prune release packages older than 30 days|ja:/data は 66%。拡張計画か 30 日以上前のリリース残骸の掃除を'],
+      evidence:true
+    }
+  },
+  config: {
+    ask:'zh:把 web-01 的 client_max_body_size 从 8m 调到 32m，然后平滑重载 nginx，别中断线上流量。|en:Raise client_max_body_size from 8m to 32m on web-01, then reload nginx gracefully without dropping live traffic.|ja:web-01 の client_max_body_size を 8m から 32m に上げ、平滑リロードで本番トラフィックを切らさないで。',
+    steps:[
+      'zh:读取现有 app.conf 确认当前值|en:Read app.conf to confirm the current value|ja:app.conf を読んで現在値を確認',
+      'zh:原子写入改为 32m 并留快照|en:Atomically write 32m with a snapshot|ja:32m へ原子書き込み、スナップショット保持',
+      'zh:nginx -t 校验配置语法|en:Validate the config with nginx -t|ja:nginx -t で構文検証',
+      'zh:systemctl reload 平滑生效|en:Reload via systemctl|ja:systemctl reload で反映',
+      'zh:验证服务状态与响应码|en:Verify service state and response code|ja:サービス状態とレスポンスを確認',
+      'zh:写入变更台账|en:Record the change in the ledger|ja:変更台帳へ記録'
+    ],
+    turns:[
+      { think:'zh:这是写操作，先读原文确认字节级差异，不做整文件重写。|en:A write, so read the file first and confirm a byte-level diff instead of rewriting it whole.|ja:書き込みなので全文書き換えではなく、バイト単位の差分を先に確認する。',
+        cmd:'grep -n "client_max_body_size" /etc/nginx/conf.d/app.conf', safety:'safe', dur:0.3, exit:0,
+        out:'7:  client_max_body_size 8m;' },
+      { think:'zh:目标值唯一匹配，走 file_patch 字节级替换，保留原有缩进与 CRLF；先落快照再改。|en:Unique match, so use file_patch for a byte-level replace that keeps indentation and CRLF; snapshot before touching it.|ja:一意一致なので file_patch でバイト単位置換。インデントと CRLF を保ち、先にスナップショット。',
+        tool:'file_patch', safety:'warn', dur:0.6, exit:0,
+        args:'/etc/nginx/conf.d/app.conf  8m → 32m',
+        why:'zh:修改线上入口配置：会覆盖文件，已生成快照 snap-20261115-12，可一键回滚。|en:Edits a production entrypoint config: it overwrites the file. Snapshot snap-20261115-12 is taken, so one click rolls back.|ja:本番設定を上書きします。スナップショット snap-20261115-12 済み、ワンクリックでロールバック可能。',
+        rollback:'zh:恢复 snap-20261115-12 即回到 8m|en:Restore snap-20261115-12 to go back to 8m|ja:snap-20261115-12 を復元すると 8m に戻ります',
+        out:'patched 1 occurrence · 640 B → 641 B · atomic write (tmp + rename) · owner root:root 0644 preserved',
+        changes:[{type:'config', target:'/etc/nginx/conf.d/app.conf', ok:true, snap:'snap-20261115-12'}] },
+      { think:'zh:改完必须先校验语法再重载，否则配置写错会让 nginx 直接起不来。语法检查本身不改任何东西，属于安全命令。|en:Always validate before reloading — a bad config would leave nginx unable to start. The syntax check itself changes nothing, so it is a safe command.|ja:変更後は必ず構文検証。誤設定だと nginx が起動しません。検査自体は何も変えないので安全な部類。',
+        cmd:'sudo nginx -t', safety:'safe', dur:0.9, exit:0,
+        out:'nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful' },
+      { think:'zh:reload 不中断既有连接，比 restart 安全，这里选 reload。|en:reload keeps existing connections alive; restart would not. Choosing reload.|ja:reload は既存接続を維持でき、restart より安全なのでこちらを選ぶ。',
+        cmd:'sudo systemctl reload nginx && systemctl is-active nginx', safety:'warn', dur:1.4, exit:0,
+        out:'active',
+        why:'zh:重载会重建 worker 进程，属于服务级变更，不写入回滚点但记入台账。|en:Reloading respawns workers — a service-level change. No rollback point, but it is written to the ledger.|ja:リロードは worker を再生成するサービス単位の変更。復元点はないが台帳に記録。',
+        changes:[{type:'service', target:'nginx.service reload', ok:false}] },
+      { think:'zh:最后确认响应码没变，再落变更台账。|en:Finally confirm the response code is unchanged, then record the change.|ja:最後にレスポンスコードを確認し、変更台帳へ記録。',
+        cmd:'curl -s -o /dev/null -w "%{http_code} %{time_total}s\\n" https://app.keiskei.top/healthz', safety:'safe', dur:0.5, exit:0,
+        out:'200 0.041s' }
+    ],
+    sheet:{
+      st:'ok',
+      answer:'zh:已把 client_max_body_size 从 **8m 调整为 32m**：语法校验通过后平滑重载，健康检查返回 200（41ms），全程未中断既有连接。共 1 处文件变更 + 1 次服务重载，快照 snap-20261115-12 可回滚。|en:client_max_body_size moved from **8m to 32m**: the config validated, nginx reloaded gracefully and /healthz returned 200 in 41ms with no dropped connections. One file change plus one service reload, rollback via snap-20261115-12.|ja:client_max_body_size を **8m → 32m** に変更し、構文検証後に平滑リロード。healthz は 200（41ms）で接続断なし。変更はファイル 1 件 + サービス 1 回、snap-20261115-12 で戻せます。',
+      changes:[
+        {type:'config', target:'/etc/nginx/conf.d/app.conf', ok:true, snap:'snap-20261115-12'},
+        {type:'service', target:'nginx.service reload', ok:false}
+      ],
+      next:['zh:如果 32m 要长期保留，记得同步配置仓库里的模板|en:If 32m should stay, sync the template in the config repo too|ja:32m を恒久化するなら設定リポジトリのテンプレートも同期'],
+      evidence:true
+    }
+  },
+  failure: {
+    ask:'zh:db-01 磁盘看着快满了，帮我把 /data 扩容到 400G 并立即生效。|en:db-01 looks nearly full — grow /data to 400G and make it effective right now.|ja:db-01 のディスクが逼っています。/data を 400G に拡張して即反映して。',
+    steps:[
+      'zh:检查分区表与当前容量|en:Inspect the partition table and capacity|ja:パーティション表と容量を確認',
+      'zh:扩展分区 growpart|en:Grow the partition with growpart|ja:growpart で領域拡張',
+      'zh:扩容文件系统 resize2fs|en:Resize the filesystem with resize2fs|ja:resize2fs でファイルシステム拡張',
+      'zh:验证挂载与容量|en:Verify the mount and capacity|ja:マウントと容量を検証'
+    ],
+    turns:[
+      { think:'zh:先确认分区布局，避免在 LVM 之外直接动盘。|en:Inspect the partition layout first so we never touch a disk outside LVM.|ja:まず構成を確認し、LVM 外のディスクを触らないようにする。',
+        cmd:'lsblk /dev/vdb', safety:'safe', dur:0.4, exit:0,
+        out:'NAME   MAJ:MIN  SIZE ALLOC  MOUNT\nvdb    253:16    200G  132G\n└─vdb1 253:17    200G  132G  /data' },
+      { think:'zh:growpart 只改分区表，风险低于格式化类命令，但仍是写操作。|en:growpart only edits the partition table — lower risk than a formatting command, but still a write.|ja:growpart はパーティション表のみ。フォーマット系より安全だが書き込み。',
+        cmd:'sudo growpart /dev/vdb 1', safety:'warn', dur:2.1, exit:0,
+        out:'CHANGED: partition=1 start=2048 old: size=419409920 end=419411968 new: size=838858752 end=838860800' },
+      { think:'zh:resize2fs 需要文件系统未被独占写入，MySQL 正在跑，先试在线扩容。|en:resize2fs wants a quiescent filesystem; MySQL is live, so try the online path first.|ja:resize2fs は静止状態が必要。MySQL 稼働中なのでオンライン実行を先に試す。',
+        cmd:'sudo resize2fs /dev/vdb1', safety:'blocked', dur:25.0, exit:1, fail:true,
+        why:'zh:磁盘级操作：命令以退出码 1 失败，Agent 不会自行重试或换命令掩盖失败。|en:Disk-level operation: the command exited 1. The Agent will not silently retry or paper over the failure.|ja:ディスクレベル操作。終了コード 1 で失敗。Agent は独力で再試行したり失敗を隠したりしません。',
+        rollback:'zh:分区已扩大但文件系统未变，数据完好；需 e2fsck -f 后重试|en:The partition grew but the filesystem did not; data is intact — run e2fsck -f then retry|ja:領域のみ拡張され FS は未変更。データは無傷で、e2fsck -f 後に再試行',
+        out:'resize2fs 1.47.0 (5-Feb-2023)\nresize2fs: Device or resource busy while attempting to open /dev/vdb1.\nCouldn\'t find valid filesystem superblock for online resize.\n(exit 1 · classified: needs-ownership)' },
+      { think:'zh:扩容失败，按安全边界只报告不擅自修：不重启数据库，也不改 fstab。|en:The resize failed; the safety boundary says report, don\'t self-fix — no DB restart, no fstab edits.|ja:拡張失敗。境界に従い自己修復せず報告のみ。DB 再起動や fstab 変更はしない。',
+        cmd:'findmnt -no SIZE /data', safety:'safe', dur:0.2, exit:0,
+        out:'200G' }
+    ],
+    sheet:{
+      st:'part',
+      answer:'zh:**扩容未完成**：分区表已扩到 800G（growpart 成功），但 resize2fs 在线扩容失败（退出码 1，设备被 MySQL 独占）。文件系统仍是 200G，**数据未受影响，此刻不要重复执行 resize2fs**。需要维护窗口内停库后 e2fsck -f + resize2fs，或改用 LVM lvextend。|en:**The expansion did not finish**: the partition table grew to 800G (growpart succeeded) but the online resize2fs exited 1 because MySQL holds the device. The filesystem is still 200G and **the data is intact — do not re-run resize2fs now**. Book a window: stop the DB, e2fsck -f, resize2fs, or move to LVM lvextend.|ja:**拡張は未完了**：パーティションは 800G に拡大済み（growpart 成功）ですが、MySQL がデバイスを独占中のため resize2fs が終了コード 1 で失敗。ファイルシステムは 200G のままで、**データは無傷、今 resize2fs を再実行しないでください**。保守窓で DB 停止 → e2fsck -f → resize2fs、または LVM lvextend へ。',
+      changes:[{type:'file', target:'/dev/vdb1（growpart 分区表）', ok:false}],
+      next:['zh:申请维护窗口：停 MySQL → e2fsck -f /dev/vdb1 → resize2fs|en:Book a maintenance window: stop MySQL → e2fsck -f /dev/vdb1 → resize2fs|ja:保守窓を確保：MySQL 停止 → e2fsck -f → resize2fs'],
+      next2:['zh:短期先清理 binlog 与 30 天前的备份，可立刻回收约 40G|en:Short term: purge binlogs and backups older than 30 days to reclaim roughly 40G now|ja:応急的に binlog と 30 日以上前のバックアップを消すと約 40G 空きます'],
+      evidence:true
+    }
+  }
+};
+var SCENARIO_KEYS = ['audit','config','failure'];
+function scenarioAsk(key){ return ml(SCENARIOS[key].ask); }
+
+/* ============================================================
+   12. AI 面板渲染
+   ============================================================ */
+var timers = [];       // 延时步骤
+var ticks = [];        // 秒级刷新（耗时芯片）
+function later(fn, ms){ var id = setTimeout(fn, ms); timers.push(id); return id; }
+function every(fn, ms){ var id = setInterval(fn, ms); ticks.push(id); return id; }
+function clearAll(){
+  timers.forEach(function(id){ clearTimeout(id); }); timers = [];
+  ticks.forEach(function(id){ clearInterval(id); }); ticks = [];
+}
+
+function aiAppend(node){
+  var body = $('aiBody');
+  body.appendChild(node);
+  while(body.children.length > 24) body.removeChild(body.firstChild);
+  body.scrollTop = body.scrollHeight;
+  return node;
+}
+function addBubble(text){
+  return aiAppend(el('div','ububble', text));
+}
+function addAgentText(text){
+  var wrap = el('div');
+  var role = el('div','role');
+  role.appendChild(svgIcon('M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z',11));
+  var roleLbl = el('span');
+  role.appendChild(setL(roleLbl, 'role_agent'));
+  wrap.appendChild(role);
+  wrap.appendChild(mdPara(text));
+  return aiAppend(wrap);
+}
+/* 只支持 **粗体** 与 `行内代码`，其余按纯文本渲染，避免注入 */
+function mdPara(text){
+  var p = el('p','agent-text');
+  String(text).split('**').forEach(function(seg, i){
+    if(!seg) return;
+    if(i % 2 === 1){ var b = document.createElement('b'); b.textContent = seg; p.appendChild(b); return; }
+    seg.split('`').forEach(function(sub, j){
+      if(!sub) return;
+      if(j % 2 === 1){ var c = document.createElement('code'); c.textContent = sub; p.appendChild(c); }
+      else p.appendChild(document.createTextNode(sub));
+    });
+  });
+  return p;
+}
+function addRoundAnchor(round, cmdCount, failCount){
+  var a = el('div','round-anchor');
+  a.appendChild(el('span','pulse'));
+  a.appendChild(elL('b', null, 'anchor_label', {n:round}));
+  var cmdLbl = el('span');
+  onLang(cmdLbl, function(){ cmdLbl.textContent = ' · ' + t('anchor_cmds',{n:cmdCount}); });
+  a.appendChild(cmdLbl);
+  if(failCount){
+    var failLbl = el('span','fail');
+    onLang(failLbl, function(){ failLbl.textContent = ' · ' + t('anchor_fails',{n:failCount}); });
+    a.appendChild(failLbl);
+  }
+  return aiAppend(a);
+}
+
+/* 开场：空会话状态 + 场景入口 */
+function renderIntro(){
+  var body = $('aiBody');
+  body.textContent = '';
+  chromeNodes = chromeNodes.filter(function(pair){ return pair[0].isConnected; });
+  var box = el('div','empty');
+  var badge = el('span','logo-badge');
+  badge.appendChild(svgIcon('M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z',22));
+  box.appendChild(badge);
+  box.appendChild(elL('span', null, 'intro_title'));
+  box.appendChild(elL('span','meta', 'intro_sub'));
+  aiAppend(box);
+  var wrap = el('div','scen-wrap');
+  for(var i=0;i<SCENARIO_KEYS.length;i++){
+    (function(key){
+      var b = el('button','scen-card');
+      b.type = 'button';
+      var sc = SCENARIOS[key];
+      var st = el('span','stchip ' + (key==='audit'?'st-ok':key==='config'?'st-warn':'st-err'));
+      setL(st, 'sc_st_' + key);
+      b.appendChild(st);
+      /* 场景提问随语言走：这是 UI 入口，不是模型输出 */
+      var txtNode = el('span','scen-txt');
+      onLang(txtNode, function(){ txtNode.textContent = scenarioAsk(key); });
+      b.appendChild(txtNode);
+      b.appendChild(el('span','scen-go','▶'));
+      b.addEventListener('click', function(){ runScenario(key); });
+      wrap.appendChild(b);
+    })(SCENARIO_KEYS[i]);
+  }
+  aiAppend(wrap);
+}
+
+/* 执行清单 */
+function planCard(steps){
+  var card = el('div','acard');
+  var head = el('div','acard-head');
+  head.appendChild(elL('span', null, 'sec_plan'));
+  head.appendChild(el('span','sp'));
+  /* 计数芯片要随语言重绘，先建好状态再注册，避免重绘时读到未初始化对象 */
+  var plan = { total:steps.length, done:0 };
+  var chip = el('span','count-chip');
+  onLang(chip, function(){ chip.textContent = t('plan_done',{ c:Math.min(plan.done,plan.total), t:plan.total }); });
+  head.appendChild(chip);
+  card.appendChild(head);
+  var list = el('div','steps');
+  list.style.padding = '0 10px 9px';
+  for(var i=0;i<steps.length;i++){
+    var row = el('div','step todo');
+    row.appendChild(el('span','ic','○'));
+    row.appendChild(el('span',null, ml(steps[i])));
+    list.appendChild(row);
+  }
+  card.appendChild(list);
+  aiAppend(card);
+  plan.node = card; plan.list = list; plan.chip = chip;
+  return plan;
+}
+function planSet(plan, idx, st){
+  var rows = plan.list.children;
+  if(!rows[idx]) return;
+  if(st==='done'||st==='fail') plan.done++;
+  rows[idx].className = 'step ' + st;
+  var ic = rows[idx].firstChild;
+  ic.textContent = st==='done' ? '✓' : st==='fail' ? '✗' : st==='wait' ? '◌' : st==='run' ? '▶' : '○';
+  plan.chip.textContent = t('plan_done',{ c:Math.min(plan.done,plan.total), t:plan.total });
+}
+
+/* 过程时间线：一行一步，运行中的行不折叠 */
+function timelineCard(){
+  var card = el('div','timeline');
+  var head = el('button','tl-head');
+  head.type = 'button';
+  var arrow = svgIcon('M6 9l6 6 6-6',12);
+  head.appendChild(arrow);
+  head.appendChild(elL('span', null, 'tl_title'));
+  head.appendChild(el('span','sp'));
+  var cnt = el('span','count-chip','0');
+  head.appendChild(cnt);
+  card.appendChild(head);
+  var list = el('div','tl-list');
+  card.appendChild(list);
+  head.addEventListener('click', function(){
+    list.hidden = !list.hidden;
+    arrow.style.transform = list.hidden ? 'rotate(-90deg)' : '';
+  });
+  aiAppend(card);
+  return { node:card, list:list, cnt:cnt };
+}
+function tlAdd(tl, kind, main, st){
+  var row = el('div','tl-row' + (kind==='think'?' think':''));
+  row.appendChild(elL('span','tl-kind', kind==='think'?'tl_think':kind==='tool'?'tl_tool':'tl_exec'));
+  var m = el('span','tl-main');
+  m.textContent = main;
+  row.appendChild(m);
+  var stN = el('span','tl-st ' + (st||'run'));
+  if(st==='run') stN.appendChild(el('span','spin'));
+  else stN.textContent = st==='ok' ? '✓' : st==='err' ? '✗' : st==='wait' ? '◌' : '·';
+  row.appendChild(stN);
+  var dur = el('span','tl-dur');
+  row.appendChild(dur);
+  tl.list.appendChild(row);
+  tl.cnt.textContent = t('tl_rows',{n:tl.list.children.length});
+  return { row:row, st:stN, dur:dur };
+}
+function tlFinish(row, st, dur){
+  row.st.className = 'tl-st ' + st;
+  row.st.textContent = st==='ok' ? '✓' : st==='err' ? '✗' : '◌';
+  row.dur.textContent = dur || '';
+}
+
+/* 命令卡：安全色条 + 状态 + 说明 + 风险/回滚 + 输出 + 内联确认 */
+var SAFETY_COLOR = { safe:'var(--m-brand)', info:'var(--m-brand)', warn:'var(--m-warn)', blocked:'var(--m-err)' };
+function cmdCard(turn){
+  var onSkip = null;
+  var card = el('div','acard');
+  card.style.background = 'var(--m-inset)';
+  var wrap = el('div','cmd-wrap');
+  var bar = el('div','cmd-bar');
+  bar.style.setProperty('--bar', SAFETY_COLOR[turn.safety] || 'var(--m-brand)');
+  wrap.appendChild(bar);
+  var body = el('div','cmd-body');
+
+  var top = el('div','cmd-top');
+  var stChip = el('span','stchip st-idle');
+  /* 状态芯片的文案随语言走，但状态本身是运行时状态：两者分开存 */
+  var stState = { key:'st_ready', cls:'st-idle', running:false };
+  function paintSt(){
+    stChip.className = 'stchip ' + stState.cls;
+    stChip.textContent = '';
+    if(stState.running){
+      stChip.appendChild(el('span','spin'));
+      stChip.appendChild(el('span',null,' ' + t(stState.key)));
+    } else stChip.textContent = t(stState.key);
+  }
+  onLang(stChip, paintSt);
+  top.appendChild(stChip);
+  if(turn.tool){
+    var toolChip = el('span','tagchip');
+    onLang(toolChip, function(){ toolChip.textContent = t('st_tool') + ' · ' + turn.tool; });
+    top.appendChild(toolChip);
+  }
+  top.appendChild(el('span','sp'));
+  var durChip = el('span','dur-chip'); durChip.hidden = true;
+  top.appendChild(durChip);
+  var exitChip = el('span','exit-chip'); exitChip.hidden = true;
+  top.appendChild(exitChip);
+  body.appendChild(top);
+
+  var line = el('div','cmdline');
+  line.textContent = turn.tool ? (turn.tool + '(' + (turn.args||'') + ')') : ('$ ' + turn.cmd);
+  body.appendChild(line);
+  if(turn.why) body.appendChild(el('div','cmd-why', ml(turn.why)));
+  wrap.appendChild(body);
+  card.appendChild(wrap);
+
+  if(turn.rollback){
+    var risk = el('div','risk-note');
+    risk.appendChild(svgIcon('M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z',13));
+    var rw = el('div');
+    var rbLbl = el('b');
+    onLang(rbLbl, function(){ rbLbl.textContent = t('rollback_label') + '：'; });
+    rw.appendChild(rbLbl);
+    rw.appendChild(document.createTextNode(ml(turn.rollback)));
+    risk.appendChild(rw);
+    card.appendChild(risk);
+  }
+
+  var out = el('pre','cmd-out');
+  out.hidden = true;
+  card.appendChild(out);
+
+  var foot = el('div','cmd-foot');
+  var copyBtn = el('button','mini-btn');
+  copyBtn.type = 'button';
+  copyBtn.appendChild(svgIcon('M9 9h10v10H9zM5 15V5h10',12));
+  copyBtn.appendChild(elL('span', null, 'cmd_copy'));
+  copyBtn.addEventListener('click', function(){ insertCommand(turn.tool ? (turn.tool + ' ' + (turn.args||'')) : turn.cmd); });
+  foot.appendChild(copyBtn);
+  var moreBtn = el('button','mini-btn');
+  moreBtn.type = 'button';
+  moreBtn.hidden = true;
+  var moreLbl = el('span');
+  function paintMore(){ moreLbl.textContent = out.hidden ? t('out_full') : t('out_collapse'); }
+  onLang(moreLbl, paintMore);
+  moreBtn.appendChild(moreLbl);
+  moreBtn.addEventListener('click', function(){
+    out.hidden = !out.hidden;
+    paintMore();
+  });
+  foot.appendChild(moreBtn);
+  card.appendChild(foot);
+
+  var confirmRow = el('div','inline-confirm');
+  confirmRow.hidden = true;
+  var chk = el('input'); chk.type = 'checkbox';
+  confirmRow.appendChild(chk);
+  var lbl = el('span');
+  var hintState = { key:'confirm_hint', safety:null };
+  function paintHint(){
+    lbl.textContent = hintState.key === 'confirm_blocked'
+      ? t('confirm_blocked', { v: t('safety_' + hintState.safety) })
+      : t(hintState.key);
+  }
+  onLang(lbl, paintHint);
+  confirmRow.appendChild(lbl);
+  var okBtn = el('button','mini-btn primary');
+  okBtn.type = 'button'; setL(okBtn, 'cmd_confirm'); okBtn.disabled = true;
+  chk.addEventListener('change', function(){ okBtn.disabled = !chk.checked; });
+  confirmRow.appendChild(okBtn);
+  var noBtn = el('button','mini-btn');
+  noBtn.type = 'button'; setL(noBtn, 'cmd_cancel');
+  noBtn.addEventListener('click', function(){
+    confirmRow.hidden = true;
+    stState.key = 'st_skip'; stState.cls = 'st-idle'; stState.running = false;
+    paintSt();
+    if(onSkip) onSkip();
+  });
+  confirmRow.appendChild(noBtn);
+  card.appendChild(confirmRow);
+
+  aiAppend(card);
+  return {
+    node:card, okBtn:okBtn, stChip:stChip,
+    setSkipHandler:function(fn){ onSkip = fn; },
+    markWaiting:function(){
+      stState.key = 'st_wait'; stState.cls = 'st-warn'; stState.running = false;
+      paintSt();
+      hintState.key = 'confirm_hint'; hintState.safety = null;
+      paintHint();
+      confirmRow.hidden = false;
+    },
+    markBlocked:function(){
+      stState.key = 'st_block'; stState.cls = 'st-err'; stState.running = false;
+      paintSt();
+      hintState.key = 'confirm_blocked'; hintState.safety = turn.safety;
+      paintHint();
+      confirmRow.hidden = false;
+    },
+    /* 执行中：状态 + 秒级耗时刷新（对应 1.5.3「命令卡知道自己在跑」） */
+    run:function(seconds, done){
+      confirmRow.hidden = true;
+      stState.key = 'st_run'; stState.cls = 'st-run'; stState.running = true;
+      paintSt();
+      durChip.hidden = false;
+      durChip.textContent = '0s';
+      var started = Date.now();
+      /* 谁创建谁回收：本条命令结束即停自己的计时器，否则已完成卡片的耗时会一直涨 */
+      var tickId = every(function(){
+        var s = Math.floor((Date.now()-started)/1000);
+        durChip.textContent = s + 's';
+      }, 300);
+      later(function(){
+        clearInterval(tickId);
+        var k = ticks.indexOf(tickId);
+        if(k >= 0) ticks.splice(k, 1);
+        stState.key = turn.fail ? 'st_fail' : 'st_done';
+        stState.cls = turn.fail ? 'st-err' : 'st-ok';
+        stState.running = false;
+        paintSt();
+        durChip.textContent = fmtSeconds(seconds);
+        exitChip.hidden = false;
+        exitChip.textContent = 'exit ' + (turn.exit === undefined ? 0 : turn.exit);
+        exitChip.className = 'exit-chip' + (turn.exit ? ' bad' : '');
+        if(turn.out){
+          out.textContent = turn.out;
+          out.hidden = false;
+          moreBtn.hidden = false;
+          paintMore();
+          body.scrollTop = 0;
+        }
+        done();
+      }, Math.max(260, Math.min(seconds*160, 3600)));
+    }
+  };
+}
+
+/* Agent 操作单 */
+function sheetCard(sheet, hostName, stepCount, cmdCount, failCount){
+  var card = el('div','sheet');
+  var head = el('div','sheet-head');
+  head.appendChild(svgIcon('M9 6h11M9 12h11M9 18h11M4 5.5l1 1 2-2',14));
+  head.appendChild(elL('span','sheet-title', 'sheet_title'));
+  var stChip = el('span','stchip');
+  stChip.className = 'stchip ' + (sheet.st==='ok'?'st-ok':sheet.st==='part'?'st-warn':'st-err');
+  setL(stChip, sheet.st==='ok'?'sheet_st_ok':sheet.st==='part'?'sheet_st_part':'sheet_st_fail');
+  head.appendChild(stChip);
+  card.appendChild(head);
+
+  var meta = el('div','sheet-meta');
+  meta.appendChild(elL('span','count-chip', 'sheet_meta',{h:hostName, s:stepCount, c:cmdCount, f:failCount, g:sheet.changes.length}));
+  if(failCount) meta.appendChild(elL('span','count-chip', 'sheet_owners'));
+  card.appendChild(meta);
+
+  var secA = el('div','sheet-sec');
+  secA.appendChild(elL('h5', null, 'sec_answer'));
+  secA.appendChild(mdPara(ml(sheet.answer)));
+  card.appendChild(secA);
+
+  if(sheet.changes.length){
+    var secC = el('div','sheet-sec');
+    secC.appendChild(elL('h5', null, 'sec_changes'));
+    for(var c=0;c<sheet.changes.length;c++){
+      (function(ch){
+        var row = el('div','chg-row');
+        var tagKey = ch.type==='install'?'chg_install':ch.type==='config'?'chg_config':ch.type==='service'?'chg_service':ch.type==='pkg'?'chg_pkg':'chg_file';
+        row.appendChild(elL('span','tagchip', tagKey));
+        row.appendChild(el('span','chg-path', ch.target));
+        var rb = el('span','stchip ' + (ch.ok ? 'st-ok':'st-warn'));
+        setL(rb, ch.ok ? 'chg_rollback_ok' : 'chg_rollback_no');
+        row.appendChild(rb);
+        if(ch.ok){
+          var rbBtn = el('button','mini-btn');
+          rbBtn.type = 'button';
+          rbBtn.appendChild(svgIcon('M20 12a8 8 0 10-2.3 5.7M20 5v5h-5',12));
+          rbBtn.appendChild(elL('span', null, 'chg_rollback_btn'));
+          rbBtn.addEventListener('click', function(){ toast(t('toast_rolled',{v:ch.snap || ch.target})); });
+          row.appendChild(rbBtn);
+        }
+        var toRec = el('button','link-btn');
+        setL(toRec, 'chg_to_audit');
+        toRec.type = 'button';
+        toRec.addEventListener('click', function(){ openDrawer('records'); });
+        row.appendChild(toRec);
+        secC.appendChild(row);
+      })(sheet.changes[c]);
+    }
+    card.appendChild(secC);
+  }
+
+  var nexts = (sheet.next||[]).concat(sheet.next2||[]);
+  if(nexts.length){
+    var secN = el('div','sheet-sec');
+    secN.appendChild(elL('h5', null, 'sec_next'));
+    for(var n=0;n<nexts.length;n++){
+      var li = el('div','next-li');
+      li.appendChild(el('i',null,'▸'));
+      li.appendChild(el('span',null, ml(nexts[n])));
+      secN.appendChild(li);
+    }
+    card.appendChild(secN);
+  }
+
+  if(sheet.evidence){
+    var secE = el('div','sheet-sec');
+    var h = el('h5');
+    h.appendChild(elL('span', null, 'sec_evidence'));
+    h.appendChild(el('span','sp'));
+    h.appendChild(elL('span','count-chip', 'tl_rows', {n:cmdCount}));
+    secE.appendChild(h);
+    secE.appendChild(elL('span','meta', 'evidence_note'));
+    card.appendChild(secE);
+  }
+  aiAppend(card);
+  return card;
+}
+
+/* 指标条 */
+var METRICS = { rounds:1, tokens:3120, rate:41, cache:72, ctx:23 };
+function renderMetrics(){
+  var box = $('metricsBar');
+  box.textContent = '';
+  function metric(label, val){
+    var n = el('span','m');
+    n.appendChild(el('span',null,label+' '));
+    n.appendChild(el('b',null,val));
+    return n;
+  }
+  box.appendChild(metric(t('m_round'), String(METRICS.rounds)));
+  box.appendChild(metric(t('m_tokens'), METRICS.tokens.toLocaleString('en-US')));
+  box.appendChild(metric(t('m_rate'), METRICS.rate + ' tok/s'));
+  box.appendChild(metric(t('m_cache'), METRICS.cache + '%'));
+  var ring = el('span','ring');
+  ring.style.background = 'conic-gradient(var(--m-brand) ' + (METRICS.ctx*3.6) + 'deg, var(--m-surface) 0)';
+  ring.appendChild(el('span',null, METRICS.ctx + '%'));
+  box.appendChild(ring);
+  box.appendChild(metric(t('m_ctx'), (METRICS.ctx*640) + '/64k'));
+}
+
+/* 运行状态条 */
+var liveArgs = null, runPhaseKey = null;
+function showLive(phaseKey, targetVars, done, total){
+  liveArgs = { phaseKey:phaseKey, targetVars:targetVars, done:done, total:total };
+  $('liveBar').hidden = false;
+  $('livePhase').textContent = t(phaseKey);
+  $('liveTarget').textContent = t('live_target', targetVars);
+  $('liveProgress').style.width = Math.round(done/Math.max(1,total)*100) + '%';
+  var m = $('liveMetrics');
+  m.textContent = '';
+  [[t('m_round'), METRICS.rounds],[t('m_tokens'), METRICS.tokens],[t('m_rate'), METRICS.rate + ' tok/s']].forEach(function(pair){
+    m.appendChild(el('span',null, pair[0] + ' '));
+    m.appendChild(el('b',null, String(pair[1])));
+  });
+}
+function hideLive(){ $('liveBar').hidden = true; liveArgs = null; }
+function setRunPhase(key){
+  runPhaseKey = key;
+  var ind = $('runInd');
+  ind.hidden = false;
+  ind.lastChild.textContent = t(key);
+}
+function clearRunPhase(){ $('runInd').hidden = true; runPhaseKey = null; }
+/* 语言切换时把运行中的提示条文案换成新语言（任务本身不受打断） */
+function repaintLiveBar(){
+  if(liveArgs) showLive(liveArgs.phaseKey, liveArgs.targetVars, liveArgs.done, liveArgs.total);
+  if(runPhaseKey) setRunPhase(runPhaseKey);
+}
+
+/* ============================================================
+   13. 任务执行引擎（演示用 ReAct 循环）
+   ============================================================ */
+function runScenario(key, overrideAsk){
+  stopRun(true);
+  var sc = SCENARIOS[key];
+  var h = hostById(state.host);
+  state.running = true;
+  $('sendBtn').classList.add('stop');
+  $('sendBtn').setAttribute('aria-label', t('live_stop'));
+  METRICS = { rounds:1, tokens:980 + Math.round(Math.random()*400), rate:38 + Math.round(Math.random()*22), cache:62 + Math.round(Math.random()*22), ctx:18 + Math.round(Math.random()*8) };
+  renderMetrics();
+  var introNodes = $('aiBody').querySelectorAll('.empty,.scen-wrap');
+  for(var q=0;q<introNodes.length;q++) introNodes[q].remove();
+  addBubble(overrideAsk || scenarioAsk(key));
+  setRunPhase('ind_thinking');
+  var t0 = Date.now();
+  var plan = planCard(sc.steps);
+  var tl = timelineCard();
+  var cmdCount = 0, failCount = 0, idx = 0;
+  currentRun = { key:key, stop:function(){
+    clearAll();
+    hideLive(); clearRunPhase();
+    state.running = false;
+    $('sendBtn').classList.remove('stop');
+    $('sendBtn').setAttribute('aria-label', t('send'));
+    addAgentText(t('stopped_note'));
+  }};
+
+  function step(){
+    if(idx >= sc.turns.length){ finish(); return; }
+    var turn = sc.turns[idx];
+    var h2 = hostById(state.host);
+    var thinkRow = tlAdd(tl, 'think', ml(turn.think), 'run');
+    setRunPhase('ind_thinking');
+    showLive('ind_thinking', {h:h2.name, c:idx+1, t:sc.turns.length}, plan.done, plan.total);
+    planSet(plan, idx, 'run');
+    later(function(){
+      tlFinish(thinkRow, 'ok', '');
+      METRICS.tokens += 380 + Math.round(Math.random()*260);
+      METRICS.ctx = Math.min(78, METRICS.ctx + 2);
+      renderMetrics();
+      cmdCount++;
+      var card = cmdCard(turn);
+      var row = tlAdd(tl, turn.tool ? 'tool' : 'exec', turn.tool ? turn.tool : turn.cmd, 'run');
+      var needsApproval = (state.perm==='readonly' || state.perm==='ask') && (turn.safety==='warn' || turn.safety==='blocked');
+      if(turn.fail) failCount++;
+      function go(){
+        setRunPhase('ind_exec');
+        showLive('ind_exec', {h:h2.name, c:idx+1, t:sc.turns.length}, plan.done, plan.total);
+        card.run(turn.dur, function(){
+          tlFinish(row, turn.fail ? 'err' : 'ok', (turn.dur<1 ? turn.dur.toFixed(1) : Math.round(turn.dur)) + 's');
+          planSet(plan, idx, turn.fail ? 'fail' : 'done');
+          METRICS.rounds++;
+          METRICS.tokens += 260;
+          renderMetrics();
+          idx++;
+          step();
+        });
+      }
+      if(needsApproval){
+        if(turn.safety==='blocked') card.markBlocked(); else card.markWaiting();
+        tlFinish(row, 'wait', '');
+        setRunPhase('ind_idle');
+        hideLive();
+        planSet(plan, idx, 'wait');
+        card.setSkipHandler(function(){
+          planSet(plan, idx, 'todo');
+          idx++;
+          step();
+        });
+        card.okBtn.addEventListener('click', function(){ planSet(plan, idx, 'run'); go(); });
+      } else {
+        later(go, 380);
+      }
+    }, 820 + Math.random()*420);
+  }
+  function finish(){
+    clearAll();
+    ticks = [];
+    hideLive(); clearRunPhase();
+    state.running = false;
+    $('sendBtn').classList.remove('stop');
+    $('sendBtn').setAttribute('aria-label', t('send'));
+    currentRun = null;
+    addRoundAnchor(1, cmdCount, failCount);
+    sheetCard(sc.sheet, h.name, sc.steps.length, cmdCount, failCount);
+    toast(t('toast_done',{ d:Math.max(1, Math.round((Date.now()-t0)/1000)) }));
+  }
+  step();
+}
+var currentRun = null;
+function stopRun(silent){
+  clearAll();
+  ticks = [];
+  if(currentRun){ currentRun.stop(); currentRun = null; }
+  else if(!silent){
+    hideLive(); clearRunPhase();
+    state.running = false;
+    $('sendBtn').classList.remove('stop');
+    $('sendBtn').setAttribute('aria-label', t('send'));
+  }
+  if(!silent) toast(t('toast_stopped'));
+}
