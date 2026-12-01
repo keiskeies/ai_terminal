@@ -71,6 +71,9 @@ class TerminalView extends StatefulWidget {
   /// CallbackShortcuts 只能覆盖焦点在终端之外的场景。
   final VoidCallback? onCommandPalette;
 
+  /// 选中即复制：选区落定就写剪贴板，不需要再按一次复制。
+  final bool copyOnSelect;
+
   /// 测试缝隙：强制开启/关闭双指缩放。生产恒为 null，按平台决定
   /// （移动端开启，桌面端用 Ctrl +/- 与外观浮层）。
   @visibleForTesting
@@ -90,6 +93,7 @@ class TerminalView extends StatefulWidget {
     this.blockTracker,
     this.panes,
     this.onCommandPalette,
+    this.copyOnSelect = false,
     this.pinchZoomEnabledForTesting,
   });
 
@@ -119,6 +123,12 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       widget.pinchZoomEnabledForTesting ?? !_isDesktop;
   // TerminalController 用于管理终端选区，右键复制时读取选中文本
   final xterm.TerminalController _controller = xterm.TerminalController();
+
+  // ---- 选中即复制 ----
+  // 拖拽扩选每动一格都 notify 一次，所以判定放延后一拍：手势结束才落一次剪贴板。
+  Timer? _copyOnSelectTimer;
+  ({int bx, int by, int ex, int ey})? _lastAutoCopiedRange;
+
   final GlobalKey _terminalContainerKey = GlobalKey();
 
   // ---- 全屏程序（vi/vim/less/htop…）里的选区保活 ----
@@ -218,6 +228,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     super.initState();
     widget.terminal?.onBell = _onBell;
     widget.terminal?.addListener(_reviveDetachedLines);
+    _controller.addListener(_onSelectionChangedForAutoCopy);
     _focusNode.addListener(_onFocusForIme);
     _nativeImeChannel.setMethodCallHandler(_handleNativeIme);
     if (widget.active) _nativeImeTarget = this;
@@ -236,12 +247,21 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     } else if (_nativeImeTarget == this) {
       _nativeImeTarget = null;
     }
+    if (widget.copyOnSelect != oldWidget.copyOnSelect) {
+      // 关掉开关时把在途的一次判定丢掉，否则关掉后还会补写一次剪贴板
+      _copyOnSelectTimer?.cancel();
+      _copyOnSelectTimer = null;
+      _lastAutoCopiedRange = null;
+    }
     final terminalChanged =
         widget.terminal != null && widget.terminal != oldWidget.terminal;
     if (widget.terminal != oldWidget.terminal) {
       // 换了终端 = 换了 buffer：选区保活监听要搬家
       oldWidget.terminal?.removeListener(_reviveDetachedLines);
       widget.terminal?.addListener(_reviveDetachedLines);
+      // 旧 buffer 上的选区坐标可能和新终端里的一次真实选择完全相同，沿用基线
+      // 会让那次选择不复制。
+      _lastAutoCopiedRange = null;
     }
     if (terminalChanged) {
       widget.terminal?.onBell = _onBell;
@@ -270,6 +290,8 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _focusNode.removeListener(_onFocusForIme);
     _closeIme();
     _focusNode.dispose();
+    _controller.removeListener(_onSelectionChangedForAutoCopy);
+    _copyOnSelectTimer?.cancel();
     widget.terminal?.removeListener(_onTerminalChangedForSearch);
     widget.terminal?.removeListener(_reviveDetachedLines);
     _searchDebounce?.cancel();
@@ -1428,6 +1450,42 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     if (pasted == null) return;
     if (!mounted) return;
     widget.terminal?.paste(pasted);
+  }
+
+  /// 选区落定后自动写剪贴板。静默执行：每次选字都弹提示会盖住终端。
+  void _onSelectionChangedForAutoCopy() {
+    if (!widget.copyOnSelect) return;
+    _copyOnSelectTimer?.cancel();
+    _copyOnSelectTimer = Timer(const Duration(milliseconds: 150), () {
+      _copyOnSelectTimer = null;
+      if (!mounted || !widget.copyOnSelect) return;
+      final terminal = widget.terminal;
+      final sel = _controller.selection;
+      if (terminal == null || sel == null) {
+        // 选区消失即复位：否则「复制 A → 别处复制 B → 再选 A」会被当成重复
+        // 选区跳过，用户拿到的剪贴板还是 B。
+        _lastAutoCopiedRange = null;
+        return;
+      }
+      final range = (
+        bx: sel.begin.x,
+        by: sel.begin.y,
+        ex: sel.end.x,
+        ey: sel.end.y,
+      );
+      // 搜索高亮、块/行模式变更、选区复活都会 notify 同一个选区。判据用选区
+      // 坐标而不是文本：同一段文字换了位置再选，仍然要真的复制一次。
+      //
+      // 判据里刻意不含 selectionMode：Alt+左键按下会先把模式翻成 block，而旧选区
+      // 还在，此时 notify 的坐标一模一样。若把模式算进键，这一下就会把用户从没
+      // 选过的「同坐标的块形态文本」静默写进剪贴板（普通左键复位 block→line 同理）。
+      if (range == _lastAutoCopiedRange) return;
+      _lastAutoCopiedRange = range;
+      final text = terminal.buffer.getText(sel);
+      // 空选区（点一下、拖到空白）不该清空用户原有的剪贴板内容。
+      if (text.trim().isEmpty) return;
+      Clipboard.setData(ClipboardData(text: text));
+    });
   }
 
   /// 复制选区到系统剪贴板，并弹「已复制」提示。

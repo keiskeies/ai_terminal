@@ -70,6 +70,7 @@ class SettingsInlinePanel extends ConsumerStatefulWidget {
 class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
   int _scrollback = 10000;
   bool _sessionLog = false;
+  bool _copyOnSelect = true;
   Map<String, List<String>> _keybindings = const {};
   bool _notifyEnabled = false;
   String _notifyTrigger = 'failedOnly';
@@ -127,6 +128,9 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
 
       final sessionLog = SettingsDao.getCached('sessionLogEnabled');
       if (sessionLog is bool) _sessionLog = sessionLog;
+
+      // 缺省即开启：只在用户明确关掉过才显示成关
+      _copyOnSelect = SettingsDao.getCached('terminalCopyOnSelect') != false;
 
       _keybindings =
           normalizeOverrides(SettingsDao.getCached('terminalKeybindings'));
@@ -234,6 +238,16 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
           await _set('terminalScrollback', _scrollback);
         }),
         const SizedBox(height: 12),
+        _toggleRow(
+          tc,
+          UiText.t('选中即复制', 'Copy on select'),
+          _copyOnSelect,
+          (v) async {
+            _copyOnSelect = v;
+            await _set('terminalCopyOnSelect', v);
+          },
+        ),
+        const SizedBox(height: 10),
         _toggleRow(
           tc,
           UiText.t('自动会话日志', 'Session logging'),

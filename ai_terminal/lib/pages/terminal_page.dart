@@ -82,6 +82,7 @@ import '../widgets/terminal_view.dart' as term_widget;
 import '../widgets/terminal_context_menu.dart';
 import '../widgets/terminal_appearance_panel.dart';
 import '../utils/terminal_text_actions.dart';
+import '../utils/banner_rebuild.dart';
 import '../utils/terminal_panes.dart';
 import '../utils/quick_keys.dart';
 import '../services/pane_session_service.dart';
@@ -329,7 +330,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     if (!_isMobile) return;
     final tabId = _currentTabId;
     if (tabId == null) return;
-    final orientation = MediaQuery.of(context).orientation;
+    final orientation = MediaQuery.orientationOf(context);
     final target = orientation == Orientation.landscape
         ? _AiPanelPosition.right
         : _AiPanelPosition.bottom;
@@ -370,6 +371,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   // R2: 保留 _switchToTab 的 150ms resize Timer 引用，便于切换 tab / dispose 时取消
   // 旧实现 inline 创建 Timer 不保留引用，导致 widget_test 中 dispose 后 Timer 仍 pending
   Timer? _resizeTimer;
+  // onResize 的合并窗口：每个 key（tab.id / paneId）一个待发的最终尺寸
+  final Map<String, Timer> _ptyResizeTimers = {};
+  final Map<String, (int, int)> _ptyResizeSent = {};
   Timer? _chatScrollThrottle;
   static const double _maxSftpWidth = 600;
 
@@ -802,7 +806,13 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     final tab = notifier.registerTab(host);
     _switchToTab(tab);
 
-    final connected = await notifier.connectTab(tab, host);
+    // 把视图实测列数交给 pty，shell 第一条提示符与连接横幅才不会按 80 列打
+    // （与本地终端同一处理，原因见 connectLocalTab）。
+    final term = _tabTerminals[tab.id];
+    await _awaitViewportLayout(term);
+    final connected =
+        await notifier.connectTab(tab, host,
+            columns: term?.viewWidth, rows: term?.viewHeight);
     if (connected == null || !mounted) return;
 
     // SSH 连接成功后设置 executor（R3：显式传 tab.hostId，避免用 activeHostId 顶替）
@@ -839,11 +849,21 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     final activeIndex = saved.activeIndex.clamp(0, opened.length - 1);
     _switchToTab(opened[activeIndex]);
     notifier.activateTabForRestore(opened[activeIndex].id);
+    // 只有当前可见的终端参与过布局，读得到实测列数；后台标签的 Terminal 还没
+    // 渲染，退回 80×24，切过去时由 _scheduleSizeSync 补一次 resize。
+    final activeTerm = _tabTerminals[opened[activeIndex].id];
+    await _awaitViewportLayout(activeTerm);
     for (final tab in opened) {
       if (!mounted) return;
       final host = hostsNotifier.getHostById(tab.hostId);
       if (host == null) continue;
-      final connected = await notifier.connectTab(tab, host);
+      // 后台标签的页面侧监听原先只靠下一帧 _buildTabWorkspaces 兜底挂上，而息屏时
+      // endOfFrame 迟迟不来（见 _awaitViewportLayout）——帧没落，建连那一段就静默没了。
+      _ensureTabTerminal(tab);
+      final useMeasured = tab.id == opened[activeIndex].id;
+      final connected = await notifier.connectTab(tab, host,
+          columns: useMeasured ? activeTerm?.viewWidth : null,
+          rows: useMeasured ? activeTerm?.viewHeight : null);
       if (connected == null || !mounted) continue;
       ref.read(agentProvider.notifier).setExecutor(connected.service,
           hostId: connected.hostId, tabId: connected.id);
@@ -939,11 +959,19 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       }
     };
     term.onResize = (width, height, pixelWidth, pixelHeight) {
-      if (tab.isLocal) {
-        tab.localService?.resize(width, height);
-      } else {
-        tab.service?.resize(width, height);
+      // 横幅按建连时的列数打一次，切窄后 reflow 会把框拆散（右竖线掉行）。这里赶在
+      // resize 的 reflow 之前按新列数把那一块重画掉，详见 banner_rebuild.dart。
+      final bannerRenderer = tab.service?.bannerRenderer;
+      if (bannerRenderer != null) {
+        rebuildBannerBlock(term, columns: width, render: bannerRenderer);
       }
+      _schedulePtyResize(tab.id, (w, h) {
+        if (tab.isLocal) {
+          tab.localService?.resize(w, h);
+        } else {
+          tab.service?.resize(w, h);
+        }
+      }, width, height);
     };
     // xterm 4.0.0 的循环缓冲在滚动回卷时可能越界（见 agent.log 里的 RangeError）。
     // 一次写坏后 Buffer 的行数和循环缓冲会失配，之后每帧 paint 都会再崩一次，
@@ -1064,6 +1092,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       existing.close();
       _paneSessions.remove(paneId);
       _discardTermWrite(paneId);
+      _forgetPtyResize(paneId);
     }
     if (_paneOpening.contains(paneId)) return;
     final tab = _tabById(tabId);
@@ -1080,16 +1109,24 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     }
     _paneOpening.add(paneId);
     PaneSession? session;
-    // 本地分屏要先把 Terminal 建出来，并等它完成一次布局，才能在开 PTY 之前读到
-    // 这一屏实测的可视区尺寸。分屏刚切开时宽度由比例决定，按 PTY 默认的 80 列
-    // 起算会让 shell 的换行推算停在一个从没存在过的宽度上（原因见 connectLocalTab）。
-    final paneTerm = isLocal ? _ensurePaneTerminal(tabId, paneId) : null;
-    if (isLocal) await _awaitViewportLayout(paneTerm);
+    // 开 shell 之前先把 Terminal 建出来并等它完成一次布局，才能读到这一屏实测的
+    // 可视区尺寸。分屏刚切开时宽度由比例决定，按 PTY 默认的 80 列起算会让 shell
+    // 的换行推算停在一个从没存在过的宽度上（原因见 connectLocalTab）。
+    //
+    // SSH 也必须传：xterm 只在算出的视口尺寸真的变了才回调 onResize
+    // （RenderTerminal._updateViewportSize），补开时尺寸与首开相同 → onResize
+    // 不会补发，这一屏的 shell 会一直按错宽度换行。tab 侧靠 _scheduleSizeSync
+    // 兜底，而它只管当前 tab 的首屏，管不到额外 pane。
+    final paneTerm = _ensurePaneTerminal(tabId, paneId);
+    await _awaitViewportLayout(paneTerm);
     try {
       session = isLocal
           ? await LocalPaneSession.start(
-              columns: paneTerm?.viewWidth, rows: paneTerm?.viewHeight)
-          : await SshPaneSession.open(client!, encoding: encoding);
+              columns: paneTerm.viewWidth, rows: paneTerm.viewHeight)
+          : await SshPaneSession.open(client!,
+              encoding: encoding,
+              columns: paneTerm.viewWidth,
+              rows: paneTerm.viewHeight);
     } catch (e) {
       session?.close();
       session = null;
@@ -1139,7 +1176,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       });
       session.writeToTerminal(data);
     };
-    term.onResize = (width, height, _, __) => session.resize(width, height);
+    term.onResize = (width, height, _, __) =>
+        _schedulePtyResize(paneId, (w, h) => session.resize(w, h), width, height);
     _paneOutputSubscriptions[paneId] = session.output.listen(
       (data) => _bufferTermWrite(paneId, data),
       // 通道自己关了（shell 退出 / 主机侧断链 / 主连接作废）：留一行提示，
@@ -1150,6 +1188,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
         if (_paneSessions[paneId] != session) return;
         _paneSessions.remove(paneId);
         _discardTermWrite(paneId);
+        // 会话没了，尺寸基线也得跟着丢：否则补开时同尺寸的 onResize 会被
+        // 「已发过」挡掉，新 shell 停在 xterm 从没采用过的宽度上。
+        _forgetPtyResize(paneId);
         term.write('\r\n\x1b[90m'
             '${UiText.t('[会话已结束]', '[session ended]')}'
             '\x1b[0m\r\n');
@@ -1236,6 +1277,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   void _disposePane(String paneId) {
     _paneOutputSubscriptions.remove(paneId)?.cancel();
     _discardTermWrite(paneId);
+    _forgetPtyResize(paneId);
     _paneSessions.remove(paneId)?.close();
     _paneOpening.remove(paneId);
     _tabBlockTrackers.remove(paneId)?.dispose();
@@ -1265,6 +1307,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       _paneOutputSubscriptions.remove(paneId)?.cancel();
       session.close();
       _discardTermWrite(paneId);
+      _forgetPtyResize(paneId);
       changed = true;
     }
     if (changed) setState(() {});
@@ -1309,6 +1352,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
               .watch(settingsProvider.select((s) => s['terminalKeybindings']))),
           active: isActive,
           isLocal: tab.isLocal,
+          copyOnSelect: ref.watch(settingsProvider
+              .select((s) => s['terminalCopyOnSelect'] != false)),
           onCommandPalette: _showCommandPalette,
           onFontSizeChanged: (size) {
             final clamped = size.clamp(10.0, 24.0);
@@ -1568,6 +1613,34 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
         .timeout(const Duration(milliseconds: 300), onTimeout: () {});
   }
 
+  /// 把 xterm 报来的尺寸合并一拍后再推给 PTY / SSH 通道。
+  ///
+  /// `Terminal.resize()` 在改尺寸前先无条件回调 onResize，而 `RenderTerminal`
+  /// 每次布局都会按「当前可视行数」调它。键盘弹收动画每帧改一次高度，且每个 tab
+  /// 的工作区都常驻（Offstage 只是不 paint，performLayout 照跑），于是一次动画 =
+  /// 每个 tab 几十次 resizeTerminal / SIGWINCH；远端每次收到都会重绘整屏。
+  /// 动画中途的那些尺寸没人关心，所以只保留窗口结束时的最后一帧。
+  ///
+  /// [send] 在窗口结束时才解析目标通道：重连会换 service 对象，捕获 tab 而不是
+  /// tab.service 才能让重连后的尺寸落到新连接上。
+  void _schedulePtyResize(
+      String key, void Function(int w, int h) send, int w, int h) {
+    if (_ptyResizeSent[key] == (w, h)) return;
+    _ptyResizeTimers.remove(key)?.cancel();
+    _ptyResizeTimers[key] = Timer(const Duration(milliseconds: 120), () {
+      _ptyResizeTimers.remove(key);
+      if (!mounted) return;
+      _ptyResizeSent[key] = (w, h);
+      send(w, h);
+    });
+  }
+
+  /// tab / pane 销毁时丢掉它的合并状态，避免 map 只增不减（R8）
+  void _forgetPtyResize(String key) {
+    _ptyResizeTimers.remove(key)?.cancel();
+    _ptyResizeSent.remove(key);
+  }
+
   /// 延迟到 xterm 完成自身布局后，把终端视图尺寸推给 PTY/SSH 通道
   /// R2: 保留 Timer 引用，切换 tab / dispose 时取消，避免 Timer 在 widget 销毁后仍 pending
   void _scheduleSizeSync(tp.TerminalTab tab) {
@@ -1625,8 +1698,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
         _showOperationMessage(L10n.str.terminalHostNotFound, isError: true);
         return;
       }
-      newTab =
-          await ref.read(tp.terminalProvider.notifier).reconnect(tab.id, host);
+      final term = _tabTerminals[tab.id];
+      newTab = await ref
+          .read(tp.terminalProvider.notifier)
+          .reconnect(tab.id, host,
+              columns: term?.viewWidth, rows: term?.viewHeight);
     }
     if (!mounted) return;
     if (newTab == null) {
@@ -1790,6 +1866,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     appRouteObserver.unsubscribe(this);
     _resizeTimer?.cancel();
     _resizeTimer = null;
+    for (final t in _ptyResizeTimers.values) {
+      t.cancel();
+    }
+    _ptyResizeTimers.clear();
+    _ptyResizeSent.clear();
     _chatScrollThrottle?.cancel();
     _chatScrollThrottle = null;
     for (final sub in _tabOutputSubscriptions.values) {
@@ -1998,10 +2079,19 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
               // 焦点会把「按返回键收起键盘但输入框仍持有焦点」也算成隐藏，此时键盘
               // 已不在，而这行是 Column 最后一段、负责顶开底部 inset —— 一隐藏，
               // 那 90px 就空出来，底栏内容被手势导航条压住（真机实测）。
-              if (_isMobile &&
-                  !(_aiInputFocused &&
-                      MediaQuery.viewInsetsOf(context).bottom > 0))
-                _buildQuickKeysBar(activeTab),
+              //
+              // viewInsets 必须在这个 Builder 里读：Builder 有自己的 element，依赖
+              // 才落在它身上。写在 build 里（哪怕是 _buildXxx 私有方法，context 仍是
+              // 页面 element）等于让整页订阅 viewInsets，而键盘弹收动画每一帧都改
+              // 这个值 —— 于是每帧重建整页：所有 tab 工作区 + Agent 消息列表。
+              if (_isMobile)
+                Builder(builder: (context) {
+                  if (_aiInputFocused &&
+                      MediaQuery.viewInsetsOf(context).bottom > 0) {
+                    return const SizedBox.shrink();
+                  }
+                  return _buildQuickKeysBar(activeTab);
+                }),
             ],
           ),
         ),
@@ -2085,6 +2175,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                     settingsProvider.select((s) => s['terminalKeybindings']))),
                 active: isActive,
                 isLocal: true,
+                copyOnSelect: ref.watch(settingsProvider
+                    .select((s) => s['terminalCopyOnSelect'] != false)),
                 onCommandPalette: _showCommandPalette,
               )
             : _buildTerminalArea(tab, isActive: isActive),
@@ -2157,8 +2249,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
         // 「太窄」→ 右栏永远退回底部，用户看到的「横屏 AI 在右边」等于没实现。
         // 横屏是手机并排看终端+AI 的主场景，放宽到约 50 列（vim 仍可用）即可：
         // 面板右置优先，终端按实际宽度自适应列数。
-        final isMobileLandscape =
-            _isMobile && MediaQuery.of(context).orientation == Orientation.landscape;
+        final isMobileLandscape = _isMobile &&
+            MediaQuery.orientationOf(context) == Orientation.landscape;
         final minTerminalW = isMobileLandscape
             ? minTerminalWidthForFontSize(_terminalFontSize) * 0.62
             : minTerminalWidthForFontSize(_terminalFontSize);
@@ -2523,7 +2615,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.search_rounded, size: 13, color: tc.textSub),
-              if (MediaQuery.of(context).size.width > 720) ...[
+              if (MediaQuery.sizeOf(context).width > 720) ...[
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.fromLTRB(5, 1, 5, 0),
@@ -2571,7 +2663,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   Widget _buildTopBarActions() {
     // 手机竖屏顶栏横向空间紧张，外观/SFTP/监控折进 ⋯ 菜单（v1.5.5 的空间回收）。
     // 横屏宽度足够，把这三个入口直接放回来——横屏本来就是多面板并排的使用场景。
-    final compact = _isMobile && MediaQuery.of(context).orientation != Orientation.landscape;
+    final compact =
+        _isMobile && MediaQuery.orientationOf(context) != Orientation.landscape;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2687,7 +2780,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     // 横屏顶栏空间够、外观/SFTP/监控已放回顶栏，菜单里就不再重复这三项
     // （同一件事两个入口，见本方法开头的注释）。
     final topBarShowsPanels =
-        !_isMobile || MediaQuery.of(context).orientation == Orientation.landscape;
+        !_isMobile || MediaQuery.orientationOf(context) == Orientation.landscape;
     final activeTab = ref.read(tp.terminalProvider).activeTab;
     final snippets = SnippetsDao.cached.toList();
     final auditToday = AuditLogsDao.getCachedRecentLogs(limit: 200)
@@ -2995,6 +3088,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     _tabChatOutputSubscriptions.remove(tab.id)?.cancel();
     _discardChatOutput(tab.id);
     _discardTermWrite(tab.id);
+    _forgetPtyResize(tab.id);
     _chatScrollControllers.remove(tab.id)?.dispose();
     _tabShowScrollToBottom.remove(tab.id);
     _tabAutoScroll.remove(tab.id);
@@ -3636,7 +3730,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                   ),
                 ),
                 if (modelName != null &&
-                    MediaQuery.of(context).size.width > 560) ...[
+                    MediaQuery.sizeOf(context).width > 560) ...[
                   const SizedBox(width: 8),
                   Flexible(
                     child: Container(
@@ -4457,9 +4551,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       setState(() => _reconnectingHostLabel = activeTab.title);
     }
     try {
+      final term = _tabTerminals[activeTab.id];
       final tab = await ref
           .read(tp.terminalProvider.notifier)
-          .reconnect(activeTab.id, config);
+          .reconnect(activeTab.id, config,
+              columns: term?.viewWidth, rows: term?.viewHeight);
       if (!mounted) return;
       if (tab == null || !tab.isConnected) {
         _showOperationMessage(
