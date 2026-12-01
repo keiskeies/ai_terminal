@@ -210,22 +210,22 @@ jobs:
 
             AI Terminal 是一款将 AI 助手与 SSH / 本地终端深度集成的跨平台应用。无论你是刚买服务器的小白、不想记命令的开发者、还是需要批量管理服务器的运维人员——打开它，用中文告诉 AI 你要干什么，它帮你连服务器、跑命令、装软件、查问题。全程安全可控。
 
-            ### 🆕 v1.5.5 命令不再卡死、假成功、被伪造
+            ### 🆕 v1.5.6 安卓本机能跑命令，SSH 不再静默失效
 
-            这一版埋掉命令执行链路里的三类隐患——卡住、假成功、被伪造——外加一轮安全加固落地：主机密钥验证、命令意图分级、移动端数据库加密。
+            这一版给安卓装上真能敲命令的本地终端，并补上 SSH 链路里三处「坏了但没人说」的静默失效：横幅按屏宽重建、建连那一段的输出不再丢、空闲连接改为主动探活。
 
-            - **未闭合命令不再进终端**：少半个引号、缺结束行的 heredoc 会把 shell 停在 PS2 等输入，完成标记永不出现，用户体感是卡住干等到超时。下发前先做静态语法判定，未闭合命令直接打回并附补全建议，同类错误连犯两次即停机请求人工；tail -f / top / vim 等持续阻塞命令同批拦截，回灌一次性等价建议（tail -n 50 / ps aux）；连续 3 轮全被拦则任务硬停止，不再空烧 AI 轮次
-            - **假成功不再骗过 AI**：结尾 & 后台与修改类管道的退出码只取最后一段，AI 曾据此收到「成功」的假观测；这类命令现在下发前拦截并回灌改写建议，纯只读查询管道（ps | head 等）照常放行，不误伤
-            - **完成标记伪造不了**：退出码 marker 换成每次执行随机 nonce，命令输出里出现旧格式文本（比如 grep 到旧日志）不再被误判为命令完成，真实输出不再被提前截断
-            - **Ctrl+C 之后不再误伤**：中断后等 300ms 再补换行，空密码不会喂给 sudo，残留续行状态也吞不掉下一条命令
-            - **主机密钥验证全面落地**：SSH/SFTP 直连与跳板首连确认信任（TOFU），指纹变更即告警拒连；known_hosts 支持导入导出
-            - **命令意图与移动端加密**：命令分级新增 unknown 语义、本地目录访问改任务级授权、破坏性操作按破坏程度确认；Android/iOS 本地库整体 SQLCipher 加密，密钥入 Keystore/Keychain 并支持轮换与迁移；fetch_url 增加 SSRF 防护；数据库初始化失败给出可读失败页而非白屏
-
-            - **手机端确认命令不再滚出视口**：竖屏下待确认命令的批准按钮被顶出屏幕，改钉底栏常驻；片段执行命中已释放终端不再抛异常；抽屉补「删除」，手机端能删快捷命令
-            - **SSH 标签冷启动恢复**：重启后按上次顺序恢复标签并自动重连；主机密钥被拒的原因如实还原，不再误报成认证失败；本地终端能力判定收口一处，Android/iOS 不再注册连不上的空标签
-            - **未执行的命令不进变更台账**：拦截与取消的命令此前被记成已变更，审计标记改为 拦截/放行/未执行 三态；失败原因跟随当前语言渲染
+            - **安卓本机能跑命令**：内置 Termux 预编译 userland（bash + busybox，从 nativeLibraryDir 加载）与系统 /system/bin/sh 并存，不 SSH、不 root 即可在本机执行命令；手机终端按拇指实际够得着的位置重做——顶栏 6 个入口收敛到 3 个、长按弹出复制/粘贴、快捷键带常驻修饰键、本地监控只报真机测得到的指标
+            - **登录横幅扛得住分屏改窄**：横幅按 shell 真正起手的列数打一次；分屏拖窄后那一块按新列数整块重画，不再把右竖线甩到下一行
+            - **建连那一段的输出不再丢**：横幅与 MOTD 在任何监听者挂上之前就到，没有订阅者的输出流会整段丢掉。现在先缓存再重放，息屏没有帧也不会吞掉建连窗口；登录前置输出归一化（首个 ESC 前切掉、行尾统一、悬挂提示符尾巴丢掉），提示符只出现一次
+            - **空闲连接主动探活**：两条命令之间的空窗此前没人盯链路，而服务器按空闲回收会话正好发生在这里，且是静默消失（没有 FIN，onDone 根本不会来）。现在 20s 一次传输层 ping 接管空窗，命令在途就让位，连续无响应才判死
+            - **连接池不再杀掉在用的连接**：10 分钟闲置清扫会把仍被打开标签持有的连接 dispose 掉——标签照常渲染、按键石沉大海、断线事件永远不来。回收改为只按引用计数，重连继承实测可视区尺寸而不是退回 80×24
+            - **键盘弹收不再牵动整页重建**：一次动画此前给每个 tab 发几十次 resize（远端每次 SIGWINCH 都整屏重绘）并触发 509 次页面级重建。resize 合并成一拍、尺寸读取按订阅范围收敛，真机单帧构建耗时 1838µs → 1072µs
+            - **选中即复制**：终端里选完字自己就进剪贴板（设置里可关）；全屏程序里丢掉缓冲区归属的行会原地重新挂载，vi / less / htop 滚动之后照样能复制
+            - **手机端这一轮**：本地 PTY 用实测可视区尺寸起 shell，首屏不再重排错位；Agent 日志表头跟随满仓后的新日志、窄屏不再溢出；终端配色与字号弹层不再截掉字号与终端设置；撤销始终无效的 Ins 快捷键
 
             #### 📁 继续包含
+
+            - v1.5.5 的命令执行加固：未闭合与交互式命令下发前拦截并附补全建议、退出码不可靠的命令回灌改写建议、marker 随机 nonce 防伪造、Ctrl+C 补换行时序，外加主机密钥 TOFU 与 known_hosts 导入导出、命令意图 unknown 与任务级本地授权、移动端 SQLCipher 加密、fetch_url SSRF 防护、批准按钮钉底栏、SSH 标签冷启动恢复、审计三态（拦截/放行/未执行）
             - v1.5.3 的断连治理：半开断连秒级发现、任务跑一半也能自动重连续跑、连接超时配置真正生效、会话标题自动命名、命令卡执行中态与实时耗时、各平台包名统一
             - v1.5.2 的引擎架构治理：单文件引擎拆成各自带单测的分层（`ReActParser` / `EventStore` / `HistoryPolicy` / `PromptBuilder` / `TerminationGuard` / `CommandRunner` / `ToolOrchestrator`），全部终态写入收口到一个守卫并固化「终态硬禁令基线归零」，安全门禁学会 Windows（只读档拦下 `Set-Content` / `Out-File` / `Remove-Item`，分级前剥离 `powershell -Command` 包装），约 200 处硬编码色改为主题感知令牌让浅色主题全线达标
             - v1.5.1 的观测链路重建：失败命令把真实输出、退出码与失败分类交回模型，清洗不再吃掉 `[INFO]` 与 JSON，退出码不再跨命令串值，半截响应与纯分析正文一律不执行，无事件的老会话改结构化渲染，联网搜索设置改成行内抽屉，内置命令知识库整体下线
@@ -306,22 +306,22 @@ jobs:
 
             AI Terminal is a cross-platform app that deeply integrates an AI assistant with SSH and local terminals. Whether you're a beginner who just rented a VPS, a developer tired of googling commands, or a DevOps engineer managing dozens of servers — open it, tell the AI what you want in plain English (or Chinese), and it handles the rest. Safe, transparent, and under your control.
 
-            ### 🆕 What's New in v1.5.5 · Commands Stop Hanging, Faking Success, and Being Forged
+            ### 🆕 What's New in v1.5.6 · A Local Terminal on Android, and SSH Stops Failing Silently
 
-            This release buries three classes of hazard in the command execution path — hangs, fake successes, and forged completion markers — and lands a full security pass: host key verification, command intent grading, and encrypted mobile databases.
+            This release gives Android a local terminal you can actually type into, and closes three silent failures in the SSH link: the login banner survives a narrower pane, pre-connect output no longer vanishes, and idle connections are probed instead of assumed alive.
 
-            - **Unclosed commands never reach the terminal**: a missing quote or heredoc terminator parks the shell at PS2 waiting for input, the completion marker never fires, and the user stares at a spinner until timeout. A static syntax precheck now rejects these before dispatch with a repair suggestion; two consecutive rejects of the same kind stop the task and ask for a human. Perpetually blocking commands (tail -f, top, vim) are intercepted the same way and answered with one-shot equivalents (tail -n 50, ps aux); three fully-blocked rounds hard-stop the task instead of burning AI turns
-            - **Fake successes stop fooling the AI**: trailing & background jobs and modifying pipelines report only the last segment's exit code, so the model used to receive a confident "success" observation for work that never ran. Those commands are now intercepted with rewrite suggestions, while read-only query pipelines (ps | head) still pass through
-            - **Completion markers can't be forged**: the exit-code marker now carries a per-execution random nonce, so text like the old marker format appearing in output (e.g. from grepping old logs) no longer reads as "command finished" and truncates the real output
-            - **Ctrl+C stops misfiring**: after an interrupt the app waits 300ms before the follow-up newline, so an empty password never feeds sudo and a dangling continuation state cannot swallow the next command
-            - **Host key verification everywhere**: SSH/SFTP direct and jump-host connections confirm the fingerprint on first use (TOFU) and refuse to connect when it changes; known_hosts import and export included
-            - **Command intent and mobile encryption**: safety grading gained an unknown verdict, local directory access became task-scoped authorization, destructive operations confirm by severity; the Android/iOS local database moves fully behind SQLCipher with keys in Keystore/Keychain plus rotation and migration; fetch_url gained SSRF protection; a failed database init now shows a readable failure page instead of a white screen
-
-            - **Approval buttons stay on screen**: portrait phones pushed Run/Cancel below the fold and the user could only watch the command time out; approval now lives in a pinned bottom bar. Running a snippet against a disposed terminal no longer throws, and the drawer gained Delete so phone users can remove their own quick commands
-            - **SSH tabs survive a cold start**: tabs reopen in the order they were left and reconnect automatically; a rejected host key reports its real reason instead of masquerading as an auth failure, and the local-terminal capability check moved to one place so mobile never registers a tab that cannot connect
-            - **Never-executed commands leave the changelog**: intercepted and cancelled commands were logged as if they had run; audit entries now distinguish intercepted / allowed / not executed, and failure reasons render in the current language
+            - **Android runs commands locally** — a bundled Termux userland (bash + busybox, loaded from nativeLibraryDir) sits alongside the system /system/bin/sh, so the device executes commands with no SSH and no root. The phone terminal was rebuilt around where a thumb actually reaches: six top-bar entries collapsed to three, long-press opens copy/paste, quick keys keep sticky modifiers, and the local monitor reports only what a real device can measure
+            - **The login banner survives a narrow pane** — it is printed once, at the column count the shell really started with; drag a split pane narrower and that block is redrawn at the new width instead of shearing its right border onto the next line
+            - **Pre-connect output stops vanishing** — the banner and MOTD arrive before anything is listening, and a broadcast stream with no subscriber drops every byte. They are buffered and replayed now, so a screen-off frame stall cannot swallow the connect window; login chatter is normalized (cut at the first escape, line endings unified, dangling prompt tail dropped) so the prompt appears exactly once
+            - **Idle connections are probed, not assumed** — nothing watched the link between commands, which is exactly the window where a server reaps a session, silently: no FIN, so onDone never fires. A transport-level ping every 20s owns that gap, defers to any in-flight command, and declares the link dead only after consecutive misses
+            - **The pool stopped killing live connections** — a 10-minute idle sweep disposed connections still held by open tabs; the tab kept painting, keystrokes went nowhere, and the disconnect never surfaced. Reaping is reference-counted now, and a reconnect inherits the measured viewport instead of falling back to 80×24
+            - **Keyboard open/close stops rebuilding everything** — one animation used to fire dozens of resizes per tab (every remote SIGWINCH repaints the screen) and 509 page-level rebuilds. Resizes are coalesced into one beat and size reads are scoped: per-frame build time on a real device fell from 1838µs to 1072µs
+            - **Copy on select** — terminal selections hit the clipboard on their own (switch it off in settings), and a selection inside a full-screen program survives scrolling; lines that lost their buffer owner are re-attached in place, so vi / less / htop no longer answer "nothing selected"
+            - **The phone round** — the local PTY starts the shell at the measured viewport so nothing reflows on first paint, the agent log header follows a full buffer instead of overflowing narrow widths, the color/font popup no longer clips its size rows, and the always-dead Ins shortcut is gone
 
             #### 📁 Still included
+
+            - The v1.5.5 command-execution hardening: unclosed and interactive commands rejected before dispatch with a repair suggestion, unreliable-exit-code commands answered with rewrite suggestions, a per-execution nonce on completion markers, the Ctrl+C newline timing, plus host key TOFU with known_hosts import/export, the unknown safety verdict with task-scoped local authorization, SQLCipher on mobile, SSRF protection in fetch_url, approval buttons pinned to the bottom bar, SSH tabs surviving a cold start, and the intercepted/allowed/not-executed audit tri-state
             - The v1.5.3 disconnect program: half-open disconnects surfaced in seconds, reconnect-and-continue mid-task, connection settings that actually apply, AI session naming, running-state command cards with live elapsed time, and one bundle id per platform
             - The v1.5.2 engine governance program: the single-file agent split into unit-tested layers (`ReActParser`, `EventStore`, `HistoryPolicy`, `PromptBuilder`, `TerminationGuard`, `CommandRunner`, `ToolOrchestrator`), every terminal-state write funneled through one guard with the task-revival race pinned at a zero baseline, safety grading that finally understands Windows (read-only mode blocks `Set-Content` / `Out-File` / `Remove-Item`, and `powershell -Command "…"` unwraps before grading), and roughly 200 hard-coded colors replaced by theme-aware tokens so light theme meets contrast
             - The v1.5.1 observation rebuild: failed commands report their real output, exit code and failure category to the model, sanitizing stops eating `[INFO]` and JSON, exit codes stop bleeding across commands, half-streamed responses and analysis prose never execute, event-less sessions render structurally, web search settings became an inline drawer, and the bundled command knowledge base was retired

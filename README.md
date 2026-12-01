@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.5-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.6-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.5</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.6</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">Visit the website</a>
 </p>
@@ -53,6 +53,18 @@ A chat assistant tells you what to run. AI Terminal runs it on your servers and 
 ## At a glance
 
 `5 platforms` · `14 UI languages` · `22 AI providers` · `90+ preset models` · `27 built-in tools` · `8 slash commands` · `11 web search backends`
+
+## New in 1.5.6
+
+Android gained a local terminal you can actually type into, and the SSH link stopped failing quietly: the login banner survives a narrower pane, pre-connect output reaches the screen even on a locked display, and idle connections are probed instead of assumed alive.
+
+- **A local terminal on Android** — a bundled Termux userland (`bash` + `busybox`, loaded from `nativeLibraryDir`) runs on the system kernel alongside `/system/bin/sh`, so the device executes commands locally: no SSH, no root. The phone terminal was rebuilt around where a thumb actually reaches — six top-bar entries collapsed to three, long-press brings up copy/paste, quick keys keep sticky modifiers, and the local monitor panel reports only what an Android device can measure.
+- **The login banner survives a narrow pane** — it is printed once, at the column count the shell really started with; drag a split pane narrower and that block is redrawn at the new width instead of shearing its right border onto the next line.
+- **Pre-connect output stops vanishing** — the banner and MOTD arrive before anything is listening, and an output stream with no subscriber drops every byte. They are buffered and replayed now, so a screen-off frame stall cannot swallow the connect window; login chatter is normalized (cut at the first escape sequence, line endings unified, dangling prompt tail dropped) so the prompt appears exactly once.
+- **Idle connections are probed, not assumed** — nothing watched the link between commands, which is precisely the window where a server reaps a session, silently: no FIN, so `onDone` never fires. A transport-level ping every 20s owns that gap, defers to any in-flight command, and declares the link dead only after consecutive misses.
+- **The pool stopped killing live connections** — a 10-minute idle sweep disposed connections still held by open tabs; the tab kept painting, keystrokes went nowhere, and the disconnect never surfaced. Reaping is reference-counted now, and a reconnect inherits the measured viewport instead of falling back to 80×24.
+- **Keyboard open/close stops rebuilding everything** — one animation used to fire dozens of resizes per tab (every SIGWINCH repaints the remote screen) and 509 page-level rebuilds. Resizes are coalesced into one beat and size reads are scoped: per-frame build time on a real device fell from 1838µs to 1072µs.
+- **Copy on select** — terminal selections hit the clipboard on their own (switch it off in settings), and a selection inside a full-screen program survives scrolling; `vi` / `less` / `htop` used to drop it mid-scroll, leaving nothing to copy.
 
 ## New in 1.5.5
 
@@ -242,11 +254,11 @@ Get the latest build from [GitHub Releases](https://github.com/keiskeies/ai_term
 
 | Platform | File |
 |---|---|
-| macOS | `AI_Terminal_v1.5.5_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.5_iOS.ipa` (unsigned) |
-| Android | `AI_Terminal_v1.5.5_Android.apk` |
-| Windows | `AI_Terminal_v1.5.5_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.5_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.6_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.6_iOS.ipa` (unsigned) |
+| Android | `AI_Terminal_v1.5.6_Android.apk` |
+| Windows | `AI_Terminal_v1.5.6_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.6_Linux_x64.tar.gz` |
 
 If macOS reports that the developer cannot be verified:
 

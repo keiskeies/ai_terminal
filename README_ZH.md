@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.5-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.6-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.5</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.6</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">访问官网</a>
 </p>
@@ -53,6 +53,18 @@
 ## 一眼看懂
 
 `5 个平台` · `14 种界面语言` · `22 个 AI 供应商` · `90+ 预设模型` · `27 个内置工具` · `8 个斜杠命令` · `11 种联网搜索后端`
+
+## 1.5.6 新增
+
+安卓有了一台真能敲命令的本地终端；SSH 链路也不再静默失效——登录横幅扛得住分屏改窄、建连那一段的输出不再丢、空闲连接改成主动探活而不是默认它还活着。
+
+- **安卓本机能跑命令了**——内置 Termux 预编译 userland（`bash` + `busybox`，从 `nativeLibraryDir` 加载）跑在系统内核上，与 `/system/bin/sh` 并存：不 SSH、不 root，设备本地就能执行命令。手机终端按拇指实际够得着的位置重做——顶栏 6 个入口收敛到 3 个、长按弹出复制/粘贴、快捷键带常驻修饰键、本地监控面板只报安卓真机测得到的指标
+- **登录横幅扛得住分屏改窄**——横幅按 shell 真正起手的列数打一次；把分屏拖窄后那一块按新列数整块重画，不再把右竖线甩到下一行
+- **建连那一段的输出不再丢**——横幅与 MOTD 在任何监听者挂上之前就到了，没有订阅者的输出流会整段丢掉。现在先缓存再重放，息屏没有帧也不会吞掉建连窗口；登录前置输出做归一化（首个 ESC 之前切掉、行尾统一、悬挂的提示符尾巴丢掉），提示符只出现一次
+- **空闲连接主动探活**——两条命令之间的空窗此前没人盯链路，而服务器按空闲回收会话正好发生在这里，且是静默消失（没有 FIN，`onDone` 根本不会来）。现在 20s 一次传输层 ping 接管这个空窗，命令在途就让位，连续无响应才判死
+- **连接池不再杀掉在用的连接**——10 分钟闲置清扫会把仍被打开标签持有的连接 dispose 掉：标签照常渲染、按键石沉大海、断线事件永远不来。回收改成按引用计数，重连继承实测可视区尺寸而不是退回 80×24
+- **键盘弹收不再牵动整页重建**——一次动画此前给每个 tab 发几十次 resize（远端每次 SIGWINCH 都整屏重绘）、并触发 509 次页面级重建。resize 合并成一拍、尺寸读取按订阅范围收敛，真机单帧构建耗时 1838µs → 1072µs
+- **选中即复制**——终端里选完字自己就进剪贴板（设置里可关），全屏程序里的选区也扛得住滚动：`vi` / `less` / `htop` 此前滚一下选区就失效，右键没有复制、Ctrl+Insert 报没有选中内容
 
 ## 1.5.5 新增
 
@@ -242,11 +254,11 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 
 | 平台 | 文件 |
 |---|---|
-| macOS | `AI_Terminal_v1.5.5_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.5_iOS.ipa`（未签名） |
-| Android | `AI_Terminal_v1.5.5_Android.apk` |
-| Windows | `AI_Terminal_v1.5.5_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.5_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.6_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.6_iOS.ipa`（未签名） |
+| Android | `AI_Terminal_v1.5.6_Android.apk` |
+| Windows | `AI_Terminal_v1.5.6_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.6_Linux_x64.tar.gz` |
 
 macOS 首次打开如提示“无法验证开发者”，可执行：
 
