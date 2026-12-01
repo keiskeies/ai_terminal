@@ -95,10 +95,6 @@ void main() {
     await ChangeWindowService.load();
     await NotificationService.load();
 
-    // 启动 SSH 连接池空闲清理：每 5 分钟扫描，回收空闲超过 10 分钟的连接
-    // 防止用户打开多个 tab 后连接泄漏导致文件描述符耗尽
-    SSHConnectionPool.startIdleCleanup(const Duration(minutes: 10));
-
     // P2-8: 启动健康检查服务（每 5 分钟检查磁盘可写性 + SSH 池活性）
     // 发现异常通过 agentLogger 输出 WARN/ERROR，不阻塞主流程
     healthCheckService.start();

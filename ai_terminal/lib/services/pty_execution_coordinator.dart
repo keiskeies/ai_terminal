@@ -50,6 +50,9 @@ class PtyExecutionMutex {
     _locked = false;
     _drain();
   }
+
+  /// 是否有执行在途或排队。空闲保活探测据此避让命令级看门狗正在盯的那条连接。
+  bool get busy => _locked || _waiters.isNotEmpty;
 }
 
 /// 中断后的 PTY 恢复验证。

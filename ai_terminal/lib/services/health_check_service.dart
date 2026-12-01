@@ -82,8 +82,10 @@ class HealthCheckService {
         totalRefCount += refCount;
       });
       if (deadCount > 0) {
-        agentLogger.warn(
-            'HealthCheck', 'SSH 池存在 $deadCount/$total 个已死连接（未正常 release）');
+        // 不再断言"未正常 release"：空闲保活判定链路已断后，条目会短暂留在池里
+        // （等自动重连接管）。这是预期状态，指责泄漏只会误导排查方向。
+        agentLogger.warn('HealthCheck',
+            'SSH 池存在 $deadCount/$total 个连接已不可用（等待自动重连，或未被释放）');
       }
 
       final snap = HealthSnapshot(

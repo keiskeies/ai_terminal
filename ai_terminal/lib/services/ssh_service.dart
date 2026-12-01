@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../models/host_config.dart';
 import '../core/ssh_algorithms.dart';
 import '../core/ui_text.dart';
 import '../utils/command_markers.dart';
+import '../utils/connection_banner.dart';
 import '../utils/exit_marker_scanner.dart';
 import '../utils/output_processor.dart';
 import '../utils/shell_syntax.dart';
@@ -16,6 +18,7 @@ import 'pty_execution_coordinator.dart';
 import 'pty_output_detector.dart';
 import 'session_log_service.dart';
 import 'ssh_keepalive_socket.dart';
+import 'update_check_service.dart' show normalizeVersion;
 import '../core/l10n_holder.dart';
 import '../core/security/ssh_client_security.dart';
 import '../core/security/ssh_host_key_policy.dart';
@@ -32,6 +35,41 @@ enum SSHConnectionState {
 /// SSH 默认命令解释器。由实际 exec 探测结果判定，不能只看操作系统。
 enum RemoteShellKind { posix, cmd, powerShell }
 
+/// 横幅标题里的产品名，与 `appTitle` 文案保持一致（不随语言变化）。
+const String kAppName = 'AI Terminal';
+
+/// 把建连期暂存的远端登录输出整理成可以补发的文本。
+///
+/// 只取到第一个转义序列为止：MOTD 与 Last login 是纯文本（真机实测是一块 449 字节的
+/// 裸块），bash 随后打的 bracketed-paste 开关、OSC 标题和彩色提示符都从 ESC 起头，那一
+/// 段已被 init 的清屏清掉，重放反而会把旧标题与旧提示符画回屏幕。
+///
+/// 行尾统一成 CRLF：真 motd 把裸 `\n`、`\r\n` 和结尾的悬挂 `\r` 混在一起用，而裸 `\n`
+/// 只下移一行不回列首，直接补发会让整块斜成阶梯（横幅踩过同一个坑）。一串 CR 加可选
+/// 换行算一个行尾 —— 真机那个 `\r\r\n` 是多出来的回车，不是空行。
+///
+/// 末尾没有换行收尾的悬挂文本如果是提示符，一并丢掉：无色 PS1（`\u@\h:\w\$ `）整段是
+/// 纯文本，ESC 那道闸拦不住，留着就和补发之后交回的那个提示符重复一遍。
+String normalizeLoginPrelude(String raw) {
+  final esc = raw.indexOf('\x1b');
+  final head = esc < 0 ? raw : raw.substring(0, esc);
+  final dangling = RegExp(r'[^\r\n]*$').stringMatch(head) ?? '';
+  final kept = dangling.isEmpty || _looksLikeShellPrompt(dangling)
+      ? head.substring(0, head.length - dangling.length)
+      : head;
+  return kept
+      .replaceAll(RegExp(r'\r+\n|\r|\n'), '\r\n')
+      .trim();
+}
+
+/// 悬挂末行像不像 shell 提示符：只看末字符是不是 `$` / `#` / `>`。
+/// 能取到的内容本就少，误判的代价是少一行（补发之后照样交回提示符，画面照常可用），
+/// 而原样重放的代价是把旧提示符画在屏幕上、和用户正在用的那个叠成两行。
+bool _looksLikeShellPrompt(String tail) {
+  final t = tail.trimRight();
+  return t.isNotEmpty && (t.endsWith(r'$') || t.endsWith('#') || t.endsWith('>'));
+}
+
 /// SSH 连接错误
 class SSHConnectionError implements Exception {
   final String message;
@@ -46,6 +84,23 @@ class SSHService implements CommandExecutor {
   final HostConfig config;
   final StreamController<String> outputController =
       StreamController<String>.broadcast();
+
+  /// 对外输出通道：内部事件源 [outputController] 的转发 + 补发。
+  ///
+  /// `outputController` 是 broadcast，没有监听者时 `add()` 直接丢弃。而建连期间
+  /// 的登录横幅、远端 MOTD、失败提示都在这一步写出，标签页的转接要等
+  /// `SSHConnectionPool.acquire()` 返回之后才挂上，于是这一段永远到不了终端
+  /// ——用户看到的是连上却一片空白。这里把还没人听的那段缓存下来，等第一个
+  /// 外部监听者出现时补发，顺序不变。
+  ///
+  /// 只缓存建连这一小段（见 [_externalPendingCapChars]），不是通用重放缓冲区。
+  late final StreamController<String> _externalOutput =
+      StreamController<String>.broadcast(onListen: _attachExternalForward);
+  final List<String> _externalPending = [];
+  int _externalPendingLength = 0;
+  bool _externalForwardAttached = false;
+  StreamSubscription<String>? _externalForwardSub;
+  static const int _externalPendingCapChars = 32000;
 
   SSHSession? _session;
   SSHClient? _client;
@@ -85,6 +140,20 @@ class SSHService implements CommandExecutor {
   // 多个未完成的等待者（如 writeFileViaPty 触发了 executeAndWait 预检）。
   final Set<Completer<void>> _pendingDoneCompleters = {};
 
+  /// 空闲链路保活定时器：连接**没有命令在跑**时也定期验一次活。
+  Timer? _idleProbeTimer;
+
+  /// 空闲探测连续失败次数。
+  int _idleProbeFailures = 0;
+
+  bool _idleProbeInFlight = false;
+
+  /// 空闲保活心跳节流：探测成功本身无输出，需要一条正面证据说明"探过且活着"。
+  DateTime? _idleProbeAliveLoggedAt;
+
+  /// 本条连接上空闲探测存活的累计次数，随每次建连重置。
+  int _idleProbeAliveCount = 0;
+
   SSHService(this.config);
 
   @override
@@ -117,12 +186,94 @@ class SSHService implements CommandExecutor {
   RemoteShellKind get remoteShellKindForTesting => _remoteShellKind;
 
   String get osInfo => _osInfo;
+
+  /// 最近一次生效的 pty 尺寸。断线重连新建 SSHService，页面不在场时横幅宽度只能
+  /// 从上一条连接继承，否则窄屏终端会撑出 80 列的框。
+  int get ptyColumns => _ptyColumns;
+  int get ptyRows => _ptyRows;
+
+  /// 见 [_bannerRenderer]。null 表示当前屏幕上没有本服务打过的横幅（尚未建连或
+  /// 横幅未落到当前这块屏），页面此时什么都不该重画。
+  String Function(int columns)? get bannerRenderer => _bannerRenderer;
+
+  int _ptyColumns = 80;
+  int _ptyRows = 24;
+
+  /// 屏幕上那块横幅的重绘回调，按打它时的那份输入固定下来。
+  ///
+  /// 建连时只握有当时的列数，分屏把屏切窄后块不会跟着变。这里存住「同样的内容 +
+  /// 任意列数」这个函数，页面在 onResize 里用新列数重画一遍。存函数而不是存字符串：
+  /// 取值（osInfo / shellKind / serverVersion）在打横幅那一刻就定死了，重绘要的正是
+  /// 「同一条连接的同一块横幅」，不是重新探测一遍。
+  String Function(int columns)? _bannerRenderer;
+
+  /// 对外输出流：给终端标签页 / pane 用，见 [_externalOutput]。
+  ///
+  /// 内部消费者（清屏等待、executeAndWait / verifyShellReady 的 marker 检测）刻意
+  /// 直接读 `outputController.stream`：它们必须只看到自己发出去的那条命令的回应，
+  /// 而且不能吃到建连阶段的补发。
   @override
-  Stream<String> get output => outputController.stream;
+  Stream<String> get output => _externalOutput.stream;
+
+  /// 首个外部监听者挂上后接通 `outputController → _externalOutput` 并补发缓存。
+  ///
+  /// 走 `onListen`（broadcast 控制器在监听者**注册之后**才回调，见
+  /// `_BroadcastStreamController._subscribe`）：先补发再注册的话缓存片段依然会被
+  /// 丢掉。补发与转发都往同一个控制器 add，add 顺序即送达顺序。
+  void _attachExternalForward() {
+    if (_externalForwardAttached) return; // 全部取消后重新订阅时不重复补发
+    _externalForwardAttached = true;
+    final buffered = List<String>.of(_externalPending);
+    _externalPending.clear();
+    _externalPendingLength = 0;
+    for (final chunk in buffered) {
+      if (!_externalOutput.isClosed) _externalOutput.add(chunk);
+    }
+    if (outputController.isClosed) {
+      if (!_externalOutput.isClosed) _externalOutput.close();
+      return;
+    }
+    _externalForwardSub = outputController.stream.listen(
+      (data) {
+        if (!_externalOutput.isClosed) _externalOutput.add(data);
+      },
+      onDone: () {
+        if (!_externalOutput.isClosed) _externalOutput.close();
+      },
+    );
+  }
+
+  /// 建连阶段的输出先存这里，等第一个外部监听者来了再补发。
+  ///
+  /// 只在"还没人订阅过"这一窗口内累积，且到量就停（横幅在最前面，宁可丢后头
+  /// 的 shell 回显也不能无上限）。正常路径这条窗口就是 connect() 那几百毫秒。
+  void _bufferForExternal(String data) {
+    if (_externalForwardAttached) return;
+    if (_externalPendingLength >= _externalPendingCapChars) return;
+    _externalPending.add(data);
+    _externalPendingLength += data.length;
+  }
 
   /// 暴露内部 SSHClient（只读），供 SFTP 等子工具复用连接
   /// 调用方不得 close 此 client，生命周期由 SSHService 管理
   SSHClient? get client => _client;
+
+  /// 建连期远端登录输出（PAM MOTD、`Last login:`）的暂存缓冲。
+  ///
+  /// 非 null 时，shell stdout 的块先进这里而不是落屏。远端在 bash 起来之前就把
+  /// 这段文字推到 pty 上，而我们随后写入的初始化串末尾带清屏 —— 直接落屏等于
+  /// 自己把远端登录信息擦掉。写入 init 前置 null，此后的回显照常落屏；null 也
+  /// 表示不在建连窗口内。
+  StringBuffer? _loginPrelude;
+
+  /// 暂存上限。远端登录信息几百字节，留足余量；到顶改为直接落屏，
+  /// 绝不让一段异常冗长的 MOTD 把后面的正常输出也扣住。
+  static const int _loginPreludeCapChars = 8192;
+
+  /// 暂存窗口的兜底收口时长。窗口本身由「远端打出转义序列」事件收口（见 connect()
+  /// 里的 preludeSeen），这个时长只是等不到那一幕时的退路，不是估 MOTD 打完的时间。
+  /// 收口之后回传的 init 回显照常落屏并被清屏抹掉 —— 早收比晚收安全。
+  static const Duration _loginPreludeWait = Duration(milliseconds: 300);
 
   /// 建连超时。此前 `config.timeout` 只存不用（建连恒 15 s），
   /// 用户的「连接超时」设置完全无效；范围与 UI 滑杆一致（10–120 s）。
@@ -160,6 +311,61 @@ class SSHService implements CommandExecutor {
         'printf \'\\033[2J\\033[H\'\n';
   }
 
+  /// 连接成功后打在终端里的信息横幅，版式对齐 MobaXterm 的登录提示。
+  ///
+  /// 只写真正拿得到的事实：dartssh2 不暴露协商到的加密算法与 KEX，压缩方式在
+  /// 实现里恒为 `none`，X11 转发从未申请 —— 所以这两行是固定结论，不是探测结果。
+  /// 标签一律 ASCII 并按最长标签对齐：终端按显示宽度推进光标，混进中文就得靠
+  /// [ConnectionBanner] 的宽度表才能对齐，纯 ASCII 时框线与冒号列都天然对齐。
+  @visibleForTesting
+  static String bannerFor({
+    required HostConfig config,
+    required String appVersion,
+    required String osInfo,
+    required RemoteShellKind shellKind,
+    String? serverVersion,
+    int columns = 80,
+  }) {
+    final auth = config.isKeyAuth
+        ? 'private key'
+        : config.isPasswordAuth
+            ? 'password'
+            : config.authType;
+    final rows = <BannerRow>[
+      BannerRow('Direct SSH', ok: !config.hasJumpHost),
+      if (serverVersion != null && serverVersion.isNotEmpty)
+        BannerRow('Server', value: serverVersion),
+      if (osInfo.isNotEmpty) BannerRow('OS', value: osInfo),
+      BannerRow('Shell', value: _shellLabel(shellKind)),
+      BannerRow('Auth', value: auth),
+      BannerRow('PTY', value: 'xterm-256color / ${config.encoding}'),
+      if (config.hasJumpHost) BannerRow('Jump host', ok: true,
+          value: config.jumpHost!),
+      BannerRow('SSH compression', ok: false),
+      BannerRow('X11-forwarding', ok: false),
+    ];
+    final labelWidth =
+        rows.map((r) => r.label.length).fold(0, (a, b) => a > b ? a : b);
+    return ConnectionBanner.build(
+      columns: columns,
+      title: [
+        appVersion.isEmpty ? kAppName : '$kAppName v$appVersion',
+        config.name,
+      ],
+      session: 'SSH session to ${config.username}@${config.host}:${config.port}',
+      rows: [
+        for (final r in rows)
+          BannerRow(r.label.padRight(labelWidth), value: r.value, ok: r.ok),
+      ],
+    );
+  }
+
+  static String _shellLabel(RemoteShellKind kind) => switch (kind) {
+        RemoteShellKind.posix => 'POSIX shell',
+        RemoteShellKind.cmd => 'cmd.exe',
+        RemoteShellKind.powerShell => 'PowerShell',
+      };
+
   /// 从实际命令输出识别默认解释器。OS 为 Windows 并不代表默认 shell 是 cmd：
   /// OpenSSH 可配置 PowerShell；反之 Git Bash/MSYS 可能运行在 Windows 上。
   @visibleForTesting
@@ -192,6 +398,8 @@ class SSHService implements CommandExecutor {
     HostConfig? jumpHostConfig,
     String? jumpPassword,
     String? jumpPrivateKeyContent,
+    int? columns,
+    int? rows,
   }) async {
     if (_disposed) throw StateError('SSHService 已释放');
     if (_isConnected || _connecting) return;
@@ -201,6 +409,14 @@ class SSHService implements CommandExecutor {
     _dropNotified = false;
     _osInfo = '';
     _remoteShellKind = RemoteShellKind.posix;
+    // 上一条连接的横幅随之作废：新连接会清屏重打，届时再登记新的重绘回调。
+    _bannerRenderer = null;
+    // pty 直接按视图实测列数起手，shell 的第一条提示符与横幅才不会按 80 列打
+    // （与本地终端 connectLocalTab 同一处理）。读不到实测值时退回 80×24。
+    final ptyColumns = columns == null || columns < 2 ? _ptyColumns : columns;
+    final ptyRows = rows == null || rows < 1 ? _ptyRows : rows;
+    _ptyColumns = ptyColumns;
+    _ptyRows = ptyRows;
     SSHSocket? ownedJumpSocket;
     SSHSocket? ownedSocket;
     SSHClient? ownedJumpClient;
@@ -413,15 +629,20 @@ class SSHService implements CommandExecutor {
 
       // 打开 Shell
       ownedSession = await client.shell(
-        pty: const SSHPtyConfig(
+        pty: SSHPtyConfig(
           type: 'xterm-256color',
-          width: 80,
-          height: 24,
+          width: ptyColumns,
+          height: ptyRows,
         ),
       );
       checkCurrent();
       _session = ownedSession;
       final session = ownedSession!;
+
+      // 远端登录信息（PAM MOTD、`Last login:`）在 shell 一开就被推上来，早于任何
+      // 本地写入。先攒住不落屏，等横幅打完再补发，否则会被 init 末尾的清屏抹掉。
+      _loginPrelude = StringBuffer();
+      final preludeSeen = Completer<void>();
 
       // 流式解码：跨包的半个多字节字符会被 decoder 暂存到下一包，
       // 逐包 utf8.decode 会把中文显示成 �。
@@ -430,7 +651,28 @@ class SSHService implements CommandExecutor {
         decodeTerminalOutput(session.stdout.cast<List<int>>(), config.encoding)
             .listen(
           (data) {
-            if (generation == _connectionGeneration) _addOutput(data);
+            if (generation != _connectionGeneration) return;
+            // 建连期远端自己推的文字（PAM MOTD、`Last login:`）在这里到，早于我
+            // 们写入的初始化串。init 末尾那条清屏会把它们从屏幕上抹掉，所以先攒
+            // 住不落屏，等横幅打完再补发 —— 顺序变成「横幅 → 远端登录信息 → 提示
+            // 符」，与 MobaXterm 一致。取回点在 connect() 写 init 之前。
+            final prelude = _loginPrelude;
+            if (prelude != null) {
+              if (prelude.length >= _loginPreludeCapChars) {
+                _addOutput(data); // 到顶改为照常落屏，绝不扣住后续正常输出
+              } else {
+                prelude.write(data);
+              }
+              // 转义序列 = bash 已接管（bracketed-paste、OSC 标题、彩色提示符都从
+              // ESC 起头），登录信息说完了。这比"等一个固定时长"更早也更准：慢链接
+              // 上 MOTD 可能迟到，固定 300 ms 会在 MOTD 说完前就把窗口收掉。
+              // 窗口取走后监听还挂着（这条订阅活到会话结束），靠 isCompleted 幂等。
+              if (data.contains('\x1b') && !preludeSeen.isCompleted) {
+                preludeSeen.complete();
+              }
+              return;
+            }
+            _addOutput(data);
           },
           onError: (error) {
             if (generation != _connectionGeneration) return;
@@ -461,22 +703,63 @@ class SSHService implements CommandExecutor {
       SshClientSecurity.markVerified(client);
       _isConnected = true;
 
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // 暂存到此为止：窗口由「远端打出转义序列」收口，兜底 [_loginPreludeWait]。
+      // 再往后回传的是我们即将写入的 init 回显，必须照常落屏并被清屏抹掉，否则
+      // _awaitInitClearScreen 收不到清屏、要白等满超时，横幅还会抢在清屏之前落笔。
+      await preludeSeen.future
+          .timeout(_loginPreludeWait, onTimeout: () {});
       checkCurrent();
+      final loginPrelude = _loginPrelude;
+      _loginPrelude = null;
       final init = initCommandsFor(
         remoteIsWindowsCmd: _remoteShellKind != RemoteShellKind.posix,
       );
+      // 版本号与「等清屏回传」并行准备，谁都不许拖住谁。
+      final versionFuture = _appVersionForBanner();
+      Future<void>? clearScreenArrived;
       if (init.isNotEmpty) {
+        // 监听先于写入挂上：清屏回传可能比下一行 await 更早到，事后补听只能
+        // 等满超时。清屏由远端执行、回传比本地写入慢一步，横幅抢跑就会被自己
+        // 刚发的初始化串抹掉，所以要等它真的回到本地再落笔（最多 1.2 s，
+        // 超时退回直接打 —— 建连不能卡在这里）。
+        clearScreenArrived = _awaitInitClearScreen();
         await _writeText(init);
         checkCurrent();
       }
 
       // 刚建好的连接即为"刚刚确认活着"，第一条命令不必再付一次探测 RTT。
       _lastConfirmedAliveAt = DateTime.now();
+      _startIdleProbe();
 
-      _addOutput('\r\n✅ ${UiText.t('连接成功', 'Connected')}\r\n');
-      _addOutput('OS: $_osInfo\r\n');
-      _addOutput('\$ ');
+      final appVersion = await versionFuture;
+      // 快照：下一次 connect() 会把 _osInfo/_remoteShellKind 重置，重绘必须拿屏幕
+      // 上那块横幅当时的取值，否则行数一变就是在改别人的历史。
+      final serverVersion = client.remoteVersion;
+      final osInfo = _osInfo;
+      final shellKind = _remoteShellKind;
+      String bannerForColumns(int columns) => bannerFor(
+            config: config,
+            appVersion: appVersion,
+            osInfo: osInfo,
+            shellKind: shellKind,
+            serverVersion: serverVersion,
+            columns: columns,
+          );
+      final banner = bannerForColumns(ptyColumns);
+      _bannerRenderer = bannerForColumns;
+      if (clearScreenArrived != null) {
+        await clearScreenArrived;
+        if (generation != _connectionGeneration) return;
+      }
+      // 横幅前必须先归零列：清屏后 bash 还会补打一个新提示符，光标停在它后面
+      // （如 `cjm@host:~$ ` 的第 15 列）。直接落笔会让顶框跟着提示符右移，框体
+      // 内部仍然对齐，但整块相对下面的行歪一整截。
+      _addOutput('\r\n$banner');
+      // 横幅落定才补发远端登录信息，再把提示符交回用户：放在横幅之后就不会被
+      // 自己的清屏吃掉，顺序也对得上直觉（先看到连上了什么，再看到远端说的话）。
+      // 这一步之后远端推的东西照常直接落屏。
+      if (loginPrelude != null) _emitLoginPrelude(loginPrelude);
+      _addOutput('\r\n\$ ');
     } catch (e) {
       // 终端里那行「连接失败」是用户唯一能直接看到的失败原因，必须是真实原因：
       // 主机密钥被拒绝时原始异常已被包成 SSHAuthAbortError（见 unwrapConnectionFailure）。
@@ -495,13 +778,71 @@ class SSHService implements CommandExecutor {
       }
       rethrow;
     } finally {
-      if (generation == _connectionGeneration) _connecting = false;
+      if (generation == _connectionGeneration) {
+        _connecting = false;
+        _loginPrelude = null; // 建连结束：失败路径也别把缓冲区留成常驻
+      }
     }
   }
 
-  void _addOutput(String data) {
-    if (!outputController.isClosed) outputController.add(data);
+  /// 横幅之后补发远端登录信息（PAM MOTD、Last login）。
+  void _emitLoginPrelude(StringBuffer prelude) {
+    final text = normalizeLoginPrelude(prelude.toString());
+    if (text.isEmpty) return;
+    _addOutput('\r\n$text');
   }
+
+  void _addOutput(String data) {
+    if (outputController.isClosed) return;
+    _bufferForExternal(data);
+    outputController.add(data);
+  }
+
+  /// 横幅标题里的版本号；拿不到就只打产品名，不能让一次版本查询拖住建连。
+  Future<String> _appVersionForBanner() async {
+    if (versionForBannerOverride != null) return versionForBannerOverride!;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return normalizeVersion(info.version);
+    } catch (e) {
+      debugPrint('[SSHService] 读取版本号失败，横幅只打产品名: $e');
+      return '';
+    }
+  }
+
+  /// 测试缝隙：跳过 package_info 插件（纯 Dart 测试环境里拿不到通道回包）。
+  @visibleForTesting
+  static String? versionForBannerOverride;
+
+  /// 等初始化串里的清屏序列真的回到本地，最长 1.2 s。
+  ///
+  /// 只认这几个光标复位序列，且要求是远端回传的完整转义序列；超时不算失败，
+  /// 调用方照常打横幅（宁可少数场景下横幅被清掉，也不能让建连多等）。
+  Future<void> _awaitInitClearScreen({
+    Duration timeout = const Duration(milliseconds: 1200),
+  }) async {
+    final done = Completer<void>();
+    StreamSubscription<String>? sub;
+    sub = outputController.stream.listen((data) {
+      if (!done.isCompleted && _clearScreenPattern.hasMatch(data)) {
+        done.complete();
+      }
+    }, onError: (Object _) {
+      if (!done.isCompleted) done.complete();
+    }, onDone: () {
+      if (!done.isCompleted) done.complete();
+    });
+    try {
+      await done.future.timeout(timeout, onTimeout: () {});
+    } finally {
+      // cancel() 不会触发 onDone，这里 done.future 已由 timeout 兜底，不会挂住。
+      await sub.cancel();
+    }
+  }
+
+  /// 只认真正的回传清屏序列 ESC[2J：init 那行命令自身的回显里是字面量
+  /// `\033[2J`（反斜杠 + 数字），不含 ESC 字节，不会被误判（R8）。
+  static final RegExp _clearScreenPattern = RegExp(r'\x1b\[2J');
 
   /// exec channel 探测：有界 stdout、排空 stderr、所有路径关闭 session。
   Future<String> _execProbe(
@@ -558,6 +899,7 @@ class SSHService implements CommandExecutor {
   }
 
   Future<void> _closeResources() async {
+    _stopIdleProbe();
     _cancelSessionSubscriptions();
     final session = _session;
     final client = _client;
@@ -1165,10 +1507,7 @@ class SSHService implements CommandExecutor {
     if (_session == null || !_isConnected) {
       // service 可能已随 tab 关闭 dispose（controller 已 close），直接 add 会抛
       // StateError 并被上层静默吞进 crash.log
-      if (!outputController.isClosed) {
-        outputController
-            .add('${UiText.t('[错误] 未连接', '[error] Not connected')}\r\n');
-      }
+      _addOutput('${UiText.t('[错误] 未连接', '[error] Not connected')}\r\n');
       return;
     }
 
@@ -1842,6 +2181,15 @@ class SSHService implements CommandExecutor {
   /// 覆盖 app 后台恢复、用户停顿、服务器空闲回收这类"两条命令之间死掉"的场景。
   static const Duration _idleRevalidateGap = Duration(seconds: 30);
 
+  /// 空闲保活轮询周期。每周期最多探一次，且只在"距上次确认存活已超过一个
+  /// 周期"时才真发探测——命令连发时轮询到点也会被上面的判定直接短路。
+  /// 取 20 s：连续 _probeFailuresToDrop(2) 次无响应即判定断开，最坏约 40–50 s
+  /// 就能亮 lost 角标并开始自动重连，明显快于用户下一次敲键才发现。
+  static const Duration _idleProbeInterval = Duration(seconds: 20);
+
+  /// 空闲保活心跳日志的最小间隔。
+  static const Duration _idleProbeQuietLogGap = Duration(minutes: 2);
+
   /// 最近一次确认链路可用的时刻（建连成功 / 命令收尾 / 探测成功）。
   /// null = 本次连接还没确认过，下一条命令开工前先验一次活。
   DateTime? _lastConfirmedAliveAt;
@@ -1869,13 +2217,17 @@ class SSHService implements CommandExecutor {
     }
     final client = _client;
     if (client == null) return true;
+    // dartssh2 的 ping() 自己不等超时：半开连接上会一直挂着，必须给它设时限。
+    // 但只 .timeout() 不管用——_sendGlobalRequest 在发包前就占好了应答队列的槽位，
+    // 放弃等待等于留一个孤儿等待者，之后每条全局请求都会错拿前一题的应答
+    // （转发请求会把保活的应答当成自己的端口分配）。所以超时后仍让 ping()
+    // 在后台跑到结束，把这一格消费掉；半开连接由传输层报错收场，不会积压。
+    final ping = client.ping();
     try {
-      // SSH 传输层 global request：不进 PTY、不打扰正在运行的命令、无输出。
-      // 必须自带超时——dartssh2 的 ping() 等应答没有超时，半开连接上会永久挂住，
-      // 且它内部 _isPinging 一旦卡住就再也不发第二次 keepalive。
-      await client.ping().timeout(_probeTimeout);
+      await ping.timeout(_probeTimeout);
       return true;
     } catch (_) {
+      ping.ignore();
       return false;
     }
   }
@@ -1884,7 +2236,94 @@ class SSHService implements CommandExecutor {
     _writeTextQuietly(data);
   }
 
+  /// 启动空闲链路保活。连接建好（含重连）后调用，重复调用只会重置定时器。
+  ///
+  /// 为什么必须有：命令级看门狗只在命令在途时才探活，两条命令之间的空窗里
+  /// 连接死了没人知道。服务器按空闲时长回收会话（ClientAliveInterval/TMOUT）
+  /// 正是发生在这个空窗，且往往是静默消失（没有 FIN），`onDone` 不会触发。
+  /// Windows 上又设不了每连接的 TCP keepalive 参数（需 SIO_KEEPALIVE_VALS），
+  /// 传输层也指望不上；dartssh2 自带的 keepalive 只发探测、失败不断连，且
+  /// ping() 无超时，一旦卡住内部 _isPinging 永为 true，之后再也不发。
+  /// 结论：空闲探测只能自己来，且必须带超时（见 _probeLiveness）。
+  void _startIdleProbe() {
+    _idleProbeTimer?.cancel();
+    _idleProbeFailures = 0;
+    _idleProbeAliveCount = 0;
+    _idleProbeAliveLoggedAt = null;
+    final interval = idleProbeIntervalForTesting ?? _idleProbeInterval;
+    _idleProbeTimer = Timer.periodic(interval, (_) => _probeWhenIdle());
+  }
+
+  void _stopIdleProbe() {
+    _idleProbeTimer?.cancel();
+    _idleProbeTimer = null;
+    _idleProbeFailures = 0;
+    _idleProbeInFlight = false;
+  }
+
+  Future<void> _probeWhenIdle() async {
+    // 命令在途（含排队等锁）时让位：那条命令自己有看门狗，别叠探测。
+    if (_idleProbeInFlight) return;
+    if (_executionMutex.busy) return;
+    if (!_isConnected) return;
+    if (_client == null && livenessProbeForTesting == null) return;
+    // 刚刚确认过活（命令收尾、上次探测成功）就没必要再问一次。
+    final lastAlive = _lastConfirmedAliveAt;
+    if (lastAlive != null &&
+        DateTime.now().difference(lastAlive) < _idleProbeInterval) {
+      return;
+    }
+    _idleProbeInFlight = true;
+    final generation = _connectionGeneration;
+    final bool alive;
+    try {
+      alive = await _probeLiveness();
+    } finally {
+      _idleProbeInFlight = false;
+    }
+    // R1: 探测跨异步边界，期间可能已 disconnect/重连。拿旧连接的探测结果去
+    // 判定新连接（或反过来）都是错的，代际变了就直接丢弃这次结果。
+    if (_disposed || generation != _connectionGeneration || !_isConnected) {
+      return;
+    }
+    if (alive) {
+      _idleProbeAliveCount++;
+      // 只在空闲时记一次心跳：探测成功本身没有任何输出，"没日志"分不清是
+      // "探过且活着"还是"根本没探"。活跃使用时命令会把探测挡掉，所以这里
+      // 天然只在真空闲期打印，每 _idleProbeQuietLogGap 至多一行。
+      final sinceLog = _idleProbeAliveLoggedAt == null
+          ? null
+          : DateTime.now().difference(_idleProbeAliveLoggedAt!);
+      if (sinceLog == null || sinceLog >= _idleProbeQuietLogGap) {
+        _idleProbeAliveLoggedAt = DateTime.now();
+        debugPrint('[SSHService] 空闲保活探测存活（本次连接累计第 '
+            '$_idleProbeAliveCount 次）');
+      }
+      _idleProbeFailures = 0;
+      _lastConfirmedAliveAt = DateTime.now();
+      return;
+    }
+    debugPrint('[SSHService] 空闲探测第 ${_idleProbeFailures + 1} 次无响应'
+        '（连续 $_probeFailuresToDrop 次才判死）');
+    _idleProbeFailures++;
+    if (_idleProbeFailures < _probeFailuresToDrop) return;
+    debugPrint(
+        '[SSHService] 空闲探测连续 $_idleProbeFailures 次无响应，判定链路已断开');
+    _isConnected = false;
+    _handleDrop();
+  }
+
+  /// 供测试触发一次空闲探测，无需等定时器到点。
+  @visibleForTesting
+  Future<void> probeWhenIdleForTesting() => _probeWhenIdle();
+
+  @visibleForTesting
+  Duration? idleProbeIntervalForTesting;
+
   void resize(int columns, int rows) {
+    // 记下尺寸：断线重连发生在页面之外，新连接的横幅宽度要能从这次实测值继承。
+    _ptyColumns = columns;
+    _ptyRows = rows;
     _session?.resizeTerminal(columns, rows);
   }
 
@@ -1893,6 +2332,8 @@ class SSHService implements CommandExecutor {
   void _handleDrop() {
     _isConnected = false;
     _droppedWhileWaiting = true;
+    // 链路已断，空闲保活没有探测对象了；重连时 connect() 会重新起一个。
+    _stopIdleProbe();
     for (final p in _pendingDoneCompleters) {
       if (!p.isCompleted) p.complete();
     }
@@ -1931,5 +2372,9 @@ class SSHService implements CommandExecutor {
     _disposed = true;
     unawaited(disconnect());
     unawaited(outputController.close());
+    // 转发者随服务一起收：cancel 不触发 onDone，所以外部流在这里显式关闭。
+    _externalForwardSub?.cancel();
+    _externalForwardSub = null;
+    if (!_externalOutput.isClosed) _externalOutput.close();
   }
 }

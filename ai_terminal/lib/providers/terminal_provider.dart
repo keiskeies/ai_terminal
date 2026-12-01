@@ -321,8 +321,13 @@ class TerminalNotifier extends StateNotifier<TerminalState> {
   }
 
   /// 在已注册的标签上建立 SSH 连接；成功返回该标签，失败返回 null（状态已写入标签）
-  Future<TerminalTab?> connectTab(TerminalTab tab, HostConfig config) =>
-      _openSsh(tab, config, hadConnectedBefore: tab.everConnected);
+  ///
+  /// [columns]/[rows] 传终端视图实测的可视区尺寸：pty 按它起手，shell 第一条
+  /// 提示符与连接横幅才不会按 80 列打（与 connectLocalTab 同一处理）。
+  Future<TerminalTab?> connectTab(TerminalTab tab, HostConfig config,
+          {int? columns, int? rows}) =>
+      _openSsh(tab, config,
+          hadConnectedBefore: tab.everConnected, columns: columns, rows: rows);
 
   /// 触发一次状态变更，让监听 terminalProvider 的 UI 重绘
   void _publish() => state = state.copyWith(tabs: [...state.tabs]);
@@ -400,6 +405,8 @@ class TerminalNotifier extends StateNotifier<TerminalState> {
     TerminalTab tab,
     HostConfig config, {
     required bool hadConnectedBefore,
+    int? columns,
+    int? rows,
   }) async {
     final password =
         await CredentialsStore.get(hostId: config.id, type: 'password');
@@ -442,6 +449,8 @@ class TerminalNotifier extends StateNotifier<TerminalState> {
         jumpHostConfig: jumpHostConfig,
         jumpPassword: jumpPassword,
         jumpPrivateKeyContent: jumpPrivateKeyContent,
+        columns: columns,
+        rows: rows,
       );
 
       // 建连期间用户可能已关掉标签：连接已进池，必须还回去
@@ -579,7 +588,7 @@ class TerminalNotifier extends StateNotifier<TerminalState> {
   /// 返回重连后的 tab；失败返回 null（原因写在 tab.connectionError）。
   /// 取消当前调度：用户开始手动重连，后台退避必须让位。
   Future<TerminalTab?> reconnect(String tabId, HostConfig config,
-      {bool autoRetryOnFailure = false}) async {
+      {bool autoRetryOnFailure = false, int? columns, int? rows}) async {
     // 取消待执行的定时器，但保留已用次数：失败后还要按下一档退避
     cancelAutoReconnect(tabId, keepAttempts: true);
     final existingTab = state.tabs.cast<TerminalTab?>().firstWhere(
@@ -588,7 +597,8 @@ class TerminalNotifier extends StateNotifier<TerminalState> {
         );
     if (existingTab == null) {
       // 原 tab 已不在列表中（可能已被关闭），新建一个
-      return _openSsh(registerTab(config), config, hadConnectedBefore: false);
+      return _openSsh(registerTab(config), config,
+          hadConnectedBefore: false, columns: columns, rows: rows);
     }
 
     // 曾连接过 → 保留回滚内容，状态用 reconnecting/lost；首连失败 → connecting/failed
@@ -608,7 +618,7 @@ class TerminalNotifier extends StateNotifier<TerminalState> {
     _publish();
 
     final result = await _openSsh(existingTab, config,
-        hadConnectedBefore: hadConnectedBefore);
+        hadConnectedBefore: hadConnectedBefore, columns: columns, rows: rows);
     if (result != null) {
       _finishReconnect(result);
     } else if (autoRetryOnFailure) {
