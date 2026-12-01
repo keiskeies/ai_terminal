@@ -32,9 +32,12 @@ import 'package:ai_terminal/utils/connection_banner.dart'
     show displayWidth;
 import 'package:ai_terminal/widgets/terminal_view.dart';
 
-const _outPath = r'D:/item/ai_terminal/.tmp_c/banner_render.png';
-const _promptOutPath = r'D:/item/ai_terminal/.tmp_c/banner_with_prompt.png';
-const _noCrOutPath = r'D:/item/ai_terminal/.tmp_c/banner_missing_cr.png';
+// 证据 PNG 落在系统临时目录。写死开发机路径会让 Linux runner 在
+// writeAsBytesSync 处抛 PathNotFoundException —— 断言本身没问题也会红。
+final _shotDir = Directory.systemTemp.createTempSync('ai_banner_render');
+final _outPath = '${_shotDir.path}/banner_render.png';
+final _promptOutPath = '${_shotDir.path}/banner_with_prompt.png';
+final _noCrOutPath = '${_shotDir.path}/banner_missing_cr.png';
 const _shotKey = Key('banner-shot');
 const _fontSize = 13.0;
 const _family = 'JetBrainsMono';
@@ -495,7 +498,7 @@ void main() {
       (tester) async {
     const wideBox = Key('banner-box-wide');
     const narrowBox = Key('banner-box-narrow');
-    const splitPng = r'D:/item/ai_terminal/.tmp_c/banner_split_rebuild.png';
+    final splitPng = '${_shotDir.path}/banner_split_rebuild.png';
     tester.view.devicePixelRatio = 2.0;
     tester.view.physicalSize = const Size(1700, 1300);
     addTearDown(tester.view.resetDevicePixelRatio);

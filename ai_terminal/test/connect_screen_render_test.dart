@@ -30,8 +30,11 @@ import 'package:ai_terminal/widgets/terminal_view.dart';
 
 import 'support/fake_debian_ssh_server.dart';
 
-const _pngPath = r'D:/item/ai_terminal/.tmp_c/connect_screen.png';
-const _badPngPath = r'D:/item/ai_terminal/.tmp_c/connect_screen_missing_cr.png';
+// 证据 PNG 落在系统临时目录。写死开发机路径会让 Linux runner 在
+// writeAsBytesSync 处抛 PathNotFoundException —— 断言本身没问题也会红。
+final _shotDir = Directory.systemTemp.createTempSync('ai_connect_screen');
+final _pngPath = '${_shotDir.path}/connect_screen.png';
+final _badPngPath = '${_shotDir.path}/connect_screen_missing_cr.png';
 const _shotKey = Key('connect-screen-shot');
 const _fontSize = 13.0;
 const _family = 'JetBrainsMono';
