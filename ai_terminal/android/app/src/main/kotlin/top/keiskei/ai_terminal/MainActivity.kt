@@ -2,6 +2,7 @@ package top.keiskei.ai_terminal
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.StatFs
 import android.os.SystemClock
@@ -36,6 +37,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        // 手机固定竖屏：横屏下顶栏要挤会话标签、AI 面板要右置、终端列数下限要放宽，
+        // 一套界面两套摆放，用户看到的只是「转一下就全乱了」。平板（sw >= 600dp，
+        // 官方手机/平板分界）宽度真的够，继续跟随旋转。
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         // targetSdk 34 下 Flutter 不会自动开 edge-to-edge，窗口只把导航栏 inset
         // 让给内容、状态栏 inset 却没让：surface 比 Flutter 的视口矮整整一个状态栏，
         // 底部 90px 画到屏幕外（真机实测视口 2296px / surface 2206px）。

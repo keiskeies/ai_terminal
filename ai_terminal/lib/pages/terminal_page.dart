@@ -326,6 +326,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   }
 
   /// 移动端方向变化只调整当前 tab 的方位，不覆盖其它 tab
+  ///
+  /// 手机已在系统层锁竖屏（MainActivity / Info.plist），这里只对平板生效。
   void _updateMobilePositionForActive() {
     if (!_isMobile) return;
     final tabId = _currentTabId;
@@ -2245,13 +2247,14 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
         // 右侧分栏自动退回底部，否则终端会被硬挤到 80 列以下（vim/htop 先坏）。
         // 只影响本次渲染，不改用户存下来的方位偏好。
         //
-        // 例外：手机横屏。这时的宽度本来就只有 ~900dp，按 80 列 + 240 面板算永远
-        // 「太窄」→ 右栏永远退回底部，用户看到的「横屏 AI 在右边」等于没实现。
-        // 横屏是手机并排看终端+AI 的主场景，放宽到约 50 列（vim 仍可用）即可：
-        // 面板右置优先，终端按实际宽度自适应列数。
-        final isMobileLandscape = _isMobile &&
+        // 例外：移动设备横屏 —— 手机已锁竖屏，这里只有平板会命中。平板的宽度本来
+        // 就只有 ~900dp，按 80 列 + 240 面板算永远「太窄」→ 右栏永远退回底部，
+        // 用户看到的「横屏 AI 在右边」等于没实现。横屏是平板并排看终端+AI 的主
+        // 场景，放宽到约 50 列（vim 仍可用）即可：面板右置优先，终端按实际宽度
+        // 自适应列数。
+        final isTabletLandscape = _isMobile &&
             MediaQuery.orientationOf(context) == Orientation.landscape;
-        final minTerminalW = isMobileLandscape
+        final minTerminalW = isTabletLandscape
             ? minTerminalWidthForFontSize(_terminalFontSize) * 0.62
             : minTerminalWidthForFontSize(_terminalFontSize);
         final tooNarrowForRight = totalW < minTerminalW + 240 + 20;
@@ -2279,7 +2282,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
         }
 
         final tc = ThemeColors.of(context);
-        // 手机端右侧布局没有手柄（面板固定在底部），底部布局则给一条手指可抓的横杠。
+        // 移动端右栏布局没有手柄（手机只有底部布局），底部布局则给一条手指可抓的横杠。
         final dragHandle = _isMobile
             ? (isRight
                 ? const SizedBox.shrink()
@@ -2662,7 +2665,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   /// 重复」约束 —— 顶栏这里本来就没有它们了。
   Widget _buildTopBarActions() {
     // 手机竖屏顶栏横向空间紧张，外观/SFTP/监控折进 ⋯ 菜单（v1.5.5 的空间回收）。
-    // 横屏宽度足够，把这三个入口直接放回来——横屏本来就是多面板并排的使用场景。
+    // 手机锁竖屏后这条恒真；保留判断是为了平板横屏 —— 那里宽度足够，把三个入口
+    // 直接放回来，横屏本来就是多面板并排的使用场景。
     final compact =
         _isMobile && MediaQuery.orientationOf(context) != Orientation.landscape;
     return Row(
@@ -2777,7 +2781,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   Widget _buildGridMenuButton() {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
-    // 横屏顶栏空间够、外观/SFTP/监控已放回顶栏，菜单里就不再重复这三项
+    // 横屏（只有平板）顶栏空间够、外观/SFTP/监控已放回顶栏，菜单里就不再重复这三项
     // （同一件事两个入口，见本方法开头的注释）。
     final topBarShowsPanels =
         !_isMobile || MediaQuery.orientationOf(context) == Orientation.landscape;
