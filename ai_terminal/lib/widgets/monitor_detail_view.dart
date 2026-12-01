@@ -361,7 +361,7 @@ class _MonitorDetailDialogState extends State<_MonitorDetailDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final tc = ThemeColors.of(context);
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final snap = _snap;
     final isNet = widget.kind == 'net';
 

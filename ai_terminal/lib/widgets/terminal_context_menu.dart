@@ -105,7 +105,7 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
   @override
   Widget build(BuildContext context) {
     final tc = widget.tc;
-    final screen = MediaQuery.of(context).size;
+    final screen = MediaQuery.sizeOf(context);
     final maxHeight = screen.height * 0.7;
     final menuHeight = _estimatedHeight.clamp(0.0, maxHeight);
 

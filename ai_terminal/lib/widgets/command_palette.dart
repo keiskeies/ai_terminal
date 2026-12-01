@@ -145,7 +145,7 @@ class _CommandPaletteState extends State<CommandPalette> {
   @override
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final maxH = size.height * 0.6;
 
     // 设计稿 .palette：距顶 56px（贴在顶栏下沿，不是屏幕正中）、宽

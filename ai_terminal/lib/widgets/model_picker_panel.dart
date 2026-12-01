@@ -80,7 +80,7 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
     final l10n = AppLocalizations.of(context)!;
     final tc = widget.tc;
     final height =
-        (MediaQuery.of(context).size.height * 0.55).clamp(260.0, 420.0);
+        (MediaQuery.sizeOf(context).height * 0.55).clamp(260.0, 420.0);
     final choice = _choice;
     final tiers = choice?.model.activeReasoningTiers ?? const [];
 

@@ -654,7 +654,7 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 760,
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
         ),
         child: Padding(
           padding: const EdgeInsets.all(pLarge),
@@ -1201,7 +1201,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 620,
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
         ),
         child: Padding(
           padding: const EdgeInsets.all(pLarge),

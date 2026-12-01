@@ -199,7 +199,7 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     final visible = _visible;
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     // 手机宽度按 0.78 折算只有 ~300 逻辑像素，表头那几项（图标 + 标题 + 条数 +
     // 两个按钮） intrinsic 宽度就超了；窄屏让日志器基本占满宽度。
     final dialogWidth = screenWidth * (screenWidth < 520 ? 0.94 : 0.78);
@@ -209,7 +209,7 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
       child: Container(
         width: dialogWidth,
-        height: MediaQuery.of(context).size.height * 0.7,
+        height: MediaQuery.sizeOf(context).height * 0.7,
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

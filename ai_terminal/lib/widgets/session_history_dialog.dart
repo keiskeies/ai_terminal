@@ -45,8 +45,8 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.55,
-        height: MediaQuery.of(context).size.height * 0.7,
+        width: MediaQuery.sizeOf(context).width * 0.55,
+        height: MediaQuery.sizeOf(context).height * 0.7,
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

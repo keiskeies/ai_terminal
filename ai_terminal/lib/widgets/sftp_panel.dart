@@ -334,8 +334,8 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
                 ],
               ),
               content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.7,
-                height: MediaQuery.of(context).size.height * 0.55,
+                width: MediaQuery.sizeOf(context).width * 0.7,
+                height: MediaQuery.sizeOf(context).height * 0.55,
                 child: Container(
                   decoration: BoxDecoration(
                     color: tc.bg,

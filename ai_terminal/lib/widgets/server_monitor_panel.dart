@@ -652,7 +652,7 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
     if (snap == null) return const SizedBox.shrink();
 
     final (title, rows) = _getOverlayData(metric, snap);
-    final screenSize = MediaQuery.of(context).size;
+    final screenSize = MediaQuery.sizeOf(context);
     final mouse = _mousePosition ?? Offset.zero;
     const margin = 8.0;
 
