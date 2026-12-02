@@ -174,7 +174,16 @@
   "commonUnlimited": "Ilimitado",
   "compactFailed": "Falha ao compactar a conversa",
   "compacting": "Compactando conversa...",
-  "confirm": "Confirmar",
+
+  "compactNotice": "{absorbed} mensagens comprimidas: {pinnedLines} linhas somente leitura, resumo do progresso {progressKb} kB ({mode}). O texto original permanece no histórico.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "Confirmar",
   "connErrAuth": "Autenticação falhou, verifique o usuário e a senha/chave",
   "connErrGeneric": "Verifique a conexão de rede e o status do servidor",
   "connErrHostKey": "A chave do host não passou na verificação (você a recusou ou ela não corresponde à registrada)",

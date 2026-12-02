@@ -175,6 +175,23 @@
   "commonUnlimited": "无限制",
   "compactFailed": "对话压缩失败",
   "compacting": "会话压缩中...",
+  "compactNotice": "已压缩 {absorbed} 条消息：只读区 {pinnedLines} 条、进展摘要 {progressKb} kB（{mode}）。原文仍在会话记录中。",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": {
+        "type": "int"
+      },
+      "pinnedLines": {
+        "type": "int"
+      },
+      "progressKb": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "confirm": "确认",
   "connErrAuth": "认证失败，请检查用户名和密码/私钥是否正确",
   "connErrGeneric": "请检查网络连接和服务器状态",

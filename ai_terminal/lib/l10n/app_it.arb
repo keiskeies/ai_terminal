@@ -174,7 +174,16 @@
   "commonUnlimited": "Illimitato",
   "compactFailed": "Compattazione della conversazione fallita",
   "compacting": "Compattazione della conversazione...",
-  "confirm": "Conferma",
+
+  "compactNotice": "{absorbed} messaggi compressi: {pinnedLines} righe di sola lettura, riepilogo avanzamento {progressKb} kB ({mode}). Il testo originale resta nella cronologia.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "Conferma",
   "connErrAuth": "Autenticazione fallita, verificare nome utente e password/chiave",
   "connErrGeneric": "Verificare la connessione di rete e lo stato del server",
   "connErrHostKey": "La chiave dell’host non ha superato la verifica (rifiutata o non corrisponde a quella salvata)",

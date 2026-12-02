@@ -175,7 +175,16 @@
   "commonUnlimited": "Unlimited",
   "compactFailed": "Conversation compaction failed",
   "compacting": "Compacting conversation...",
-  "confirm": "Confirm",
+
+  "compactNotice": "Compressed {absorbed} messages: {pinnedLines} read-only lines, {progressKb} kB progress summary ({mode}). Original text remains in the session log.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "Confirm",
   "connErrAuth": "Authentication failed, check username and password/key",
   "connErrGeneric": "Check network connection and server status",
   "connErrHostKey": "Host key failed verification (you rejected it, or it no longer matches the stored key)",

@@ -174,7 +174,16 @@
   "commonUnlimited": "Illimité",
   "compactFailed": "Échec de la compression de la conversation",
   "compacting": "Compression de la conversation...",
-  "confirm": "Confirmer",
+
+  "compactNotice": "{absorbed} messages compressés : {pinnedLines} lignes en lecture seule, résumé de progression {progressKb} ko ({mode}). Le texte original reste dans l'historique.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "Confirmer",
   "connErrAuth": "Échec de l'authentification, vérifiez le nom d'utilisateur et le mot de passe/clé",
   "connErrGeneric": "Vérifiez la connexion réseau et l'état du serveur",
   "connErrHostKey": "La clé d’hôte n’a pas passé la vérification (vous l’avez refusée ou elle ne correspond plus à celle enregistrée)",

@@ -174,7 +174,16 @@
   "commonUnlimited": "غير محدود",
   "compactFailed": "فشل ضغط المحادثة",
   "compacting": "يجري ضغط المحادثة...",
-  "confirm": "تأكيد",
+
+  "compactNotice": "تم ضغط {absorbed} رسالة: {pinnedLines} سطر للقراءة فقط، ملخص التقدم {progressKb} ك.ب ({mode})، النص الأصلي ما زال في سجل المحادثة.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "تأكيد",
   "connErrAuth": "فشل المصادقة، تحقق من اسم المستخدم وكلمة المرور/المفتاح",
   "connErrGeneric": "تحقق من اتصال الشبكة وحالة الخادم",
   "connErrHostKey": "لم يجتز مفتاح المضيف عملية التحقق (رفضته أو لم يعد مطابقًا للمفتاح المحفوظ)",

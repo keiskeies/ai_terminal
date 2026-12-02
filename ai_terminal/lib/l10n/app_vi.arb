@@ -174,7 +174,16 @@
   "commonUnlimited": "Không giới hạn",
   "compactFailed": "Nén hội thoại thất bại",
   "compacting": "Đang nén hội thoại...",
-  "confirm": "Xác nhận",
+
+  "compactNotice": "Đã nén {absorbed} tin nhắn: {pinnedLines} dòng chỉ đọc, tóm tắt tiến trình {progressKb} kB ({mode}). Văn bản gốc vẫn trong nhật ký phiên.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "Xác nhận",
   "connErrAuth": "Xác thực thất bại, kiểm tra tên người dùng và mật khẩu/khóa",
   "connErrGeneric": "Kiểm tra kết nối mạng và trạng thái máy chủ",
   "connErrHostKey": "Khóa máy chủ không qua được xác thực (bạn đã từ chối hoặc nó không khớp với khóa đã lưu)",

@@ -174,7 +174,16 @@
   "commonUnlimited": "無制限",
   "compactFailed": "会話の圧縮に失敗しました",
   "compacting": "会話を圧縮しています...",
-  "confirm": "確認",
+
+  "compactNotice": "{absorbed} 件のメッセージを圧縮：読み取り専用 {pinnedLines} 行、進捗要約 {progressKb} kB（{mode}）。原文は会話ログに残っています。",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "確認",
   "connErrAuth": "認証に失敗しました。ユーザー名とパスワード/鍵を確認してください",
   "connErrGeneric": "ネットワーク接続とサーバーの状態を確認してください",
   "connErrHostKey": "ホスト鍵の検証に失敗しました（拒否したか、保存済みの鍵と一致しません）",

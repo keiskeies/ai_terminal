@@ -21,6 +21,7 @@ import '../services/conversation_title_service.dart';
 import '../services/history_policy.dart';
 import '../services/local_access.dart';
 import '../core/credentials_store.dart';
+import '../core/ui_text.dart';
 import '../services/daos.dart';
 import '../utils/goal_continuation.dart';
 import '../utils/token_estimator.dart';
@@ -2989,11 +2990,15 @@ class AgentNotifier extends StateNotifier<AgentState> {
         sections.pinned.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty).length;
     // 进展区字符数，取整成 kB 展示（中文 1 字 = 1 字符）
     final progressKb = (sections.progress.length / 1000).toStringAsFixed(1);
+    // 重建模式由 D8 决定，作为文案参数传入（gen-l10n 不支持 bool 占位符）。
+    // 用 UiText 提供当前语言的模式词（中/英为主，其余语言回退英文）。
     final notice = L10n.str.compactNotice(
       absorbedCount,
       pinnedLineCount,
       progressKb,
-      facts.needsRebuild,
+      facts.needsRebuild
+          ? UiText.t('全量重建', 'Full rebuild')
+          : UiText.t('增量', 'Incremental'),
     );
 
     // 找最后一个 assistant 消息作为落点：事件挂在它身上，用户看到的就是

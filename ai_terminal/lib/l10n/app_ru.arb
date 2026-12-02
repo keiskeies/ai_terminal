@@ -174,7 +174,16 @@
   "commonUnlimited": "Безлимитный",
   "compactFailed": "Не удалось сжать диалог",
   "compacting": "Сжатие диалога...",
-  "confirm": "Подтвердить",
+
+  "compactNotice": "Сжато {absorbed} сообщений: {pinnedLines} строк только для чтения, сводка прогресса {progressKb} кБ ({mode}). Исходный текст остаётся в журнале сеанса.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "Подтвердить",
   "connErrAuth": "Сбой аутентификации, проверьте имя пользователя и пароль/ключ",
   "connErrGeneric": "Проверьте сетевое подключение и статус сервера",
   "connErrHostKey": "Ключ хоста не прошёл проверку (вы отклонили его или он не совпадает с сохранённым)",

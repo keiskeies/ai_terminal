@@ -174,7 +174,16 @@
   "commonUnlimited": "Unbegrenzt",
   "compactFailed": "Komprimierung der Konversation fehlgeschlagen",
   "compacting": "Konversation wird komprimiert...",
-  "confirm": "Bestätigen",
+
+  "compactNotice": "{absorbed} Nachrichten komprimiert: {pinnedLines} Zeilen schreibgeschützt, Fortschrittszusammenfassung {progressKb} kB ({mode}). Der Originaltext bleibt im Verlauf.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "Bestätigen",
   "connErrAuth": "Authentifizierung fehlgeschlagen, Benutzername und Passwort/Schlüssel prüfen",
   "connErrGeneric": "Netzwerkverbindung und Serverstatus prüfen",
   "connErrHostKey": "Der Host-Schlüssel wurde nicht verifiziert (abgelehnt oder weicht vom gespeicherten Schlüssel ab)",

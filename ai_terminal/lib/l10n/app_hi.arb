@@ -174,7 +174,16 @@
   "commonUnlimited": "असीमित",
   "compactFailed": "वार्तालाप संक्षिप्तीकरण विफल",
   "compacting": "वार्तालाप संक्षिप्त हो रहा है...",
-  "confirm": "पुष्टि करें",
+
+  "compactNotice": "{absorbed} संदेश संपीड़ित: {pinnedLines} केवल-पठन पंक्तियाँ, प्रगति सारांश {progressKb} kB ({mode})। मूल पाठ अभी भी सत्र लॉग में है।",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "पुष्टि करें",
   "connErrAuth": "प्रमाणीकरण विफल, उपयोगकर्ता नाम और पासवर्ड/कुंजी जांचें",
   "connErrGeneric": "नेटवर्क कनेक्शन और सर्वर स्थिति जांचें",
   "connErrHostKey": "होस्ट कुंजा सत्यापन विफल (आपने इसे अस्वीकार किया या यह सहेजी गई कुंजा से मेल नहीं खाता)",

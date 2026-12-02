@@ -174,7 +174,16 @@
   "commonUnlimited": "무제한",
   "compactFailed": "대화 압축에 실패했습니다",
   "compacting": "대화를 압축하는 중...",
-  "confirm": "확인",
+
+  "compactNotice": "{absorbed}개 메시지 압축: 읽기 전용 {pinnedLines}줄, 진행 요약 {progressKb} kB({mode}). 원문은 대화 기록에 그대로 남아 있습니다.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "확인",
   "connErrAuth": "인증에 실패했습니다. 사용자 이름과 비밀번호/키를 확인하세요",
   "connErrGeneric": "네트워크 연결과 서버 상태를 확인하세요",
   "connErrHostKey": "호스트 키 검증에 실패했습니다(거부했거나 저장된 키와 일치하지 않습니다)",

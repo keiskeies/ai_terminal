@@ -174,7 +174,16 @@
   "commonUnlimited": "ไม่จำกัด",
   "compactFailed": "การบีบอัดบทสนทนาล้มเหลว",
   "compacting": "กำลังบีบอัดบทสนทนา...",
-  "confirm": "ยืนยัน",
+
+  "compactNotice": "บีบอัด {absorbed} ข้อความ: {pinnedLines} บรรทัดอ่านอย่างเดียว สรุปความคืบหน้า {progressKb} kB ({mode}) ข้อความต้นฉบับยังอยู่ในบันทึกการสนทนา",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": { "type": "int" },
+      "pinnedLines": { "type": "int" },
+      "progressKb": { "type": "String" },
+      "mode": { "type": "String" }
+    }
+  },  "confirm": "ยืนยัน",
   "connErrAuth": "การยืนยันตัวตนล้มเหลว ตรวจสอบชื่อผู้ใช้และรหัสผ่าน/คีย์",
   "connErrGeneric": "ตรวจสอบการเชื่อมต่อเครือข่ายและสถานะเซิร์ฟเวอร์",
   "connErrHostKey": "ตรวจสอบคีย์ของโฮสต์ไม่ผ่าน (คุณปฏิเสธคีย์ หรือคีย์ไม่ตรงกับที่บันทึกไว้)",
