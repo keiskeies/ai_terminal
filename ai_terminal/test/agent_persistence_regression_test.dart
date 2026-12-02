@@ -72,6 +72,13 @@ class _DeferredAIProvider implements AIProvider {
   final List<Completer<String>> responses = [Completer<String>()];
   int calls = 0;
 
+  /// 非空时按该值回传 prompt usage。自动压缩按 provider 上报的占用判阈值，
+  /// 用回传值才能把「占用已过 80% 触发线」这个前提钉死，而不是靠塞历史去猜
+  /// 引擎的裁剪保险丝会不会把塞进去的东西吃掉。
+  final int? promptTokensOverride;
+
+  _DeferredAIProvider({this.promptTokensOverride});
+
   Completer<String> get response => responses.first;
 
   Completer<String> enqueueResponse() {
@@ -97,6 +104,8 @@ class _DeferredAIProvider implements AIProvider {
         responses[calls < responses.length ? calls : responses.length - 1];
     calls++;
     if (!started.isCompleted) started.complete();
+    final override = promptTokensOverride;
+    if (override != null) onUsage?.call(TokenUsage(promptTokens: override));
     return Stream.value(await current.future);
   }
 }
@@ -272,6 +281,7 @@ Conversation _compactConversation({
   String id = 'compact-conversation',
   String hostId = 'compact-host',
   int messageCount = 20,
+  String content = 'message',
 }) {
   final conv = Conversation.create(
     id: id,
@@ -281,11 +291,18 @@ Conversation _compactConversation({
   for (var i = 0; i < messageCount; i++) {
     conv.addMessage(ConvMessage.create(
       role: i.isEven ? 'user' : 'assistant',
-      content: 'message $i',
+      content: '$content $i',
     ));
   }
   return conv;
 }
+
+/// 自动压缩要能真的走到模型，会话必须大到过掉净收益门控（默认窗口 262144 的
+/// 10% ≈ 2.6 万 token）。用这个填充量把「值不值得压」这一维固定成「值得」，
+/// 让用例只考察它真正要测的那条守卫。反过来说，那些用小手串的压缩用例都显式
+/// 传 [CompactTrigger.manual]：它们测的是令牌失效、回滚、换 engine 这些机制，
+/// 与「这次值不值得压」无关，被门控跳过等于没测到东西。
+String _bigContent() => '中' * 3000;
 
 void main() {
   late _ControlledDatabase db;
@@ -806,13 +823,20 @@ void main() {
   test('旧任务结束不得自动压缩 scope 当前的新会话', () async {
     final notifier = _TestNotifier();
     addTearDown(notifier.dispose);
-    final ai = _DeferredAIProvider();
+    // 占用按 22 万 token 上报：必须真过 262144 × 0.8 的触发线，否则压根不发起
+    // 压缩，守卫失效也照样「通过」。
+    final ai = _DeferredAIProvider(promptTokensOverride: 220000);
     notifier.switchTab('autocompact-tab', hostId: 'autocompact-host');
     notifier.init(modelConfig: _config(), aiProvider: ai);
+    // 执行器必须非空：null 执行器会让引擎在 startTask 内直接失败返回，任务在
+    // 测试换会话之前就已经结束，所谓「旧任务结束时」的时序压根没发生过。
+    notifier.setExecutor(_RecordingExecutor(),
+        hostId: 'autocompact-host', tabId: 'autocompact-tab');
     final original = _compactConversation(
       id: 'autocompact-a',
       hostId: 'autocompact-host',
       messageCount: 40,
+      content: _bigContent(),
     );
     ConversationsDao.cacheOnly(original);
     final engine = notifier.registryForTesting.getEngine('autocompact-tab')!;
@@ -826,16 +850,22 @@ void main() {
       id: 'autocompact-b',
       hostId: 'autocompact-host',
       messageCount: 40,
+      content: _bigContent(),
     );
     ConversationsDao.cacheOnly(replacement);
     engine.conversationId = replacement.id;
     notifier.setStateForTest(
         notifier.state.copyWith(conversationId: replacement.id));
-    notifier.cancel();
+
+    // 任务正常收尾，此时 startTask 尾部才会走到 _maybeAutoCompact。
+    ai.response.complete('回答: 已完成\n动作: finish');
     await starting;
     await Future<void>.delayed(Duration.zero);
 
-    expect(ai.calls, 1, reason: '旧任务结束不能对新会话发起摘要 AI 调用');
+    // isCompacting 在 compact() 首个 await 之前同步置位，守卫失效时这里必为 true；
+    // 只断言 ai.calls 会因微任务时序而空过（本用例曾长期这样空过）。
+    expect(notifier.state.isCompacting, isFalse,
+        reason: '旧任务结束不得对当前会话发起压缩');
     expect(replacement.rollingSummary, isNull);
     expect(replacement.messages.every((m) => !m.rolledUp), isTrue);
   });
@@ -860,14 +890,14 @@ void main() {
     engine.conversationId = a.id;
     notifier.setStateForTest(notifier.state.copyWith(conversationId: a.id));
 
-    final first = notifier.compact('compact-token-tab');
+    final first = notifier.compact('compact-token-tab', CompactTrigger.manual);
     await ai.started.future;
     engine.conversationId = b.id;
     notifier.setStateForTest(notifier.state.copyWith(
       conversationId: b.id,
       isCompacting: false,
     ));
-    final second = notifier.compact('compact-token-tab');
+    final second = notifier.compact('compact-token-tab', CompactTrigger.manual);
     await Future<void>.delayed(Duration.zero);
     expect(ai.calls, 2);
 
@@ -909,11 +939,14 @@ void main() {
 
     db.insertGate = Completer<void>();
     final firstGate = db.insertGate!;
-    final first = notifier.compact('compact-overlap-tab');
+    final first = notifier.compact('compact-overlap-tab', CompactTrigger.manual);
     await ai.started.future;
     ai.response.complete('旧压缩摘要');
     await db.insertStarted.future;
-    expect(a.rollingSummary, '旧压缩摘要', reason: '旧压缩已进入被阻塞的 upsert');
+    // 摘要由代码在模型文本外面拼上只读区，所以按包含判定：本例要证明的是
+    // "旧压缩那份内容已进入被阻塞的 upsert"，不是模型文本一字未动。
+    expect(a.rollingSummary, contains('旧压缩摘要'),
+        reason: '旧压缩已进入被阻塞的 upsert');
 
     // 第二次压缩要能成功落库，先用一次不受门控的写入观察旧压缩失败。
     db.insertGate = null;
@@ -923,7 +956,7 @@ void main() {
       isCompacting: false,
     ));
     final secondResponse = ai.enqueueResponse();
-    final second = notifier.compact('compact-overlap-tab');
+    final second = notifier.compact('compact-overlap-tab', CompactTrigger.manual);
     await Future<void>.delayed(Duration.zero);
     expect(ai.calls, 2);
     secondResponse.complete('新压缩摘要');
@@ -934,12 +967,12 @@ void main() {
     await second;
     await first;
 
-    expect(b.rollingSummary, '新压缩摘要');
+    expect(b.rollingSummary, contains('新压缩摘要'));
     expect(notifier.state.isCompacting, isFalse);
 
     expect(a.rollingSummary, isNull);
     expect(a.messages.every((m) => !m.rolledUp), isTrue);
-    expect(b.rollingSummary, '新压缩摘要');
+    expect(b.rollingSummary, contains('新压缩摘要'));
     expect(b.messages.take(8).every((m) => m.rolledUp), isTrue);
     expect(notifier.state.conversationId, b.id);
     expect(notifier.state.isCompacting, isFalse);
@@ -968,7 +1001,7 @@ void main() {
     final oldFlags = conv.messages.map((m) => m.rolledUp).toList();
     db.insertError = StateError('compact insert failed');
 
-    await notifier.compact('compact-fail-tab');
+    await notifier.compact('compact-fail-tab', CompactTrigger.manual);
 
     expect(conv.rollingSummary, '旧摘要');
     expect(conv.messages.map((m) => m.rolledUp).toList(), oldFlags);
@@ -990,7 +1023,7 @@ void main() {
     engine.conversationId = conv.id;
     notifier.setStateForTest(notifier.state.copyWith(conversationId: conv.id));
 
-    final compacting = notifier.compact('compact-tab');
+    final compacting = notifier.compact('compact-tab', CompactTrigger.manual);
     await ai.started.future;
     final other = Conversation.create(
       id: 'other-conversation',
@@ -1022,7 +1055,7 @@ void main() {
     oldEngine.conversationId = conv.id;
     notifier.setStateForTest(notifier.state.copyWith(conversationId: conv.id));
 
-    final compacting = notifier.compact('compact-engine-tab');
+    final compacting = notifier.compact('compact-engine-tab', CompactTrigger.manual);
     await ai.started.future;
     final replacement = _engine('compact-engine-host');
     replacement.conversationId = conv.id;
@@ -1049,7 +1082,7 @@ void main() {
     engine.conversationId = conv.id;
     notifier.setStateForTest(notifier.state.copyWith(conversationId: conv.id));
 
-    final compacting = notifier.compact('compact-task-tab');
+    final compacting = notifier.compact('compact-task-tab', CompactTrigger.manual);
     await ai.started.future;
     engine.setTaskStatusForTesting(AgentStatus.thinking);
     ai.response.complete('旧任务摘要');

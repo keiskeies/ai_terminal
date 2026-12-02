@@ -281,20 +281,54 @@ class Conversation {
     return msgs;
   }
 
+  /// [buildAiHistory] 的假设版：换掉滚动摘要、并当作 [absorbed] 已被吸收。
+  ///
+  /// 净收益门控要用它给「压缩之后」定价：门控估的必须是压缩真正落地后 AI 看到的
+  /// 那一份历史（摘要 + 保留的最近原文），而不是拿 toCompact 减摘要去算——后者漏掉
+  /// 保留段，会把收益算高，于是压缩后占用不降反升。纯函数，不改动会话。
+  List<ChatMessage> buildAiHistoryWith({
+    String? rollingOverride,
+    Iterable<ConvMessage> absorbed = const [],
+  }) {
+    final absorbedSet = absorbed.toSet();
+    final msgs = <ChatMessage>[];
+    if (rollingOverride != null && rollingOverride.isNotEmpty) {
+      msgs.add(ChatMessage.create(
+        role: 'user',
+        content: '【早期对话摘要】\n$rollingOverride',
+      ));
+    }
+    for (final m in messages) {
+      if (m.role == 'system' || m.rolledUp || absorbedSet.contains(m)) continue;
+      msgs.add(ChatMessage.create(role: m.role, content: m.effectiveContent));
+    }
+    return msgs;
+  }
+
   /// AI 历史的有效 token 估算（压缩阈值判断用，与 buildAiHistory 同口径）
   int get totalTokens => TokenEstimator.estimateHistory(buildAiHistory());
 
-  /// 是否需要压缩：未压缩轮次或有效 token 任一超阈值。
+  /// 是否需要压缩：token 占用超阈值，或（[roundsTriggered] 时）轮数兜底命中。
   /// token 口径消除中英文密度差（旧字符阈值对中文偏松 2-3 倍）。
+  ///
+  /// [tokenOverride] 是引擎上报的真实 prompt 占用（含 system prompt 与工具描述）。
+  /// 传了就优先用它：本地 totalTokens 量不到那部分，会用虚低的读数推迟压缩。
+  ///
+  /// [roundsTriggered] 由调用方决定轮数兜底是否参战：有真实占用读数时按窗口比例
+  /// 判已经够了，再叠一条与窗口无关的轮数线会在大窗口模型上过早转到有损摘要；
+  /// 只有拿不到 usage 的模型才需要它顶上来兜住「估算长期偏低、纯轮数会话一直不涨」。
   bool needsCompaction({
     required int tokenThreshold,
-    required int roundThreshold,
+    int? tokenOverride,
+    int? roundThreshold,
   }) {
+    final occupancy = tokenOverride ?? totalTokens;
+    if (occupancy >= tokenThreshold) return true;
+    if (roundThreshold == null) return false;
     final unsummarized = messages.where((m) =>
         m.role != 'system' &&
         !m.rolledUp &&
         (m.summary == null || m.summary!.isEmpty));
-    final rounds = unsummarized.length ~/ 2;
-    return rounds >= roundThreshold || totalTokens >= tokenThreshold;
+    return (unsummarized.length ~/ 2) >= roundThreshold;
   }
 }

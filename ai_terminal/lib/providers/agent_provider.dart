@@ -13,14 +13,17 @@ import '../services/termination_guard.dart';
 import '../services/agent_host_registry.dart';
 import '../services/agent_stream_reducer.dart';
 import '../services/ai_service.dart';
+import '../services/compaction_facts.dart';
 import '../services/ai_model_selection_service.dart';
 import '../services/command_executor.dart';
 import '../services/conversation_service.dart';
 import '../services/conversation_title_service.dart';
+import '../services/history_policy.dart';
 import '../services/local_access.dart';
 import '../core/credentials_store.dart';
 import '../services/daos.dart';
 import '../utils/goal_continuation.dart';
+import '../utils/token_estimator.dart';
 import '../core/l10n_holder.dart';
 import '../models/agent_state.dart';
 import '../models/chat_item.dart';
@@ -32,15 +35,79 @@ export '../models/chat_item.dart';
 /// 「整页重建 + Markdown 重解析」的次数从 12.5 次/秒降到 8 次/秒。
 const int _agentStreamThrottleMs = 120;
 
-/// 自动压缩阈值：超过 20 轮（40 条 user+assistant）或有效 token 超阈值触发。
-/// token 口径消除中英文密度差（旧 30k 字符阈值对中文偏松 2-3 倍）。
-/// 16000 token ≈ 64KB 英文 / 1.6 万汉字，远低于默认 256K 上下文的裁剪线
-/// （contextWindow×0.7），给 system prompt 与最近 6 轮原文留足余量。
+/// 自动压缩阈值（轮数兜底）：超过 20 轮（40 条 user+assistant）触发。
+///
+/// token 触发线不再是写死数值，改按模型上下文窗口的比例算
+/// （HistoryPolicy.compactionTokenRatio），见 [_maybeAutoCompact]。轮数阈值
+/// 保留作兜底：小窗口模型按比例早早就该压，大窗口模型则不该等轮数攒够。
 const int _compactThresholdRounds = 20;
-const int _compactThresholdTokens = 16000;
 
 /// 压缩后保留的最近原文轮数
 const int _compactKeepRounds = 6;
+
+/// 压缩发起方：迟滞与净收益门控只约束自动触发，手动压缩必须真的执行。
+enum CompactTrigger {
+  /// 任务结束后的自动触发
+  auto,
+
+  /// 用户在终端菜单里点的「压缩记忆」
+  manual,
+}
+
+/// 自动压缩被跳过的原因（都不是失败，不得写 error 态）
+enum CompactSkipReason {
+
+  /// 估值后腾不出窗口 [HistoryPolicy.compactionMinBenefitRatio] 的空间
+  noBenefit,
+
+  /// 距上次压缩后的占用增长不足一个迟滞带，压了也是白烧一次模型
+  cooldown,
+}
+
+/// 一次压缩的结论：要么跳过并给出原因，要么落库并给出度量。
+///
+/// 字段就是 D5 那条日志的字段，不做第二次组装——度量与判据同源才不会出现
+/// 「日志说省了 3 万、门控按另一套数算」这种自相矛盾。
+class CompactOutcome {
+  final bool applied;
+  final CompactSkipReason? skipReason;
+
+  /// 压缩前占用：优先 provider usage（含 system prompt + 工具描述），
+  /// 无 usage 时为本地估算并置 [estimated]
+  final int beforeTokens;
+
+  /// 压缩后占用的本地估算，按压缩真正落地后的 AI 历史算
+  final int estimatedAfterTokens;
+
+  /// beforeTokens − estimatedAfterTokens，跳过时是「本来能省多少」
+  final int freedTokens;
+
+  /// 占用读数里是否含估算成分（provider 未回 usage，或整个值都是估算）
+  final bool estimated;
+
+  /// 摘要两个区的字符数，用于判断是哪一区把收益吃掉的
+  final int pinnedChars;
+  final int progressChars;
+
+  /// 吸收的消息条数；跳过时为候选条数（门控看的就是这批）
+  final int absorbedMessages;
+
+  /// 模型是否参与：false 表示本轮全是观测/状态噪声，走确定性合并
+  final bool usedModel;
+
+  const CompactOutcome({
+    required this.applied,
+    this.skipReason,
+    this.beforeTokens = 0,
+    this.estimatedAfterTokens = 0,
+    this.freedTokens = 0,
+    this.estimated = false,
+    this.pinnedChars = 0,
+    this.progressChars = 0,
+    this.absorbedMessages = 0,
+    this.usedModel = false,
+  });
+}
 
 /// Agent Provider — 每个 hostId 独立 Agent 状态和记忆（持久化）
 class AgentNotifier extends StateNotifier<AgentState> {
@@ -94,6 +161,19 @@ class AgentNotifier extends StateNotifier<AgentState> {
 
   /// 每个 scope 当前压缩操作的令牌。旧压缩失败/完成时不能清掉新压缩的锁。
   final Map<String, Object> _compactTokens = {};
+
+  /// 每个会话上次压缩**之后**的上下文占用读数，迟滞带的基准线。
+  ///
+  /// 按会话而不是按 scope 记：两个 tab 共享同一会话时迟滞是会话的属性。
+  /// 只在成功落库后写，失败/跳过的压缩不该把基线推后。
+  final Map<String, int> _postCompactOccupancy = {};
+
+  /// 每个会话连续**增量**压缩的次数（D8）。计数跨 diff(重建不重置，因为重建后
+  /// 仍以 append 收场)，用于在增量超过固定周期时触发一次全量重建。
+  ///
+  /// 生命周期与 [_postCompactOccupancy] 完全一致：会话清空/删除即移除，防止 id
+  /// 复用把上一会话的计数带进新会话。
+  final Map<String, int> _compactIncrementCount = {};
 
   /// startTask 异步启动窗口的代际令牌，防止旧落盘结果改写新任务。
   final Map<String, Object> _startTaskTokens = {};
@@ -1857,7 +1937,13 @@ class AgentNotifier extends StateNotifier<AgentState> {
       return;
     }
     final convId = state.conversationId;
-    if (convId != null) _invalidateCompactForConversation(convId);
+    if (convId != null) {
+      _invalidateCompactForConversation(convId);
+      // 清空后占用回到接近 0，旧基线读数比它大得多：不清的话迟滞判定
+      // 「增长 = before - last」恒为负，这个会话再也压不动了。
+      _postCompactOccupancy.remove(convId);
+      _compactIncrementCount.remove(convId);
+    }
     active.engine?.clearHistory();
     state = state.copyWith(chatItems: [], clearSummary: true);
     if (convId != null) {
@@ -2128,6 +2214,10 @@ class AgentNotifier extends StateNotifier<AgentState> {
       }
       return;
     }
+    // 迟滞基线跟着会话一起销毁：会话已不存在，留着这条读数没有对应的上下文，
+    // 万一 id 复用还会把新会话的压缩压进别人的迟滞带。D8 计数同理。
+    _postCompactOccupancy.remove(conversationId);
+    _compactIncrementCount.remove(conversationId);
     // 如果删除的是当前会话，切到最近的会话或新建
     if (mounted &&
         activeScope != null &&
@@ -2531,16 +2621,28 @@ class AgentNotifier extends StateNotifier<AgentState> {
     final conv = ConversationsDao.getCachedById(conversationId);
     if (conv == null) return;
 
+    // 分子用引擎上报的真实占用（含 system prompt + 工具描述），分母用该模型的
+    // 窗口：与主流做法一致，占用到窗口 80% 才压。写死 token 数对大窗口模型
+    // 会过早压缩（16000/256K ≈ 6%，窗口还很空就转到有损摘要）。
+    //
+    // 轮数兜底只在拿不到 usage 读数时参战：窗口比例已经是按模型算的正确判据，
+    // 再叠一条与窗口无关的轮数线，会在 200K 窗口上第 20 轮就把还空着的上下文
+    // 转成有损摘要。反过来，provider 不回 usage 时估算系统性偏低（量不到 system
+    // prompt 与工具描述），需要轮数兜住「纯轮数会话一直不涨」的极端情形。
     final needsCompact = conv.needsCompaction(
-      tokenThreshold: _compactThresholdTokens,
-      roundThreshold: _compactThresholdRounds,
+      tokenThreshold: engine.compactionTokenBudget,
+      tokenOverride: engine.contextTokenOccupancy,
+      roundThreshold:
+          engine.hasReportedContextTokens ? null : _compactThresholdRounds,
     );
     final isCompacting = _registry.isActive(scopeId)
         ? state.isCompacting
         : (_registry.getState(scopeId)?.isCompacting ?? false);
     if (needsCompact && !isCompacting) {
+      // 门控跳过的压缩不是失败，不写 error；结果由 compact() 自己打度量日志。
       compact(scopeId).catchError((e) {
         debugPrint('[AgentNotifier] 自动压缩失败: $e');
+        return null;
       });
     }
   }
@@ -2568,35 +2670,136 @@ class AgentNotifier extends StateNotifier<AgentState> {
   /// 被吸收的消息标记 rolledUp（原文留档展示，AI 历史不再携带）。
   /// 保留最近 N 轮原文不压缩，确保 AI 有足够近期上下文。
   /// 压缩期间加锁（isCompacting），UI 显示"会话压缩中"横幅。
-  Future<void> compact([String? scopeId]) async {
+  ///
+  /// [trigger] 决定是否受净收益门控与迟滞带约束：[CompactTrigger.auto] 压之前先
+  /// 估一遍「这次能腾出窗口多少」，不值得就不烧那次模型调用；
+  /// [CompactTrigger.manual] 是用户明确要求，必须真的执行。
+  ///
+  /// 返回值语义：null = 前置条件不满足（无会话/消息不足/全部已吸收），未做评估；
+  /// 否则给出跳过原因或压缩度量。跳过不是失败，绝不写 error 态（R5）。
+  Future<CompactOutcome?> compact([
+    String? scopeId,
+    CompactTrigger trigger = CompactTrigger.auto,
+  ]) async {
     final effectiveScope = scopeId ?? _registry.activeScopeId;
-    if (effectiveScope == null) return;
+    if (effectiveScope == null) return null;
     final isActiveScope = _registry.isActive(effectiveScope);
     final scopeState =
         isActiveScope ? state : _registry.getState(effectiveScope);
-    if (scopeState == null) return;
+    if (scopeState == null) return null;
     final convId = scopeState.conversationId;
-    if (convId == null) return;
+    if (convId == null) return null;
     final engine =
         _registry.getEngine(effectiveScope) ?? (isActiveScope ? _engine : null);
-    if (engine == null) return;
-    if (scopeState.isCompacting) return; // 防止并发压缩
+    if (engine == null) return null;
+    if (scopeState.isCompacting) return null; // 防止并发压缩
 
     final conv = ConversationsDao.getCachedById(convId);
-    if (conv == null) return;
+    if (conv == null) return null;
 
     // 待压缩 = 非系统消息中排除最近 N 轮、且尚未被滚动摘要吸收的。
     // 旧逐条 summary 的消息也参与（输入用 effectiveContent），并入后统一标记。
     final allMsgs = conv.messages.where((m) => m.role != 'system').toList();
     const keepCount = _compactKeepRounds * 2;
-    if (allMsgs.length <= keepCount) return; // 太少不压缩
+    if (allMsgs.length <= keepCount) return null; // 太少不压缩
 
     final toCompact = <ConvMessage>[];
     for (int i = 0; i < allMsgs.length - keepCount; i++) {
       final m = allMsgs[i];
       if (!m.rolledUp) toCompact.add(m);
     }
-    if (toCompact.isEmpty) return;
+    if (toCompact.isEmpty) return null;
+
+    // P0 事实由代码从 typed events 确定性抽取，模型只归并 P1 进展。
+    // 门控（估计吸收成本）与压缩（真正执行）共用同一份 facts：对同一批 toCompact
+    // 抽同一批事实，门控估的就是这次真正要吸收的那批消息。D8 重建只替换模型输入
+    // 窗口（需要全量原文），门控仍按 toCompact 抽的只读区估——重建与增量的摘要
+    // 长度上界一致，算术不用分叉。
+    final CompactionFacts sharedFacts = CompactionFacts.extract(toCompact);
+    // D4/D5 门控先用 sharedFacts 估算；D8 的窗口替换在门控之后（见下方 needRebuild）。
+
+    // ── 净收益门控 + 迟滞带（仅自动触发）──
+    final window = engine.contextWindowTokens;
+    final hasUsage = engine.hasReportedContextTokens;
+    final occupancy = engine.contextTokenOccupancy;
+    final convTokensBefore =
+        TokenEstimator.estimateHistory(conv.buildAiHistory());
+    // 压缩只动会话，system prompt 与工具描述一分不少，这部分固定开销必须在压缩前后
+    // 同额计入：否则拿「本地估算的会话 token」跟「含开销的 usage 读数」比大小，
+    // 会把收益算高一个整数量级。同额计入后 freed 只剩会话本身的差值，两个口径都成立。
+    final fixedOverhead = occupancy > convTokensBefore
+        ? occupancy - convTokensBefore
+        : 0;
+    final before = convTokensBefore + fixedOverhead;
+    // D8 重建的摘要上界与增量相同（重建时 progress 由模型从空重写，[rebuild] 用
+    // _plannedSummaryUpperBound 的特判分支），所以门控保持同一套算术，不额外分支。
+    final afterConvTokens = TokenEstimator.estimateHistory(
+        conv.buildAiHistoryWith(
+            rollingOverride: _plannedSummaryUpperBound(conv, sharedFacts),
+            absorbed: toCompact));
+    final estimatedAfter = afterConvTokens + fixedOverhead;
+    final freed = before - estimatedAfter;
+
+    if (trigger == CompactTrigger.auto) {
+      final minBenefit =
+          (window * HistoryPolicy.compactionMinBenefitRatio).round();
+      // freed<=0 也要挡：摘要自身有 4000 字符硬上限，短会话压完的摘要可能比它
+      // 吸收的原文还长。只判「< minBenefit」时 freed 为负同样命中，但一旦某次
+      // 侥幸通过就会陷入「每轮都压、每轮都在缩小上下文」的死循环。
+      if (freed <= 0 || freed < minBenefit) {
+        agentLogger.info(
+            'Compact',
+            '压缩度量 scope=$effectiveScope conv=$convId 跳过=no-benefit'
+            ' before=$before estAfter=$estimatedAfter freed=$freed'
+            ' 下限=$minBenefit 窗口=$window 候选=${toCompact.length}');
+        return CompactOutcome(
+          applied: false,
+          skipReason: CompactSkipReason.noBenefit,
+          beforeTokens: before,
+          estimatedAfterTokens: estimatedAfter,
+          freedTokens: freed,
+          estimated: !hasUsage,
+          absorbedMessages: toCompact.length,
+        );
+      }
+      final last = _postCompactOccupancy[convId];
+      final cooldown = (window * HistoryPolicy.compactionCooldownRatio).round();
+      if (last != null && before - last < cooldown) {
+        agentLogger.info(
+            'Compact',
+            '压缩度量 scope=$effectiveScope conv=$convId 跳过=cooldown'
+            ' before=$before 上次压缩后=$last 增长=${before - last} 迟滞带=$cooldown');
+        return CompactOutcome(
+          applied: false,
+          skipReason: CompactSkipReason.cooldown,
+          beforeTokens: before,
+          estimatedAfterTokens: estimatedAfter,
+          freedTokens: freed,
+          estimated: !hasUsage,
+          absorbedMessages: toCompact.length,
+        );
+      }
+    }
+
+    // D8：增量压满固定周期或进展区已接近上限才做全量重建。重建从头生成一份进展，
+    // 并用 conv.messages 的全量原文窗口替换「本轮新增」输入（早前已 rolledUp 的
+    // 消息也重新进模型，不再依赖上一版进展的递归重写）。
+    final incremental = _compactIncrementCount[convId] ?? 0;
+    final progressSaturated =
+        (splitSummary(conv.rollingSummary).progress.length) >=
+            (AgentEngine.maxProgressChars * _compactRebuildProgressRatio)
+                .round();
+    final needRebuild = incremental >= _compactIncrementRebuildThreshold ||
+        progressSaturated;
+    CompactionFacts facts = CompactionFacts.extract(toCompact);
+    if (needRebuild) {
+      // 全量窗口取会话原文（含早前已吸收的消息），仍走 P1/只读分级；
+      // 窗口为空（理论不可能）时退回增量，不硬造一次重建。
+      final windowMessages = _rebuildWindowFor(conv);
+      if (windowMessages.isNotEmpty) {
+        facts = facts.withRebuildWindow(windowMessages);
+      }
+    }
 
     final compactToken = Object();
     _compactTokens[effectiveScope] = compactToken;
@@ -2642,35 +2845,21 @@ class AgentNotifier extends StateNotifier<AgentState> {
     _updateScopeState(effectiveScope, (s) => s.copyWith(isCompacting: true));
 
     try {
-      final tuples = <({
-        String role,
-        String content,
-        String? command,
-        bool? commandSuccess
-      })>[];
-      for (final m in toCompact) {
-        tuples.add((
-          role: m.role,
-          content: m.effectiveContent,
-          command: m.command,
-          commandSuccess: m.commandSuccess,
-        ));
-      }
-
+      // 摘要与 rolledUp 标记的写入仍由 isContextCurrent 复核。
       final summary = await engine.summarizeRolling(
         previousSummary: conv.rollingSummary,
-        messages: tuples,
+        facts: facts,
       );
 
       // R1: 每个 await 后都复核 scope、engine、任务代际和缓存对象身份。
       // 任一项变化都不能把旧摘要写进新会话或新 engine 的历史。
       if (!isContextCurrent()) {
         agentLogger.warn('AgentNotifier', '压缩期间会话或任务已变更，放弃本次摘要');
-        return;
+        return null;
       }
       if (summary == null || summary.isEmpty) {
         agentLogger.warn('AgentNotifier', '对话压缩未产生摘要（AI 返回空或失败）');
-        return;
+        return null;
       }
 
       // 整体写入滚动摘要 + 标记被吸收消息。先保存精确快照，upsert 失败时
@@ -2702,11 +2891,46 @@ class AgentNotifier extends StateNotifier<AgentState> {
       // upsert 也可能与切换/删除/新任务交错，落库后仍须再次确认上下文。
       if (!isContextCurrent()) {
         agentLogger.warn('AgentNotifier', '压缩落库期间会话或任务已变更，放弃同步');
-        return;
+        return null;
       }
 
       // 同步引擎内存历史：滚动摘要 + 未吸收消息，使后续 AI 调用使用压缩后的内容
       _syncEngineHistoryAfterCompact(effectiveScope, convId);
+
+      // 度量按落地的真实摘要重算（门控用的是保守上界，两者不同要如实记录）：
+      // 迟滞基线必须是这个真实读数，否则下一次压缩拿虚高的基线一比就误判成
+      // 「又涨回来了」，迟滞带形同虚设。
+      final actualAfterConvTokens =
+          TokenEstimator.estimateHistory(conv.buildAiHistory());
+      final actualAfter = actualAfterConvTokens + fixedOverhead;
+      final sections = splitSummary(summary);
+      _postCompactOccupancy[convId] = actualAfter;
+      // D8：累计增量压缩次数。只有 model 模式的增量轮才推进重建周期（进展区确实
+      // 被模型改写了一次）；deterministic 轮不碰进展区，既不推进也不清零。重建后
+      // 不重置进程计数——重建只是给进展区一次重新收敛的机会，之后的轮次仍按增量
+      // 走，超过阈值再重建。
+      final didRebuild = facts.needsRebuild;
+      final modelMode = facts.modelInput.isNotEmpty;
+      if (didRebuild) {
+        _compactIncrementCount.remove(convId);
+      } else if (modelMode) {
+        _compactIncrementCount[convId] = incremental + 1;
+      }
+      agentLogger.info(
+          'Compact',
+          '压缩度量 scope=$effectiveScope conv=$convId 已落库'
+          ' before=$before estAfter=$estimatedAfter after=$actualAfter'
+          ' freed=${before - actualAfter} 候选=${toCompact.length}'
+          ' 只读区=${sections.pinned.length} 进展区=${sections.progress.length}'
+          ' 模式=${facts.modelInput.isEmpty ? "deterministic" : "model"}'
+          ' 重建=${didRebuild ? "yes" : "no"}'
+          ' 发起=${trigger.name} 有 usage=$hasUsage');
+
+      // D9：压缩可见性——把「这次压了什么、留下什么」落到会话里，而不是只进日志。
+      // 追加到最后一个 assistant 消息的 events（复用 AgentEvent.info，不改协议），
+      // 经 _persistAssistantCompletion 流入既有持久化通道。
+      await _appendCompactNotice(effectiveScope, convId, conv, sections, facts,
+          toCompact.length);
 
       // 更新 UI 状态（摘要横幅让用户感知压缩结果）
       final restored = ConversationsDao.getCachedById(convId);
@@ -2719,6 +2943,17 @@ class AgentNotifier extends StateNotifier<AgentState> {
                   summary: restored.rollingSummary,
                 ));
       }
+      return CompactOutcome(
+        applied: true,
+        beforeTokens: before,
+        estimatedAfterTokens: actualAfter,
+        freedTokens: before - actualAfter,
+        estimated: !hasUsage,
+        pinnedChars: sections.pinned.length,
+        progressChars: sections.progress.length,
+        absorbedMessages: toCompact.length,
+        usedModel: facts.modelInput.isNotEmpty,
+      );
     } catch (e) {
       agentLogger.error('AgentNotifier', '对话压缩失败: $e');
       if (isContextCurrent()) {
@@ -2727,10 +2962,133 @@ class AgentNotifier extends StateNotifier<AgentState> {
             (s) => s.copyWith(
                 isCompacting: false, error: '${L10n.str.compactFailed}: $e'));
       }
+      return null;
     } finally {
       releaseCompactLock();
     }
   }
+
+  /// D9：把本次压缩的可见说明追加到最后一个 assistant 消息。
+  ///
+  /// 复用 [AgentEvent.info]，不改协议；按事件内容（info + 同文本）去重，同一会话
+  /// 两次压缩不会叠一堆相同说明。只读区/进展区的类别统计来自已经落库的摘要
+  /// 分区 [sections]（与 D5 日志同源），数字不在 UI 文案里另算一遍。
+  ///
+  /// 纯可见性增强：失败只记日志，不向用户抛错，也不阻断压缩主流程（R8 唯一
+  /// 允许的静默 catch 是幂等重试——这里是「可见性丢了，摘要和 rolledUp 已经
+  /// 落库，不重试也安全」）。
+  Future<void> _appendCompactNotice(
+    String scopeId,
+    String convId,
+    Conversation conv,
+    SummarySections sections,
+    CompactionFacts facts,
+    int absorbedCount,
+  ) async {
+    final pinnedLineCount =
+        sections.pinned.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty).length;
+    // 进展区字符数，取整成 kB 展示（中文 1 字 = 1 字符）
+    final progressKb = (sections.progress.length / 1000).toStringAsFixed(1);
+    final notice = L10n.str.compactNotice(
+      absorbedCount,
+      pinnedLineCount,
+      progressKb,
+      facts.needsRebuild,
+    );
+
+    // 找最后一个 assistant 消息作为落点：事件挂在它身上，用户看到的就是
+    // 「这条 AI 消息下面有一段压缩说明」
+    final convIdSafe =
+        _registry.isActive(scopeId) ? state.conversationId : _registry.getState(scopeId)?.conversationId;
+    if (convIdSafe != convId) {
+      agentLogger.warn('Persist', '压缩说明跳过：scope 会话已切换到 $convIdSafe，不回写 $convId');
+      return;
+    }
+    final messages = conv.messages;
+    ConvMessage? target;
+    for (final m in messages.reversed) {
+      if (m.role == 'assistant') {
+        target = m;
+        break;
+      }
+    }
+    if (target == null) {
+      agentLogger.warn('Persist', '压缩说明跳过：会话无 assistant 消息可挂载');
+      return;
+    }
+    // 持久化通道（updateLastAssistantContent）只写会话最后一条消息，且要求它是
+    // assistant：目标恰好是最后一条才落得进库。末尾是 user 消息（用户刚输入、
+    // AI 未回复）时直接跳过挂载——硬挂只写进内存缓存，重启即丢，还制造
+    // 「UI 显示数据库从未接收的说明」的分裂（正是下方回滚要防的场景）。
+    if (!identical(target, messages.last)) {
+      agentLogger.warn('Persist', '压缩说明跳过：会话末尾不是 assistant 消息，无法经既有通道落库');
+      return;
+    }
+    final noticeEvent = AgentEvent.info(notice);
+    final events = target.events ?? [];
+    if (events.any((e) => e.type == AgentEventType.info && e.text == notice)) {
+      return;
+    }
+    final merged = [...events, noticeEvent];
+    final finalTarget = target;
+    // 用 copyWith 就地更新缓存对象（不重建消息列表，避免整表替换）
+    final updatedMsg = ConvMessage.create(
+      role: finalTarget.role,
+      content: finalTarget.content,
+      events: merged,
+      command: finalTarget.command,
+      commandSuccess: finalTarget.commandSuccess,
+      rolledUp: finalTarget.rolledUp,
+    );
+    final idx = messages.indexOf(finalTarget);
+    messages[idx] = updatedMsg;
+    try {
+      await _persistAssistantCompletion(
+        scopeId,
+        updatedMsg.content,
+        events: merged,
+      );
+    } catch (e) {
+      agentLogger.warn('Persist', '压缩说明落库失败（不影响压缩结果）: $e');
+      // 回滚缓存中的事件挂载，避免 UI 显示数据库从未接收的说明
+      messages[idx] = finalTarget;
+    }
+  }
+
+  /// 净收益门控用的摘要长度上界：代码只读区 + 提示词要求的进展长度。
+  ///
+  /// 只读区取 `min(预算, 旧摘要 + 本轮新抽取)`：mergePinned 只会截到预算，再往上估
+  /// 就是把一个到不了的长度算进成本。进展区取 [AgentEngine.progressSoftTargetChars]，
+  /// 与提示词里要求模型写的长度是同一个数——门控和提示词必须按同一个长度算账，否则
+  /// 出现「门控估 800、模型写 3000」时，压缩后占用不降反升，基线倒退，下一轮又白烧
+  /// 一次。门控因此仍偏保守（模型通常写得更短），但不会保守到失真。
+  ///
+  /// D8 重建与增量的摘要长度上界相同（都按「模型重写一整份进展」算），门控不在
+  /// 重建/增量之间分叉——门控只估「这轮吸收能否净省」，重建与否是执行层面的选择。
+  String _plannedSummaryUpperBound(Conversation conv, CompactionFacts facts) {
+    final previous = splitSummary(conv.rollingSummary);
+    final pinnedCeiling =
+        (previous.pinned.length + facts.renderPinned().length)
+            .clamp(0, AgentEngine.maxPinnedChars);
+    final progressChars = facts.modelInput.isEmpty
+        ? previous.progress.length
+        : AgentEngine.progressSoftTargetChars;
+    if (pinnedCeiling == 0 && progressChars == 0) return '';
+    // 结构开销（标题行 + 空行）按实际渲染的两个标题算，够覆盖 join 的误差
+    return List.filled(pinnedCeiling + progressChars + 20, '事').join();
+  }
+
+  /// D8 重建时的替换输入窗口：非 system 消息全量（含早前已 rolledUp 的原文），
+  /// 让模型给你一整份进展。返回空表示没有可用窗口（理论不可能，退回增量）。
+  List<ConvMessage> _rebuildWindowFor(Conversation conv) =>
+      conv.messages.where((m) => m.role != 'system').toList(growable: false);
+
+  /// D8：每累计多少次增量压缩做一次全量重建（进展区重新收敛）。
+  static const int _compactIncrementRebuildThreshold = 5;
+
+  /// D8：进展区占满 [AgentEngine.maxProgressChars] 的这个比例时提前重建，
+  /// 避免 append 的「最老行淘汰」在高水位反复触发、老进展整版被挤掉。
+  static const double _compactRebuildProgressRatio = 0.8;
 
   /// 压缩后同步引擎内存历史：与恢复会话共用 buildAiHistory 口径
   void _syncEngineHistoryAfterCompact(String scopeId, String convId) {

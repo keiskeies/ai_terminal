@@ -6114,7 +6114,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
           _showAIModelNotConfiguredHint();
           return true;
         }
-        ref.read(agentProvider.notifier).compact().then((_) {
+        // 用户主动要求压缩：跳过净收益门控与迟滞带，必须真的执行
+        ref
+            .read(agentProvider.notifier)
+            .compact(null, CompactTrigger.manual)
+            .then((_) {
           if (!mounted) return;
           showTopSnackBar(
             context,

@@ -81,7 +81,7 @@ void main() {
           ),
       ];
 
-      // 预算 = 100 * 0.7 = 70 tokens，6 条约 204 tokens → 裁到 2~3 条
+      // 预算 = 100 × tokenBudgetRatio(0.9) = 90 tokens，6 条约 204 tokens → 裁到 2~3 条
       HistoryPolicy.trimMessages(messages, contextWindow: 100);
 
       expect(messages.length, lessThanOrEqualTo(3));

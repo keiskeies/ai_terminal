@@ -772,6 +772,25 @@ void main() {
     expect(find.text('校验进度'), findsOneWidget);
   });
 
+  testWidgets('D9 压缩说明以 info 事件渲染成可见 note 行', (tester) async {
+    // 压缩说明是引擎在压缩落库后追加的 info 事件，文本长且多段。
+    // 必须确保它真的显示在时间线里，否则「压缩发生了」对用户不可见。
+    final notice =
+        '⚠️ 已压缩 34 条消息：只读区 2 条、进展摘要 1.2 kB（增量）。原文仍在会话记录中。';
+    final events = <AgentEvent>[
+      AgentEvent.thought('上下文接近上限，先压缩早期消息'),
+      AgentEvent.info(notice),
+    ];
+    await tester.pumpWidget(_wrap(_content(events)));
+    await tester.pump();
+
+    expect(find.textContaining('已压缩 34 条消息'), findsOneWidget,
+        reason: '压缩说明必须出现在时间线里');
+    expect(find.textContaining('只读区 2 条'), findsOneWidget);
+    expect(find.textContaining('进展摘要 1.2 kB'), findsOneWidget);
+    expect(find.textContaining('原文仍在会话记录中'), findsOneWidget);
+  });
+
   testWidgets('长思考默认收成一行，点开展开全文', (tester) async {
     final long = [
       '第一行推理',

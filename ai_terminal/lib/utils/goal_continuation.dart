@@ -40,6 +40,10 @@ const String kGoalDoneMarker = '目标已达成';
 /// 消息包装不能把续跑轮标成"独立新请求"（与"继续推进目标"自相矛盾）。
 const String kGoalContinuationPrefix = '【目标模式 · 自动续跑】';
 
+/// 续跑提示词里目标行的标记。压缩侧按这个标记只抽目标、丢掉每轮重复的模板
+/// 文字，所以标记必须是常量而不是两处的字面量。
+const String kGoalContinuationObjectiveMarker = '目标：';
+
 /// 任务终局时要不要走目标续跑判定。
 ///
 /// 用户发起的任务（提问/普通指令）不是目标轮：拿它做判定会把纯问答的

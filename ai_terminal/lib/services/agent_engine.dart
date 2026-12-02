@@ -25,6 +25,8 @@ import 'agent_host_registry.dart' as agent_host_registry;
 import 'react_parser.dart';
 import 'event_store.dart';
 import 'history_policy.dart';
+import 'observation_masking.dart';
+import 'compaction_facts.dart';
 import 'prompt_builder.dart';
 import 'command_runner.dart';
 import 'tool_orchestrator.dart';
@@ -172,6 +174,14 @@ class AgentEngine {
 
   /// 最近一次发出去的 prompt 规模，用于上下文占用环
   int _contextTokens = 0;
+
+  /// 自上次步边界上报以来，保险丝（HistoryPolicy 第 3 层）硬丢的消息条数。
+  /// 计数在裁剪点累加、在步边界统一发事件：裁剪点本身没有代际检查，事件必须等
+  /// 到有检查的地方再发（R1/R3）。
+  int _pendingTrimDrops = 0;
+
+  /// 自上次步边界上报以来，观测 masking 省出的字符数（与 [_pendingTrimDrops] 同一套时序）。
+  int _pendingMaskFreed = 0;
 
   // 本轮内最后一次 usage 的值，供累计式 provider 覆盖重记
   int _lastRoundReal = 0;
@@ -999,9 +1009,38 @@ class AgentEngine {
     _resetTransientState();
     _conversationHistory.clear();
     _conversationHistory.addAll(messages);
+    // 上一会话的真实 prompt 规模对会话毫无意义：留着会让压缩阈值判定用错分母，
+    // 切到一个几乎空白的会话仍按旧会话的占用触发压缩。
+    _contextTokens = 0;
     agentLogger.info('RestoreHistory',
         '恢复引擎历史: ${messages.length} 条消息, summary=${summary != null ? "有" : "无"}');
   }
+
+  /// 当前上下文占用（token）：优先 provider 回传的真实 prompt 大小。
+  ///
+  /// 真实值包含 system prompt 与工具描述，字符估算量不到它们，会给大上下文模型
+  /// 一个虚低的占用读数。provider 不给 usage 时退回估算（含 system 消息）。
+  int get contextTokenOccupancy => _contextTokens > 0
+      ? _contextTokens
+      : TokenEstimator.estimateHistory(_conversationHistory);
+
+  /// [contextTokenOccupancy] 这个读数是否来自 provider usage。
+  ///
+  /// 调用方需要知道自己是拿真读数还是拿估算在决策：估算量不到 system prompt 与
+  /// 工具描述，读数系统性偏低，轮数兜底只有在没有真读数时才该顶上。
+  bool get hasReportedContextTokens => _contextTokens > 0;
+
+  /// 压缩触发的 token 预算：窗口 × [HistoryPolicy.compactionTokenRatio]。
+  ///
+  /// 比例只在 HistoryPolicy 定义一处，与裁剪保险丝 tokenBudgetRatio 保持同序
+  /// （压缩 0.8 先跑并留下摘要，硬丢 0.9 只做兜底）。
+  int get compactionTokenBudget =>
+      (_modelConfig.effectiveContextWindow * HistoryPolicy.compactionTokenRatio)
+          .round();
+
+  /// 该模型的上下文窗口（token）：净收益门控与迟滞都按窗口比例算，
+  /// 由 provider 读取，避免它自己再算一遍窗口。
+  int get contextWindowTokens => _modelConfig.effectiveContextWindow;
 
   /// 重置所有任务相关瞬态字段（不清理 _conversationHistory）
   /// 用于 clearHistory / restoreHistory / startTask 开头
@@ -1010,6 +1049,8 @@ class AgentEngine {
     _localAccess?.revokeAll();
     _localAccess = null;
     _accumulatedMessage = '';
+    _pendingTrimDrops = 0;
+    _pendingMaskFreed = 0;
     _steeringQueue.clear(); // O5: 旧任务的补充指令不能带进新任务
     _currentTaskIsGoalRound = false;
     _noCommandRetryCount = 0;
@@ -1797,6 +1838,12 @@ class AgentEngine {
       // 位于代际/暂停检查（与 steering 排空）之后、_callAI 之前：
       // 同步执行无 await，旧循环不会把快照写进新会话历史（R1/R3）。
       _syncPlanProgressToSystemMessage();
+
+      // 上下文回收：旧观测正文换句柄 + 上报本步已发生的硬丢。
+      // 同步、无 await，且位于代际/暂停检查之后 —— 与 steering 排空同一套时序
+      // 前提（R1/R3）。失败观测与最近 keepRecent 条不受影响。
+      _maskStaleObservations();
+      _reportContextHousekeeping();
 
       // ═══════════════════════════════════════════
       // 阶段1: 思考 (Think) — 调用 AI 获取响应
@@ -5019,53 +5066,93 @@ class AgentEngine {
 
   /// 滚动压缩（O7）：把早期消息整体并入会话级滚动摘要。
   ///
-  /// 与逐条摘要不同：每次把「上一份摘要 + 本次新增消息」合并成一份整体摘要，
-  /// 【关键事实】段（主机环境、用户明确约束）要求逐字保留，不随多次压缩丢失。
+  /// 摘要分两个所有权区，代码与模型各管一半：
+  /// - 【必须逐字保留】由 [CompactionFacts] 从 typed events 确定性抽取，
+  ///   代码直接写进摘要头部。模型只被展示一份只读副本，改不了它，所以「逐字
+  ///   保留」不再是模型自觉；兜底截断保头时它也排在最前。
+  /// - 【对话进展】才交给模型归并（P1），另可提交【新增事实】候选行，
+  ///   由代码去重后并入只读区。
+  /// 上一份摘要按标记拆回两个区后同样处理，因此多次滚动不会把早期事实磨掉。
   /// 返回 null 表示压缩失败，调用方必须保持原状（不得留下半截标记）。
   Future<String?> summarizeRolling({
     String? previousSummary,
-    required List<
-            ({
-              String role,
-              String content,
-              String? command,
-              bool? commandSuccess
-            })>
-        messages,
+    required CompactionFacts facts,
   }) async {
-    if (messages.isEmpty) return null;
+    final modelInput = facts.effectiveModelInput;
+    if (modelInput.isEmpty && !facts.hasPinned) return null;
 
     agentLogger.info('Compact',
-        '开始滚动压缩 ${messages.length} 条消息（已有摘要: ${previousSummary != null && previousSummary.isNotEmpty}）');
+        '开始滚动压缩 ${modelInput.length} 条消息（已有摘要: ${previousSummary != null && previousSummary.isNotEmpty}，只读事实: ${facts.hasPinned}）');
+
+    // 只读区 = 上一轮只读区 + 本轮代码抽取的事实（模型不参与，只去重与限长）
+    final previous = splitSummary(previousSummary);
+    final pinned =
+        mergePinned(previous.pinned, facts.renderPinned(), maxPinnedChars);
+
+    // 全是观测/状态噪声时没有可归并的正文：不烧一次 LLM，直接确定性合并
+    if (modelInput.isEmpty) {
+      final merged = joinSummarySections(pinned, previous.progress);
+      return merged.isEmpty
+          ? null
+          : clipSummaryHead(merged, maxRollingSummaryChars);
+    }
 
     final buffer = StringBuffer();
-    buffer.writeln('你是对话压缩助手。请把「已有摘要」与「新增对话」合并为一份滚动摘要。');
+    if (facts.needsRebuild) {
+      // D8 全量重建：不再拿上一版进展区喂模型（递归重写会漂移），模型只给出
+      // 对全量原文窗口的一份进展描述，代码直接替换而非追加。
+      buffer.writeln('你是对话压缩助手。请把下面的完整对话归纳为一份滚动摘要。');
+      buffer.writeln();
+      buffer.writeln('只输出下面两个段落（纯文本，不要 markdown 代码块标记）：');
+      buffer.writeln('【新增事实】');
+      buffer.writeln('- 对话里出现的、值得长期记住的新事实，每条一行');
+      buffer.writeln('- 没有新事实就只写一行：无');
+      buffer.writeln('【对话进展】');
+      buffer.writeln('- 用户目标、已执行命令及结果、当前系统状态、遗留问题、下一步计划');
+      buffer.writeln();
+      buffer.writeln('压缩规则：');
+      buffer.writeln('- 【必须逐字保留】区由系统自己维护，不要复述、不要改写、不要为它输出内容');
+      buffer.writeln('- 寒暄/重复表述压缩为一句话意图');
+      buffer.writeln('- 查询类命令输出只保留关键结论，冗长输出直接丢弃');
+      buffer.writeln('- 修改类命令只保留"执行成功"或"失败原因"');
+      buffer.writeln('- AI 推理只保留关键决策和结论');
+      buffer.writeln(
+          '- 不要编造未出现的信息；【对话进展】控制在 $progressSoftTargetChars 字以内');
+    } else {
+      buffer.writeln('你是对话压缩助手。请把「已有对话进展」与「新增对话」合并为一份滚动摘要。');
+      buffer.writeln();
+      buffer.writeln('只输出下面两个段落（纯文本，不要 markdown 代码块标记）：');
+      buffer.writeln('【新增事实】');
+      buffer.writeln('- 新增对话里出现的、值得长期记住的新事实，每条一行');
+      buffer.writeln('- 主机环境（操作系统/发行版/主机名/架构）、重要路径、版本、账号');
+      buffer.writeln('- 用户明确约束与偏好（如「不要重启」「只用 nginx」）');
+      buffer.writeln('- 没有新事实就只写一行：无');
+      buffer.writeln('【对话进展】');
+      buffer.writeln('- 用户目标、已执行命令及结果、当前系统状态、遗留问题、下一步计划');
+      buffer.writeln();
+      buffer.writeln('压缩规则：');
+      buffer.writeln('- 【必须逐字保留】区由系统自己维护，不要复述、不要改写、不要为它输出内容');
+      buffer.writeln('- 已有对话进展里的条目继续保留，与新增对话合并去重');
+      buffer.writeln('- 寒暄/重复表述压缩为一句话意图');
+      buffer.writeln('- 查询类命令输出只保留关键结论，冗长输出直接丢弃');
+      buffer.writeln('- 修改类命令只保留"执行成功"或"失败原因"');
+      buffer.writeln('- AI 推理只保留关键决策和结论');
+      buffer.writeln(
+          '- 不要编造未出现的信息；【对话进展】控制在 $progressSoftTargetChars 字以内');
+    }
     buffer.writeln();
-    buffer.writeln('输出格式（纯文本，两个段落，不要 markdown 代码块标记）：');
-    buffer.writeln('【关键事实】');
-    buffer.writeln('- 主机环境（操作系统/发行版/主机名/架构等）');
-    buffer.writeln('- 用户明确约束与偏好（如「不要重启」「只用 nginx」）');
-    buffer.writeln('- 重要路径、版本、账号等需要长期记住的事实');
-    buffer.writeln('【对话进展】');
-    buffer.writeln('- 用户目标、已执行命令及结果、当前系统状态、遗留问题、下一步计划');
-    buffer.writeln();
-    buffer.writeln('压缩规则：');
-    buffer.writeln('- 已有摘要【关键事实】中的条目必须逐字保留，不得改写、合并或遗漏');
-    buffer.writeln('- 新增对话中出现的新关键事实追加进【关键事实】');
-    buffer.writeln('- 寒暄/重复表述压缩为一句话意图');
-    buffer.writeln('- 查询类命令输出只保留关键结论，冗长输出直接丢弃');
-    buffer.writeln('- 修改类命令只保留"执行成功"或"失败原因"');
-    buffer.writeln('- AI 推理只保留关键决策和结论');
-    buffer.writeln('- 不要编造未出现的信息');
-    buffer.writeln('- 整份摘要控制在 1200 字以内');
-    buffer.writeln();
-    buffer.writeln('=== 已有摘要 ===');
-    buffer.writeln(previousSummary == null || previousSummary.isEmpty
-        ? '（无，首次压缩）'
-        : previousSummary);
-    buffer.writeln();
-    buffer.writeln('=== 新增对话 ===');
-    for (final m in messages) {
+    if (pinned.isNotEmpty) {
+      buffer.writeln('=== 必须逐字保留（系统维护，只读） ===');
+      buffer.writeln(pinned);
+      buffer.writeln();
+    }
+    if (!facts.needsRebuild) {
+      buffer.writeln('=== 已有对话进展 ===');
+      buffer.writeln(previous.progress.isEmpty ? '（无，首次压缩）' : previous.progress);
+      buffer.writeln();
+    }
+    buffer.writeln('=== ${facts.needsRebuild ? "完整对话" : "新增对话"} ===');
+    for (final m in modelInput) {
       final label = m.role == 'user' ? '用户' : 'AI';
       buffer.writeln('$label: ${m.content}');
       if (m.command != null) {
@@ -5077,7 +5164,7 @@ class AgentEngine {
 
     try {
       final history = [
-        ChatMessage.create(role: 'system', content: '你是对话压缩助手，只输出滚动摘要纯文本，不要解释。')
+        ChatMessage.create(role: 'system', content: '你是对话压缩助手，只输出指定段落的纯文本，不要解释。')
       ];
       final stream = await _aiProvider.chatStream(
         history: history,
@@ -5089,6 +5176,8 @@ class AgentEngine {
 
       final raw = StringBuffer();
       var truncated = false;
+      // 进展区预算：留给只读区足够空间，兜底截断不会互相挤掉
+      const progressCap = maxProgressChars;
       // 压缩看门狗：防止 AI 流式卡住导致 compact 永久挂起
       await for (final chunk in stream.timeout(
         aiResponseTimeout,
@@ -5098,7 +5187,7 @@ class AgentEngine {
           sink.close();
         },
       )) {
-        final remaining = _maxRollingSummaryChars - raw.length;
+        final remaining = progressCap - raw.length;
         if (remaining <= 0) {
           truncated = true;
           break;
@@ -5126,31 +5215,49 @@ class AgentEngine {
         agentLogger.warn('Compact', '滚动压缩结果为空');
         return null;
       }
-      // 硬上限：摘要自身不能成为新的上下文负担。保头——【关键事实】段在开头
-      if (text.length > _maxRollingSummaryChars) {
-        var end = _maxRollingSummaryChars;
-        if (end > 0 &&
-            _isHighSurrogate(text.codeUnitAt(end - 1)) &&
-            _isLowSurrogate(text.codeUnitAt(end))) {
-          end--;
-        }
-        text = text.substring(0, end);
-      }
       if (truncated &&
           text.isNotEmpty &&
           _isHighSurrogate(text.codeUnitAt(text.length - 1))) {
         text = text.substring(0, text.length - 1);
       }
-      agentLogger.info('Compact', '滚动压缩完成: ${text.length} 字符');
-      return text;
+      // 模型提议的新事实由代码并入只读区，模型无法删除或改写既有条目
+      final sections = splitSummary(text);
+      final finalPinned = mergePinned(pinned, sections.pinned, maxPinnedChars);
+      // D8：append 模式把模型的新进展追加到既有进展后面（按行去重）；重建模式
+      // 不看上一版进展，模型输出的进展即唯一进展。两者都不允许模型删除老条目。
+      final finalProgress = facts.needsRebuild
+          ? sections.progress
+          : appendProgress(previous.progress, sections.progress, maxProgressChars);
+      // 硬上限：摘要自身不能成为新的上下文负担。保头——只读事实区在开头；
+      // 进展区在尾部且两个区各自已封顶，clip 只会吃掉末尾几个字符的进展。
+      final merged = joinSummarySections(finalPinned, finalProgress);
+      final capped = clipSummaryHead(merged, maxRollingSummaryChars);
+      agentLogger.info('Compact',
+          '滚动压缩完成: ${capped.length} 字符（只读区 ${finalPinned.length}，${facts.needsRebuild ? "重建" : "增量"}进展 ${finalProgress.length}）');
+      return capped;
     } catch (e, stack) {
       agentLogger.error('Compact', '滚动压缩失败: $e\n$stack');
       return null;
     }
   }
 
-  /// 滚动摘要硬上限（字符）：提示词要求 ≤1200 字，模型超发时兜底截断
-  static const int _maxRollingSummaryChars = 4000;
+  /// 摘要硬上限（字符）：提示词要求 [progressSoftTargetChars] 字进展，
+  /// 模型超发时兜底截断
+  static const int maxRollingSummaryChars = 4000;
+
+  /// 只读事实区预算：占硬上限的 60%，保证进展区始终有空间
+  static const int maxPinnedChars = 2400;
+
+  /// 进展区预算：剩余空间，超出部分丢弃（进展可由后续轮次重新积累）
+  static const int maxProgressChars =
+      maxRollingSummaryChars - maxPinnedChars;
+
+  /// 提示词里请模型把进展写到的长度，同时是净收益门控预估摘要的保守上界。
+  ///
+  /// 两者必须是同一个数：门控按「模型会写多长」估压缩后的占用，提示词按同一个数
+  /// 要求模型。分开写就会出现门控估 800、模型写 3000，实省远低于判据，
+  /// 「压缩后仍在涨」这种会话就永远不会被判定为不值得压。
+  static const int progressSoftTargetChars = 800;
 
   static bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
 
@@ -5730,9 +5837,45 @@ $hostList
   @visibleForTesting
   AgentToolRegistry get toolsForTesting => _tools;
 
-  void _trimMessages(List<ChatMessage> messages) =>
-      HistoryPolicy.trimMessages(messages,
-          contextWindow: _modelConfig.effectiveContextWindow);
+  /// 裁剪历史，并把保险丝丢弃的条数累加进 [_pendingTrimDrops]。
+  ///
+  /// 这里只累加计数、不发事件：本方法有 20+ 个调用点，多数没有代际检查，在这里发
+  /// info 会让旧任务的事件漏进新会话（R1/R3）。上报统一放在 ReAct 步边界。
+  void _trimMessages(List<ChatMessage> messages) {
+    final dropped = HistoryPolicy.trimMessages(messages,
+        contextWindow: _modelConfig.effectiveContextWindow);
+    if (dropped > 0) _pendingTrimDrops += dropped;
+  }
+
+  /// 清理旧观测正文，并把省出的字符累加进 [_pendingMaskFreed]。
+  ///
+  /// 与 `_trimMessages` 同一时序前提：同步执行、无 await，只在步边界调用，
+  /// 所以旧循环不可能把清理施加到新会话历史上（R1/R3）。
+  void _maskStaleObservations() {
+    final r = ObservationMasking.mask(_conversationHistory);
+    if (r.changed) _pendingMaskFreed += r.charsFreed;
+  }
+
+  /// 步边界上报本次循环内的上下文回收：保险丝硬丢 + 旧观测清理。
+  ///
+  /// 位于代际/暂停检查之后，事件不会漏进新任务（R1）。两条都是「用户看不见但
+  /// 模型确实少看了东西」的操作，不写出来就等于静默丢上下文（R5：终态与副作用
+  /// 必须可观测）。
+  void _reportContextHousekeeping() {
+    final drops = _pendingTrimDrops;
+    final freed = _pendingMaskFreed;
+    if (drops == 0 && freed == 0) return;
+    _pendingTrimDrops = 0;
+    _pendingMaskFreed = 0;
+    final parts = <String>[
+      if (drops > 0) '保险丝丢弃 $drops 条早期消息',
+      if (freed > 0) '清理旧观测省出 $freed 字符',
+    ];
+    onEvent?.call(AgentEvent.info(UiText.t(
+      '⚠️ 上下文压力：${parts.join('，')}。原文仍在会话记录中。',
+      '⚠️ Context pressure: ${parts.join('; ')}. Original text remains in the session log.',
+    )));
+  }
 
   Future<void> collectSystemInfo(CommandExecutor executor) async {
     try {
