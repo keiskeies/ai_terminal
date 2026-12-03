@@ -270,5 +270,23 @@ List<SettingsShortcut> settingsShortcuts() {
       route: '/change-records',
       subtitle: UiText.t('谁在什么时候改了什么', 'Who changed what, when'),
     ),
+    SettingsShortcut(
+      id: 'host-profiles',
+      title: UiText.t('主机画像', 'Host profiles'),
+      route: '/host-profiles',
+      subtitle: UiText.t('系统/服务/端口/计划任务基线', 'OS/services/ports/cron baseline'),
+    ),
+    SettingsShortcut(
+      id: 'managed-jobs',
+      title: UiText.t('托管作业', 'Managed jobs'),
+      route: '/managed-jobs',
+      subtitle: UiText.t('后台长任务的状态与日志', 'Status and logs of long-running jobs'),
+    ),
+    SettingsShortcut(
+      id: 'runbook-schedules',
+      title: UiText.t('定时 Runbook', 'Scheduled runbooks'),
+      route: '/runbook-schedules',
+      subtitle: UiText.t('按计划自动跑巡检/备份', 'Scheduled inspections and backups'),
+    ),
   ];
 }

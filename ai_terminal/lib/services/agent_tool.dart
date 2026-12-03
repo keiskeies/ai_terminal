@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'command_executor.dart';
+import 'daos.dart';
 import 'sftp_service.dart';
 import 'ssh_service.dart';
 import 'local_terminal_service.dart';
@@ -14,6 +15,10 @@ import '../core/l10n_holder.dart';
 import '../core/ui_text.dart';
 import '../models/host_execution_result.dart';
 import '../models/agent_permission_mode.dart';
+import '../models/verification_report.dart';
+import '../models/managed_job.dart';
+import '../models/rollout.dart';
+import '../core/safety_guard.dart';
 import '../utils/line_diff.dart';
 import '../utils/local_file_ops.dart';
 import '../utils/tool_args_parser.dart';
@@ -21,7 +26,11 @@ import 'local_file_tools.dart';
 import 'local_file_policy.dart';
 import 'local_access.dart';
 import 'local_exec_tool.dart';
+import 'host_profile_service.dart';
+import 'managed_job_service.dart';
+import 'rollout_service.dart';
 import 'project_tools.dart';
+import 'verification_service.dart';
 import 'web_tools.dart';
 
 /// Agent 工具调用结果
@@ -44,6 +53,9 @@ class ToolResult {
   final String? restoreFrom;
   final String? restoreTo;
 
+  /// 结构化验证报告（WP4，仅 verify 工具填充）
+  final VerificationReport? verificationReport;
+
   const ToolResult({
     required this.success,
     required this.output,
@@ -53,6 +65,7 @@ class ToolResult {
     this.diffDeletions,
     this.restoreFrom,
     this.restoreTo,
+    this.verificationReport,
   });
 
   factory ToolResult.success(
@@ -62,6 +75,7 @@ class ToolResult {
     int? diffDeletions,
     String? restoreFrom,
     String? restoreTo,
+    VerificationReport? verificationReport,
   }) =>
       ToolResult(
         success: true,
@@ -72,6 +86,7 @@ class ToolResult {
         diffDeletions: diffDeletions,
         restoreFrom: restoreFrom,
         restoreTo: restoreTo,
+        verificationReport: verificationReport,
       );
 
   factory ToolResult.failure(
@@ -181,6 +196,10 @@ abstract class AgentTool {
 
   /// 本次工具调用的权限档位快照，仅供审计使用，不参与授权判定。
   AgentPermissionMode? permissionMode;
+
+  /// 当前 Agent 任务 id（由 AgentEngine 在 execute 前注入）。
+  /// 托管作业等需要把结果关联回任务的功能使用。
+  String? taskId;
 
   /// 只读工具（kind == read）
   bool get isReadOnly => kind == ToolKind.read;
@@ -3592,6 +3611,897 @@ class ProvidePasswordTool extends AgentTool {
 }
 
 /// Agent 工具注册表 — 管理所有可用的工具
+/// 主机画像（WP3，只读）：OS/init/包管理器/服务/端口/计划任务/证书/包版本
+class HostProfileTool extends AgentTool {
+  @override
+  String get name => 'host_profile';
+
+  @override
+  String get description =>
+      '读取当前主机的持久化画像（OS、init、包管理器、运行服务、监听端口、cron、timers、证书、包版本）。'
+      '画像有 24h TTL；需要最新状态时传 refresh: true（会在当前连接内串行采集）。';
+
+  @override
+  String get paramSpec => '''
+- sections: 可选，逗号分隔：os,services,ports,cron,timers,certs,packages（默认全部）
+- refresh: true 强制重新采集（默认 false，用 24h 内缓存）''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final hostId = _hostIdOf(executor);
+    final refresh = args.getBool('refresh', defaultValue: false);
+    onProgress?.call(refresh ? '重新采集主机画像...' : '读取主机画像...');
+    final profile = await HostProfileService().getOrCollect(
+      hostId: hostId,
+      executor: executor,
+      isLocal: executor is! SSHService,
+      force: refresh,
+    );
+    if (profile == null) {
+      return ToolResult.failure(
+          '无法获取主机画像（采集失败且没有缓存）；可稍后重试 refresh: true');
+    }
+    final sections = args
+        .getString('sections')
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    bool want(String s) => sections.isEmpty || sections.contains(s);
+
+    final buf = StringBuffer();
+    buf.writeln('# 主机画像 $hostId');
+    buf.writeln('采集时间: ${profile.collectedAt.toIso8601String()} '
+        '(baseline ${profile.baselineHash})');
+    if (want('os')) {
+      buf.writeln('OS: ${profile.os.isEmpty ? '未知' : profile.os}');
+      buf.writeln('内核: ${profile.kernel.isEmpty ? '未知' : profile.kernel}');
+      buf.writeln('init: ${profile.initSystem.isEmpty ? '未知' : profile.initSystem}');
+      buf.writeln(
+          '包管理器: ${profile.packageManager.isEmpty ? '未知' : profile.packageManager}');
+      buf.writeln('hostname: ${profile.hostname} | 时区: ${profile.timezone}');
+      buf.writeln('shell: ${profile.shell}');
+    }
+    if (want('services') && profile.services.isNotEmpty) {
+      buf.writeln('\n## 服务（${profile.services.length}）');
+      for (final s in profile.services.take(40)) {
+        buf.writeln(
+            '- ${s.name} | ${s.active ? 'active' : 'inactive'} | ${s.enabled ? 'enabled' : 'disabled'}');
+      }
+    }
+    if (want('ports') && profile.ports.isNotEmpty) {
+      buf.writeln('\n## 监听端口');
+      buf.writeln(profile.ports.join(', '));
+    }
+    if (want('cron') && profile.cronEntries.isNotEmpty) {
+      buf.writeln('\n## Cron（${profile.cronEntries.length}）');
+      for (final c in profile.cronEntries.take(20)) {
+        buf.writeln('- $c');
+      }
+    }
+    if (want('timers') && profile.timers.isNotEmpty) {
+      buf.writeln('\n## Systemd timers');
+      buf.writeln(profile.timers.join(', '));
+    }
+    if (want('certs') && profile.certificates.isNotEmpty) {
+      buf.writeln('\n## 证书');
+      for (final c in profile.certificates) {
+        buf.writeln('- ${c.path} | 到期 ${c.expiresAt?.toIso8601String() ?? '未知'}'
+            '${c.daysLeft == null ? '' : '（剩 ${c.daysLeft} 天）'}');
+      }
+    }
+    if (want('packages') && profile.packages.isNotEmpty) {
+      buf.writeln('\n## 已安装包（前 ${profile.packages.length} 条）');
+      for (final p in profile.packages.take(30)) {
+        buf.writeln('- ${p.name} ${p.version}');
+      }
+    }
+    var text = buf.toString().trim();
+    if (text.length > 12000) {
+      text = '${text.substring(0, 12000)}\n… 画像输出已截断';
+    }
+    return ToolResult.success(text);
+  }
+}
+
+/// 主机基线 diff（WP3，只读）
+class HostDiffTool extends AgentTool {
+  @override
+  String get name => 'host_diff';
+
+  @override
+  String get description =>
+      '比较当前主机画像与上一版基线，返回新增/消失/变化的服务、端口、cron、timers、证书与包版本。';
+
+  @override
+  String get paramSpec => '''
+- refresh: true 先重新采集再比较（默认 false，用缓存）
+- hostId: 可选，默认当前连接主机''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final hostId = args.getString('hostId').trim().isEmpty
+        ? _hostIdOf(executor)
+        : args.getString('hostId').trim();
+    final refresh = args.getBool('refresh', defaultValue: false);
+    final service = HostProfileService();
+    if (refresh) {
+      onProgress?.call('重新采集画像后比较...');
+      await service.getOrCollect(
+        hostId: hostId,
+        executor: executor,
+        isLocal: executor is! SSHService,
+        force: true,
+      );
+    }
+    final diff = await service.diff(hostId);
+    if (diff == null) {
+      return ToolResult.failure('没有 $hostId 的主机画像，请先调用 host_profile');
+    }
+    if (diff.fromCollectedAt == null) {
+      return ToolResult.success('只有一版画像，暂无基线可比较。'
+          '再次采集（host_profile refresh: true）后即可比较变化。');
+    }
+    final lines = diff.toLines();
+    final header =
+        '基线: ${diff.fromCollectedAt!.toIso8601String()} → 当前: ${diff.toCollectedAt.toIso8601String()}';
+    if (diff.isEmpty) {
+      return ToolResult.success('$header\n未发现服务/端口/计划任务/证书/包版本变化。');
+    }
+    return ToolResult.success('$header\n${lines.join('\n')}');
+  }
+}
+
+/// 变更历史（WP3，只读）：让 Agent 能回答“最近改了什么”
+class ChangeHistoryTool extends AgentTool {
+  @override
+  String get name => 'change_history';
+
+  @override
+  String get description =>
+      '查询当前主机最近的变更台账（成功/失败/已回滚、回滚命令、所属任务），用于回答“最近改了什么”。';
+
+  @override
+  String get paramSpec => '''
+- hours: 回看小时数（默认 24）
+- limit: 最大条数（默认 20）
+- hostId: 可选，默认当前连接主机''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final hostId = args.getString('hostId').trim().isEmpty
+        ? _hostIdOf(executor)
+        : args.getString('hostId').trim();
+    final hours = args.getInt('hours', defaultValue: 24).clamp(1, 24 * 30);
+    final limit = args.getInt('limit', defaultValue: 20).clamp(1, 100);
+    final cutoff = DateTime.now().subtract(Duration(hours: hours));
+    try {
+      final records = await ChangeRecordsDao.getByHost(hostId, limit: 200);
+      final recent = records
+          .where((r) => r.timestamp.isAfter(cutoff))
+          .take(limit)
+          .toList(growable: false);
+      if (recent.isEmpty) {
+        return ToolResult.success(
+            '最近 $hours 小时 $hostId 没有变更记录（台账为空）。');
+      }
+      final buf = StringBuffer();
+      buf.writeln('最近 $hours 小时 $hostId 的变更（${recent.length} 条，最多 $limit 条）：');
+      for (final r in recent) {
+        final status = r.rolledBack
+            ? '已回滚'
+            : r.success
+                ? '成功'
+                : '失败';
+        buf.writeln('- ${r.timestamp.toIso8601String()} | ${r.type.name} | $status'
+            '${r.taskId == null ? '' : ' | 任务 ${r.taskId!.length <= 8 ? r.taskId : r.taskId!.substring(0, 8)}'}');
+        buf.writeln('  命令: ${_oneLine(r.command)}');
+        if (r.rollbackCommand != null && r.rollbackCommand!.isNotEmpty) {
+          buf.writeln('  回滚: ${_oneLine(r.rollbackCommand!)}');
+        }
+      }
+      return ToolResult.success(buf.toString().trim());
+    } catch (e) {
+      return ToolResult.failure('读取变更历史失败：$e');
+    }
+  }
+
+  static String _oneLine(String text) {
+    final one = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return one.length <= 200 ? one : '${one.substring(0, 200)}…';
+  }
+}
+
+/// 当前执行器对应的 hostId（SSH 用配置 id，本地统一 local）
+String _hostIdOf(CommandExecutor executor) {
+  if (executor is SSHService) return executor.config.id;
+  return 'local';
+}
+
+/// 变更后验证工具（WP4）— 只读检查服务/端口/HTTP/配置/日志/进程/磁盘
+///
+/// 每次调用返回结构化报告：通过 / 失败 / 无法验证 三种状态。
+/// 无法验证不能算通过；finish 门控据此判断“是否已验证”。
+class VerifyTool extends AgentTool {
+  @override
+  String get name => 'verify';
+
+  @override
+  String get description =>
+      '变更后验证目标环境（只读）。支持 service/port/http/config/log/process/disk/command 检查。'
+      '修改过配置或服务后，必须用本工具验证，不能只凭命令退出码声称成功。';
+
+  @override
+  String get paramSpec => '''
+- type: 检查类型，service|port|http|config|log|process|disk|command（默认 service）
+- target: 单个目标（服务名/端口/URL/配置路径/日志目标/进程名/磁盘路径/只读命令）
+- targets: 多个目标，逗号分隔（与 target 二选一）
+- expected: 期望值（service 默认 active；http 默认 200，可写 "200,301"；process 可写数量）
+- keyword: http 响应体关键字 / log 错误关键字（逗号分隔，默认 error,failed,exception,panic,crit）
+- minCount: process 最少数量（默认 1）
+- threshold: disk 使用率上限百分比（默认 90）''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final typeRaw = args.getString('type').trim().toLowerCase();
+    final type = _parseType(typeRaw.isEmpty ? 'service' : typeRaw);
+    if (type == null) {
+      return ToolResult.failure(
+          '未知检查类型: $typeRaw（支持 service/port/http/config/log/process/disk/command）');
+    }
+    final targetsRaw = args.getString('targets').trim();
+    final single = args.getString('target').trim();
+    final targets = targetsRaw.isNotEmpty
+        ? targetsRaw
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : (single.isNotEmpty ? [single] : const <String>[]);
+    if (targets.isEmpty) {
+      return ToolResult.failure('缺少 target 或 targets 参数');
+    }
+    final expected = args.getString('expected').trim();
+    final keyword = args.getString('keyword').trim();
+    final minCount = args.getInt('minCount', defaultValue: 1);
+    final threshold = args.getInt('threshold', defaultValue: 90);
+
+    final checks = targets
+        .map((t) => VerificationCheck(
+              type: type,
+              target: t,
+              expected: expected.isEmpty ? null : expected,
+              keyword: keyword.isEmpty ? null : keyword,
+              minCount: minCount,
+              threshold: threshold,
+            ))
+        .toList(growable: false);
+
+    onProgress?.call('验证 ${checks.length} 项...');
+    final report = await VerificationService().run(
+      checks: checks,
+      executor: executor,
+      isLocal: executor is! SSHService,
+      hostId: '',
+    );
+
+    final lines = <String>[];
+    for (final item in report.items) {
+      final mark = item.passed
+          ? 'PASS'
+          : item.failed
+              ? 'FAIL'
+              : 'UNSUPPORTED';
+      lines.add('$mark ${item.type.name}:${item.target} | '
+          'expected=${item.expected} | actual=${item.actual}'
+          '${item.unsupportedReason == null ? '' : ' | reason=${item.unsupportedReason}'}');
+      if (item.evidence.trim().isNotEmpty) {
+        lines.add('  evidence: ${item.evidence.trim()}');
+      }
+    }
+    final output = lines.join('\n');
+    if (report.failedCount > 0) {
+      return ToolResult(
+        success: false,
+        output: output,
+        error: '${report.failedCount} 项验证失败'
+            '${report.unsupportedCount > 0 ? '，${report.unsupportedCount} 项无法验证' : ''}',
+        verificationReport: report,
+      );
+    }
+    return ToolResult.success(output, verificationReport: report);
+  }
+
+  static VerificationCheckType? _parseType(String raw) {
+    for (final t in VerificationCheckType.values) {
+      if (t.name == raw) return t;
+    }
+    return null;
+  }
+}
+
+/// 托管后台作业（WP5）— 启动长任务（备份/构建/迁移/rsync）
+///
+/// 归为 destructive：本质是“执行任意命令”，即使 WP1 关闭也必须确认；
+/// 命令仍由 SafetyGuard 拦截不可逆操作，不能用 job_start 绕过安全门。
+class JobStartTool extends AgentTool {
+  @override
+  String get name => 'job_start';
+
+  @override
+  String get description =>
+      '启动一个托管后台作业（备份/构建/迁移/rsync 等长任务），立即返回 jobId，'
+      '不阻塞对话。作业独立于当前任务运行，断开重连后仍可在远端查询。'
+      '启动后用 job_status 看结果、job_logs 看尾部日志、job_cancel 取消。'
+      '不要再用 nohup/setsid/& 直接起后台任务——那样拿不到可观测的退出码。';
+
+  @override
+  String get paramSpec => '''
+- command: 要执行的命令（必填，按当前主机 shell 语义）
+- description: 一句话说明作业目的（可选，展示在作业列表）
+- timeout: 本地守护超时秒数（可选；仅 app 运行期间生效，超时自动取消）''';
+
+  @override
+  ToolKind get kind => ToolKind.destructive;
+
+  /// 作业本身不是文件变更；不写文件变更台账（启动/结束各有审计）。
+  @override
+  bool get recordsChanges => false;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final command = args.getString('command').trim();
+    if (command.isEmpty) {
+      return ToolResult.failure('缺少 command 参数');
+    }
+    final level = SafetyGuard.check(command);
+    if (level == SafetyLevel.blocked) {
+      return ToolResult.failure(
+          '命令被安全规则拦截（不可逆操作），不能通过 job_start 执行。请改用安全方案。');
+    }
+    final description = args.getString('description').trim();
+    final timeout = args.getInt('timeout', defaultValue: 0);
+    onProgress?.call('启动作业...');
+    try {
+      final job = await ManagedJobService().start(
+        hostId: _hostIdOf(executor),
+        taskId: taskId,
+        command: command,
+        description: description,
+        executor: executor,
+        isLocal: executor is! SSHService,
+        timeoutSeconds: timeout > 0 ? timeout : null,
+      );
+      final lines = <String>[
+        '作业已启动: ${job.id}',
+        '状态: ${job.statusLabel}'
+            '${job.pid == null ? '' : ' | pid=${job.pid}'}'
+            '${job.exitCode == null ? '' : ' | exit=${job.exitCode}'}',
+        if (job.logPath != null) '日志: ${job.logPath}',
+        job.isActive
+            ? '下一步: 轮询 job_status(jobId: ${job.id})，需要看输出时 job_logs。'
+            : '作业已在启动阶段结束；可用 job_logs 查看输出。',
+      ];
+      return ToolResult.success(lines.join('\n'));
+    } on ManagedJobException catch (e) {
+      return ToolResult.failure(e.message);
+    }
+  }
+}
+
+/// 查询托管作业状态（只读）
+class JobStatusTool extends AgentTool {
+  @override
+  String get name => 'job_status';
+
+  @override
+  String get description =>
+      '查询托管作业的当前状态（running/exited/failed/cancelled/lost）、退出码、耗时与 pid。'
+      '默认会实时刷新一次；已结束的作业直接返回落库结果。';
+
+  @override
+  String get paramSpec => '''
+- jobId: 作业 id（必填）
+- refresh: 是否实时刷新（默认 true）''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final jobId = args.getString('jobId').trim();
+    if (jobId.isEmpty) return ToolResult.failure('缺少 jobId 参数');
+    final job = await ManagedJobsDao.getById(jobId);
+    if (job == null) return ToolResult.failure('找不到作业 $jobId');
+    final currentHost = _hostIdOf(executor);
+    if (job.hostId != currentHost) {
+      return ToolResult.failure(
+          '作业 $jobId 属于主机 ${job.hostId}，当前连接是 $currentHost；'
+          '请回到对应主机会话查询。');
+    }
+    final refresh = args.getBool('refresh', defaultValue: true);
+    var latest = job;
+    if (refresh && job.isActive) {
+      onProgress?.call('刷新作业 $jobId 状态...');
+      latest = await ManagedJobService().refresh(job, executor: executor);
+    }
+    final buf = StringBuffer()
+      ..writeln('# 作业 $jobId')
+      ..writeln('状态: ${latest.statusLabel}'
+          '${latest.exitCode == null ? '' : ' | exit=${latest.exitCode}'}'
+          '${latest.pid == null ? '' : ' | pid=${latest.pid}'}')
+      ..writeln('主机: ${latest.hostId}'
+          '${latest.taskId == null ? '' : ' | task=${latest.taskId}'}')
+      ..writeln('开始: ${latest.startedAt.toIso8601String()}');
+    final dur = latest.duration;
+    if (dur != null) {
+      buf.writeln('耗时: ${dur.inMinutes}分${dur.inSeconds % 60}秒');
+    }
+    if (latest.finishedAt != null) {
+      buf.writeln('结束: ${latest.finishedAt!.toIso8601String()}');
+    }
+    if (latest.description.isNotEmpty) {
+      buf.writeln('说明: ${latest.description}');
+    }
+    buf.writeln('命令: ${_truncate(job.command, 500)}');
+    if (latest.isActive) {
+      buf.writeln('下一步: job_logs(jobId: $jobId) 查看尾部输出；'
+          '或 job_cancel 取消。');
+    } else if (latest.status == ManagedJobStatus.failed ||
+        latest.status == ManagedJobStatus.lost) {
+      buf.writeln('作业未成功，建议 job_logs 查看失败原因后再决定下一步。');
+    }
+    return ToolResult.success(buf.toString().trim());
+  }
+
+  static String _truncate(String text, int max) =>
+      text.length <= max ? text : '${text.substring(0, max)}…';
+}
+
+/// 读取托管作业尾部日志（只读）
+class JobLogsTool extends AgentTool {
+  @override
+  String get name => 'job_logs';
+
+  @override
+  String get description =>
+      '读取托管作业的尾部日志（默认 100 行，单次最多 400 行 / 8000 字符）。'
+      '只回尾部，避免撑爆上下文。';
+
+  @override
+  String get paramSpec => '''
+- jobId: 作业 id（必填）
+- tail: 末尾行数（默认 100，最大 400）''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final jobId = args.getString('jobId').trim();
+    if (jobId.isEmpty) return ToolResult.failure('缺少 jobId 参数');
+    final job = await ManagedJobsDao.getById(jobId);
+    if (job == null) return ToolResult.failure('找不到作业 $jobId');
+    final currentHost = _hostIdOf(executor);
+    if (job.hostId != currentHost) {
+      return ToolResult.failure(
+          '作业 $jobId 属于主机 ${job.hostId}，当前连接是 $currentHost。');
+    }
+    final tail = args.getInt('tail', defaultValue: 100);
+    onProgress?.call('读取作业 $jobId 日志...');
+    final service = ManagedJobService();
+    // 活跃作业先刷新状态，避免日志读到一半看到过期状态
+    var latest = job;
+    if (job.isActive) {
+      latest = await service.refresh(job, executor: executor);
+    }
+    final logs = await service.logs(latest, executor: executor, tail: tail);
+    final header = '作业 $jobId | ${latest.statusLabel}'
+        '${latest.exitCode == null ? '' : ' | exit=${latest.exitCode}'}'
+        '${latest.pid == null ? '' : ' | pid=${latest.pid}'}';
+    if (logs.trim().isEmpty) {
+      return ToolResult.success('$header\n（暂无日志输出）');
+    }
+    return ToolResult.success('$header\n$logs');
+  }
+}
+
+/// 取消托管作业（破坏性，需确认）
+class JobCancelTool extends AgentTool {
+  @override
+  String get name => 'job_cancel';
+
+  @override
+  String get description =>
+      '取消一个运行中的托管作业：先 TERM，宽限后仍在则 KILL（Windows 用 taskkill /T /F 终止进程树）。';
+
+  @override
+  String get paramSpec => '''
+- jobId: 作业 id（必填）''';
+
+  @override
+  ToolKind get kind => ToolKind.destructive;
+
+  @override
+  bool get recordsChanges => false;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final jobId = args.getString('jobId').trim();
+    if (jobId.isEmpty) return ToolResult.failure('缺少 jobId 参数');
+    final job = await ManagedJobsDao.getById(jobId);
+    if (job == null) return ToolResult.failure('找不到作业 $jobId');
+    final currentHost = _hostIdOf(executor);
+    if (job.hostId != currentHost) {
+      return ToolResult.failure(
+          '作业 $jobId 属于主机 ${job.hostId}，当前连接是 $currentHost；'
+          '取消作业必须连到该主机。');
+    }
+    if (!job.isActive) {
+      return ToolResult.success(
+          '作业 $jobId 已结束（${job.statusLabel}），无需取消。');
+    }
+    onProgress?.call('取消作业 $jobId...');
+    try {
+      final cancelled = await ManagedJobService()
+          .cancel(job, executor: executor, force: true);
+      return ToolResult.success(
+          '作业 $jobId 已取消（${cancelled.statusLabel}）。');
+    } on ManagedJobException catch (e) {
+      return ToolResult.failure(e.message);
+    }
+  }
+}
+
+/// 列出托管作业（只读）
+class JobListTool extends AgentTool {
+  @override
+  String get name => 'job_list';
+
+  @override
+  String get description =>
+      '列出托管作业（默认当前主机最近 20 条）。运行中的作业会实时刷新状态。';
+
+  @override
+  String get paramSpec => '''
+- hostId: 可选，默认当前连接主机；'local' 表示本机
+- activeOnly: 只看运行中（默认 false）
+- limit: 最大条数（默认 20，最大 100）''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final explicitHost = args.getString('hostId').trim();
+    final currentHost = _hostIdOf(executor);
+    final hostId = explicitHost.isEmpty ? currentHost : explicitHost;
+    final activeOnly = args.getBool('activeOnly', defaultValue: false);
+    final limit = args.getInt('limit', defaultValue: 20).clamp(1, 100);
+    var jobs = await ManagedJobsDao.getAll(
+        hostId: hostId, activeOnly: activeOnly, limit: limit);
+    // 当前主机的活动作业实时刷新，避免 app 重启后显示过期状态
+    if (hostId == currentHost) {
+      final active = jobs.where((j) => j.isActive).take(10).toList();
+      if (active.isNotEmpty) {
+        onProgress?.call('刷新 ${active.length} 个活动作业...');
+        final refreshed =
+            await ManagedJobService().refreshActive(active, executor: executor);
+        final byId = {for (final j in refreshed) j.id: j};
+        jobs = jobs.map((j) => byId[j.id] ?? j).toList();
+      }
+    }
+    final header = '# 托管作业（$hostId）';
+    if (jobs.isEmpty) {
+      return ToolResult.success('$header\n暂无作业记录。');
+    }
+    final lines = <String>[header];
+    for (final job in jobs) {
+      lines.add(job.toSummaryLine());
+    }
+    return ToolResult.success(lines.join('\n'));
+  }
+}
+
+/// 发布参数解析（rollout_plan / rollout_execute 共用，避免两套口径）
+class _RolloutParams {
+  const _RolloutParams({
+    required this.command,
+    required this.hostIds,
+    required this.explicitBatches,
+    required this.groupBy,
+    required this.canaryCount,
+    required this.maxParallel,
+    required this.stopOnFailure,
+    required this.rollbackOnFailure,
+    required this.driftCheck,
+    required this.timeoutSeconds,
+    required this.healthCheck,
+  });
+
+  final String command;
+  final List<String> hostIds;
+  final String explicitBatches;
+  final String groupBy;
+  final int canaryCount;
+  final int maxParallel;
+  final bool stopOnFailure;
+  final bool rollbackOnFailure;
+  final bool driftCheck;
+  final int timeoutSeconds;
+  final RolloutHealthCheck? healthCheck;
+
+  factory _RolloutParams.parse(ToolArgs args) {
+    final targetsRaw = args.getString('healthTargets').trim();
+    final single = args.getString('healthTarget').trim();
+    final targets = targetsRaw.isNotEmpty
+        ? targetsRaw
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(growable: false)
+        : (single.isNotEmpty ? [single] : const <String>[]);
+    final typeRaw = args.getString('healthType').trim().toLowerCase();
+    RolloutHealthCheck? health;
+    if (typeRaw.isNotEmpty && targets.isNotEmpty) {
+      final type = VerificationCheckType.values.firstWhere(
+        (t) => t.name == typeRaw,
+        orElse: () => VerificationCheckType.service,
+      );
+      final expected = args.getString('healthExpected').trim();
+      final keyword = args.getString('healthKeyword').trim();
+      health = RolloutHealthCheck(
+        type: type,
+        targets: targets,
+        expected: expected.isEmpty ? null : expected,
+        keyword: keyword.isEmpty ? null : keyword,
+        minCount: args.getInt('healthMinCount', defaultValue: 1),
+        threshold: args.getInt('healthThreshold', defaultValue: 90),
+      );
+    }
+    return _RolloutParams(
+      command: args.getString('command'),
+      hostIds: args.getStringList('hostIds'),
+      explicitBatches: args.getString('batches').trim(),
+      groupBy: args.getString('groupBy').trim(),
+      canaryCount: args.getInt('canaryCount', defaultValue: 1),
+      maxParallel: args.getInt('maxParallel', defaultValue: 1),
+      stopOnFailure: args.getBool('stopOnFailure', defaultValue: true),
+      rollbackOnFailure: args.getBool('rollbackOnFailure', defaultValue: false),
+      driftCheck: args.getBool('driftCheck', defaultValue: false),
+      timeoutSeconds: args.getInt('timeout', defaultValue: 120),
+      healthCheck: health,
+    );
+  }
+}
+
+/// 多机发布计划（只读）：canary/批次/健康门/失败回滚/漂移检查
+class RolloutPlanTool extends AgentTool {
+  final MultiHostExecutor _executor;
+
+  RolloutPlanTool(this._executor);
+
+  @override
+  String get name => 'rollout_plan';
+
+  @override
+  String get description =>
+      '【多机发布】在执行前生成发布计划：canary + 批次划分、健康门、失败停止/回滚策略、'
+      '连接性与配置漂移警告。只读，不会改动任何主机。确认计划后再调用 rollout_execute。';
+
+  @override
+  String get paramSpec => '''
+- hostIds: 目标主机 ID 列表（逗号分隔；也可只用 batches 声明）
+- command: 要发布的命令（必填）
+- batches: 可选，显式批次，分号分隔（如 web1,web2;db1,db2）
+- groupBy: 可选，填 group 表示按主机分组分批
+- canaryCount: canary 批主机数（默认 1）
+- maxParallel: 只读命令每批并行度（默认 1；修改命令始终串行）
+- stopOnFailure: 批次失败是否停止后续（默认 true）
+- rollbackOnFailure: 中止后是否按主机回滚已执行批次（默认 false）
+- driftCheck: 是否检查主机画像漂移（默认 false）
+- timeout: 单机命令超时秒数（默认 120）
+- healthType/healthTarget(s)/healthExpected/healthKeyword/healthMinCount/healthThreshold:
+  健康门参数，与 verify 工具一致（healthType 与 healthTarget 都填才启用）''';
+
+  @override
+  ToolKind get kind => ToolKind.read;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final p = _RolloutParams.parse(args);
+    onProgress?.call('生成发布计划...');
+    try {
+      final plan = await RolloutService().buildPlan(
+        command: p.command,
+        hostIds: p.hostIds,
+        explicitBatches: p.explicitBatches,
+        groupBy: p.groupBy,
+        canaryCount: p.canaryCount,
+        maxParallel: p.maxParallel,
+        stopOnFailure: p.stopOnFailure,
+        rollbackOnFailure: p.rollbackOnFailure,
+        healthCheck: p.healthCheck,
+        timeoutSeconds: p.timeoutSeconds,
+        driftCheck: p.driftCheck,
+        connectedHostIds: _executor.connectedHostIds.toSet(),
+      );
+      return ToolResult.success(RolloutService.formatPlan(plan));
+    } on RolloutException catch (e) {
+      return ToolResult.failure(e.message);
+    }
+  }
+}
+
+/// 多机发布执行（编排，需确认）
+class RolloutExecuteTool extends AgentTool {
+  final MultiHostExecutor _executor;
+
+  RolloutExecuteTool(this._executor);
+
+  @override
+  String get name => 'rollout_execute';
+
+  @override
+  String get description =>
+      '【多机发布】按计划执行发布：逐批执行命令 → 健康门 → 失败停止/按主机回滚。'
+      '执行前会重新生成计划；发现配置漂移时必须显式 acceptDrift: true 才会继续。'
+      '修改类命令逐台串行执行，并在每台执行前采集 WP2 任务级快照。';
+
+  @override
+  String get paramSpec => '''
+参数与 rollout_plan 相同，另加：
+- acceptDrift: true 表示已知悉并接受配置漂移（默认 false，有漂移时拒绝执行）''';
+
+  @override
+  ToolKind get kind => ToolKind.destructive;
+
+  /// 发布变更已按主机写审计；不进文件变更台账（避免“rollout_execute”这种假条目）
+  @override
+  bool get recordsChanges => false;
+
+  @override
+  Future<ToolResult> execute({
+    required CommandExecutor executor,
+    required ToolArgs args,
+    void Function(String message)? onProgress,
+  }) async {
+    final p = _RolloutParams.parse(args);
+    final acceptDrift = args.getBool('acceptDrift', defaultValue: false);
+    final service = RolloutService();
+    final plan = await service.buildPlan(
+      command: p.command,
+      hostIds: p.hostIds,
+      explicitBatches: p.explicitBatches,
+      groupBy: p.groupBy,
+      canaryCount: p.canaryCount,
+      maxParallel: p.maxParallel,
+      stopOnFailure: p.stopOnFailure,
+      rollbackOnFailure: p.rollbackOnFailure,
+      healthCheck: p.healthCheck,
+      timeoutSeconds: p.timeoutSeconds,
+      driftCheck: p.driftCheck,
+      connectedHostIds: _executor.connectedHostIds.toSet(),
+    );
+    if (plan.hasDrift && !acceptDrift) {
+      return ToolResult.failure(
+        '检测到 ${plan.driftHostIds.length} 台主机配置漂移，未执行发布。\n'
+        '${plan.warnings.where((w) => w.contains('漂移')).join('\n')}\n'
+        '请先确认这些变更是否预期；确认无影响后重新调用 rollout_execute 并加 acceptDrift: true。',
+      );
+    }
+    onProgress?.call('开始发布（${plan.batches.length} 批）...');
+    final result = await service.execute(
+      plan: plan,
+      executor: _executor,
+      taskId: taskId,
+    );
+    final hostResults = <String, HostExecutionResult>{};
+    for (final o in result.outcomes) {
+      final healthFailed = o.healthStatus == RolloutHealthStatus.failed ||
+          o.healthStatus == RolloutHealthStatus.unsupported;
+      final success =
+          o.status == RolloutHostStatus.success && !healthFailed;
+      hostResults[o.hostId] = HostExecutionResult(
+        hostId: o.hostId,
+        success: success,
+        output: o.output,
+        error: success
+            ? null
+            : (healthFailed
+                ? (o.healthDetail ?? '健康检查未通过')
+                : (o.error ?? o.output)),
+        exitCode: o.exitCode,
+        durationMs: o.durationMs,
+        failureKind: success
+            ? null
+            : (healthFailed
+                ? (o.healthStatus == RolloutHealthStatus.unsupported
+                    ? 'healthUnsupported'
+                    : 'healthFailed')
+                : (o.failureKind ?? (o.status == RolloutHostStatus.skipped
+                    ? 'skipped'
+                    : 'failed'))),
+        batch: o.batchName,
+        healthStatus: o.healthStatus == RolloutHealthStatus.notRun
+            ? null
+            : o.healthStatus.name,
+        healthDetail: o.healthDetail,
+        rollbackStatus: o.rollbackStatus == RolloutRollbackStatus.none
+            ? null
+            : o.rollbackStatus.name,
+        rollbackDetail: o.rollbackDetail,
+      );
+    }
+    final output = result.formatText();
+    if (result.allSuccess) {
+      return ToolResult.success(output, hostResults: hostResults);
+    }
+    final error = result.aborted
+        ? (result.abortReason ?? '发布中止')
+        : '${result.failureCount} 台失败'
+            '${result.skippedCount > 0 ? '，${result.skippedCount} 台未执行' : ''}';
+    return ToolResult(
+      success: false,
+      output: output,
+      error: error,
+      hostResults: hostResults,
+    );
+  }
+}
+
 class AgentToolRegistry {
   final Map<String, _RegisteredTool> _entries = {};
 
@@ -3615,6 +4525,18 @@ class AgentToolRegistry {
     // 注册在默认层，保证任何 SSH 会话都能直接编辑文件
     register(FileWriteTool());
     register(FilePatchTool());
+    // 变更后验证（只读）：所有会话可用，finish 门控依赖它的结构化报告
+    register(VerifyTool());
+    // WP3: 主机画像 / 基线 diff / 变更历史（全部只读）
+    register(HostProfileTool());
+    register(HostDiffTool());
+    register(ChangeHistoryTool());
+    // WP5: 托管后台作业
+    register(JobStartTool());
+    register(JobStatusTool());
+    register(JobLogsTool());
+    register(JobCancelTool());
+    register(JobListTool());
     // 特权密码：sudo 提示导致命令失败时的兜底入口，SSH 与本地终端都需要。
     register(ProvidePasswordTool());
     // 本地项目工作流：这三个工具要求 LocalTerminalService executor，
@@ -3651,6 +4573,11 @@ class AgentToolRegistry {
         scope: ToolScope.orchestrator);
     register(MultiGrepTool(_multiHostExecutor!), scope: ToolScope.orchestrator);
     register(DiffFilesTool(_multiHostExecutor!), scope: ToolScope.orchestrator);
+    // WP6: 多机发布编排（批次日/健康门/失败回滚）
+    register(RolloutPlanTool(_multiHostExecutor!),
+        scope: ToolScope.orchestrator);
+    register(RolloutExecuteTool(_multiHostExecutor!),
+        scope: ToolScope.orchestrator);
   }
 
   /// 禁用编排模式：注销多机编排工具
@@ -3666,6 +4593,8 @@ class AgentToolRegistry {
       'collect_file',
       'multi_grep',
       'diff_files',
+      'rollout_plan',
+      'rollout_execute',
     ]) {
       _entries.remove(name);
     }

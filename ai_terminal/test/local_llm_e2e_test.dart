@@ -9,6 +9,7 @@ import 'package:ai_terminal/core/l10n_holder.dart';
 import 'package:ai_terminal/l10n/app_localizations_zh.dart';
 import 'package:ai_terminal/models/agent_event.dart';
 import 'package:ai_terminal/models/agent_memory.dart';
+import 'package:ai_terminal/models/agent_permission_mode.dart';
 import 'package:ai_terminal/models/ai_model_config.dart';
 import 'package:ai_terminal/models/host_config.dart';
 import 'package:ai_terminal/services/agent_engine.dart';
@@ -45,11 +46,14 @@ const _skipReason =
     'Set E2E_LLM_BASE_URL / E2E_LLM_API_KEY / E2E_LLM_MODEL and E2E_SSH_* to run';
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     if (!L10n.isReady) {
       L10n.setup(AppLocalizationsZh());
     }
+    await setUpE2EHostKeyTrust();
   });
+
+  tearDownAll(tearDownE2EHostKeyTrust);
 
   group('Local LLM E2E', skip: _enabled ? false : _skipReason, () {
     test('real LLM + docker SSH -> report', () async {
@@ -89,7 +93,7 @@ void main() {
           memory: AgentMemory(),
           maxSteps: 8,
           hostId: 'local-llm-e2e',
-        );
+        )..setPermissionMode(AgentPermissionMode.auto);
         final events = <AgentEvent>[];
         engine.onEvent = events.add;
 
@@ -184,7 +188,7 @@ void main() {
           memory: AgentMemory(),
           maxSteps: 8,
           hostId: 'local-llm-cn',
-        );
+        )..setPermissionMode(AgentPermissionMode.auto);
         final events = <AgentEvent>[];
         engine.onEvent = events.add;
 

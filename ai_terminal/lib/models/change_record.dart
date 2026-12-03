@@ -69,6 +69,15 @@ class ChangeRecord {
   /// 是否已回滚
   bool rolledBack;
 
+  /// 产生该变更的 Agent 任务 id（WP2：台账按任务分组）
+  String? taskId;
+
+  /// 该变更所属的任务级 checkpoint（WP2）
+  String? checkpointId;
+
+  /// 该变更对应的变更计划（WP1）
+  String? planId;
+
   ChangeRecord({
     required this.id,
     required this.hostId,
@@ -83,5 +92,8 @@ class ChangeRecord {
     this.username,
     this.conversationId,
     this.rolledBack = false,
+    this.taskId,
+    this.checkpointId,
+    this.planId,
   });
 }

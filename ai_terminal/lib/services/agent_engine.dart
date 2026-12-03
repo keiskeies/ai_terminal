@@ -12,6 +12,8 @@ import '../models/agent_permission_mode.dart';
 import '../models/operation_report.dart';
 import '../models/plan_step.dart';
 import '../models/change_record.dart';
+import '../models/change_plan.dart';
+import '../models/verification_report.dart';
 import '../models/agent_memory.dart';
 import '../models/chat_session.dart';
 import '../models/ai_model_config.dart';
@@ -59,6 +61,9 @@ import '../utils/audit_logger.dart';
 import '../utils/tail_text_buffer.dart';
 import '../utils/shell_syntax.dart';
 import 'change_record_service.dart';
+import 'change_plan_service.dart';
+import 'checkpoint_service.dart';
+import 'managed_job_service.dart';
 import 'notification_service.dart';
 import 'local_access.dart';
 
@@ -223,6 +228,19 @@ class AgentEngine {
   /// 确定性验证徽标（最多 6 条）
   final List<OperationBadge> _operationBadges = [];
 
+  /// WP2: 任务级 checkpoint 服务与当前任务快照 id。
+  /// 只在第一次产生可回滚变更时懒创建，只读任务不落空快照。
+  final CheckpointService _checkpoints = CheckpointService();
+  String? _activeTaskCheckpointId;
+
+  /// WP1: 变更计划服务与当前等待批准的变更计划。
+  /// 计划卡与风险确认共用同一个等待面板（_confirmCompleter 唯一收口）。
+  final ChangePlanService _changePlans = ChangePlanService();
+  ChangePlan? _pendingChangePlan;
+
+  /// 供 UI 读取正在等待批准的变更计划
+  ChangePlan? get pendingChangePlan => _pendingChangePlan;
+
   /// 模型声明的执行计划（跨暂停/恢复保留）
   List<PlanStep> _currentPlan = const [];
 
@@ -378,6 +396,31 @@ class AgentEngine {
   /// 不做命令→计划项自动映射（语义匹配不可靠），模型自报 + 引擎形式校验。
   int _planFinishRetryCount = 0;
   static const int _maxPlanFinishRetries = 2;
+
+  /// WP4: 本次任务产生过变更，且最后一次变更后还没有成功的 verify。
+  /// finish 门控据此要求“先验证 / 或明确声明未独立验证”。
+  bool _hasUnverifiedChanges = false;
+
+  /// 验证门提醒次数（独立计数器，R5：最多 2 次后放行）
+  int _verifyFinishRetryCount = 0;
+  static const int maxVerifyFinishRetries = 2;
+
+  /// finish 验证门的纯函数判定（单测直接覆盖，不依赖引擎实例状态）
+  static bool shouldBlockFinishForVerification({
+    required bool hasUnverifiedChanges,
+    required bool declaredUnverified,
+    required int retryCount,
+  }) {
+    return hasUnverifiedChanges &&
+        !declaredUnverified &&
+        retryCount < maxVerifyFinishRetries;
+  }
+
+  /// 最近一次结构化验证报告（随 OperationReport 持久化）
+  VerificationReport? _lastVerificationReport;
+
+  /// 供测试读取验证门状态
+  bool get hasUnverifiedChangesForTesting => _hasUnverifiedChanges;
 
   /// 当前任务使用的 executor 引用（startTask 时传入，可被 setExecutor 实时刷新）。
   /// 解决场景：sudo reboot / 网络抖动导致 SSH 断开后，用户手动重连 SSH 会创建
@@ -1065,6 +1108,9 @@ class AgentEngine {
     _blockedTurnsStreak = 0;
     _userForbadeCommands = false;
     _planFinishRetryCount = 0; // O4/WP6: 计划 finish 门控计数新任务归零（R5）
+    _hasUnverifiedChanges = false;
+    _verifyFinishRetryCount = 0;
+    _lastVerificationReport = null;
     _consecutiveConnFailures = 0;
     _connFailBudget = _maxConnFailRetries; // 放宽只针对"本次任务途中重连过"，新任务归零
     _currentExecutor = null;
@@ -1079,6 +1125,8 @@ class AgentEngine {
     _operationChanges.clear();
     _operationBadges.clear();
     _currentPlan = const [];
+    _activeTaskCheckpointId = null;
+    _pendingChangePlan = null;
     // 清理取消令牌（防御性，cancelTask 应该已处理过）
     _aiWatchdog?.cancel();
     _aiWatchdog = null;
@@ -1114,6 +1162,7 @@ class AgentEngine {
     _confirmTimeoutTimer = null;
     _confirmCompleter = null;
     _pendingConfirmCommand = null;
+    _pendingChangePlan = null;
     if (_choiceCompleter != null && !_choiceCompleter!.isCompleted) {
       _choiceCompleter!.complete('');
     }
@@ -1209,6 +1258,10 @@ class AgentEngine {
     _lastRoundCached = null;
     _taskHadConfirmTimeout = false;
     _operationId = _uuid.v4(); // 稳定操作 id：本轮任务及其暂停/恢复共用
+    // WP2/WP1/WP5: 任务启动时清理过期 checkpoint、变更计划与作业记录
+    unawaited(_checkpoints.cleanupExpired());
+    unawaited(_changePlans.prune());
+    unawaited(ManagedJobService().cleanupExpired());
 
     _currentTask = AgentTask(
       id: _uuid.v4(),
@@ -1373,6 +1426,7 @@ class AgentEngine {
       _confirmCompleter!.complete(false);
     }
     _pendingConfirmCommand = null;
+    _pendingChangePlan = null;
     // R2: cancel 确认超时定时器，避免 Timer 泄漏
     _confirmTimeoutTimer?.cancel();
     _confirmTimeoutTimer = null;
@@ -2124,6 +2178,41 @@ class AgentEngine {
             ));
             _trimMessages(_conversationHistory);
             continue;
+          }
+          // WP4: 变更后验证门 — 有变更且未成功 verify 时，最多提醒 2 次；
+          // 模型明确声明“未独立验证”或重试耗尽后放行，但操作单标记未验证。
+          if (_hasUnverifiedChanges) {
+            final declaredUnverified = _declaresUnverified(step);
+            if (shouldBlockFinishForVerification(
+              hasUnverifiedChanges: true,
+              declaredUnverified: declaredUnverified,
+              retryCount: _verifyFinishRetryCount,
+            )) {
+              _verifyFinishRetryCount++;
+              agentLogger.warn('ReAct',
+                  '任务有未验证变更，要求先 verify (重试 $_verifyFinishRetryCount/$maxVerifyFinishRetries)');
+              onEvent?.call(AgentEvent.info(UiText.t(
+                  '⚠️ 本任务修改了目标环境，但还没有通过 verify 的独立验证证据',
+                  '⚠️ This task changed the target environment but has no passing verify evidence')));
+              _conversationHistory.add(ChatMessage.create(
+                role: 'user',
+                content: '你修改过目标环境，但最后一次变更后没有成功的验证证据。'
+                    '请立即调用 verify 工具检查受影响的服务状态、监听端口、配置语法或错误日志；'
+                    '如果当前环境确实无法验证（缺少 systemctl/curl 等），'
+                    '请在回答的“现状”中明确写“未独立验证”并说明原因，然后再 finish。'
+                    '不得把未验证的变更描述为已确认成功。',
+              ));
+              _trimMessages(_conversationHistory);
+              continue;
+            }
+            // 放行：如实标记未验证，不谎报绿色
+            _hasUnverifiedChanges = false;
+            _operationBadges.add(OperationBadge(
+              text: declaredUnverified
+                  ? UiText.t('未独立验证（模型已声明）', 'Not independently verified (declared)')
+                  : UiText.t('未验证：有变更但没有验证证据', 'Unverified: changes without evidence'),
+              level: 'warning',
+            ));
           }
           agentLogger.info('ReAct', '任务完成 (AI 返回 finish 动作)');
           // 「回答:」块是面向用户的完整正文，进操作单结论层（answerBody）；
@@ -3527,12 +3616,75 @@ class AgentEngine {
           command: command);
     }
 
+    // WP1: 变更计划 — warn/blocked 级命令在执行前生成
+    // “改什么 / 影响谁 / 怎么退 / 怎么验”，dry-run 失败直接阻止执行。
+    ChangePlan? changePlan;
+    if (safetyLevel == SafetyLevel.warn ||
+        safetyLevel == SafetyLevel.blocked) {
+      try {
+        changePlan = await _changePlans.buildForCommand(
+          taskId: _currentTask?.id ?? 'unknown',
+          hostId: hostId ?? 'local',
+          command: command,
+          risk: safetyLevel == SafetyLevel.blocked
+              ? ChangePlanRisk.blocked
+              : ChangePlanRisk.warn,
+          executor: executor,
+          isLocal: _isLocalSession,
+        );
+      } catch (e) {
+        agentLogger.warn('ChangePlan', '生成变更计划失败(忽略): $e');
+      }
+      // R1: 计划生成包含 dry-run 命令；await 后必须重新确认任务仍有效
+      if (!stillCurrent()) {
+        return _EarlyExecutionResult(shouldContinue: false, command: command);
+      }
+      if (!active()) {
+        onSuccess(false, 'task_invalid_after_plan', 0);
+        return _EarlyExecutionResult(shouldContinue: false, command: command);
+      }
+      final dryRun = changePlan?.dryRun;
+      if (changePlan != null && dryRun != null && dryRun.available &&
+          dryRun.success == false) {
+        _commandRejectedThisTurn = true;
+        await _changePlans.markStatus(
+            changePlan.id, ChangePlanStatus.dryRunBlocked);
+        if (hostId != null) {
+          try {
+            await AuditLogger.log(
+              hostId: hostId!,
+              command: command,
+              safetyLevel: safetyLevel.name,
+              output: dryRun.output,
+              executed: false,
+              metadata: {...auditMetadata, 'policyReason': 'dry_run_blocked'},
+            );
+          } catch (e) {
+            agentLogger.warn('Audit', '审计日志写入失败(dry-run 阻止): $e');
+          }
+        }
+        onEvent?.call(AgentEvent.info(UiText.t(
+            '⛔ 变更预检未通过，命令未执行。\n预检: ${dryRun.command}\n'
+                '${dryRun.output}',
+            '⛔ Change dry-run failed; command was not run.\n'
+                'Validator: ${dryRun.command}\n${dryRun.output}')));
+        final observation = '观测: 变更预检未通过，命令未执行。\n'
+            '预检命令: ${dryRun.command}\n'
+            '输出: ${dryRun.output}\n'
+            '请先修复配置或改用不会产生该问题的变更方案。';
+        onSuccess(false, 'dry_run_blocked', 0);
+        return _EarlyExecutionResult(
+            shouldContinue: true, observation: observation, command: command);
+      }
+    }
+
     // 需要用户确认：warn（询问档）与 blocked（询问/自动档）
     if (decision == CommandGateDecision.confirm) {
       agentLogger.warn('ReAct', '命令需要确认: $command (模式: ${_permissionMode.id})');
       final confirmCompleter = Completer<bool>();
       var confirmTimedOut = false;
       _pendingConfirmCommand = command;
+      _pendingChangePlan = changePlan;
       _confirmCompleter = confirmCompleter;
       // 每次开始等待都要清掉上一次的结论：残留的 true 会把下一次真实的
       // "用户拒绝"错标成超时。
@@ -3578,6 +3730,7 @@ class AgentEngine {
         _confirmTimeoutTimer = null;
         _confirmCompleter = null;
         _pendingConfirmCommand = null;
+        _pendingChangePlan = null;
       }
       if (!stillCurrent()) {
         onSuccess(false, 'task_replaced_during_confirm', 0);
@@ -3589,6 +3742,14 @@ class AgentEngine {
         return _EarlyExecutionResult(shouldContinue: false, command: command);
       }
       _confirmWaitSeconds += DateTime.now().difference(waitStart).inSeconds;
+
+      // WP1: 计划状态跟随用户审批结果落库（超时/拒绝都算 rejected）
+      if (changePlan != null) {
+        await _changePlans.markStatus(
+          changePlan.id,
+          confirmed ? ChangePlanStatus.approved : ChangePlanStatus.rejected,
+        );
+      }
 
       if (!confirmed) {
         _commandRejectedThisTurn = true;
@@ -3636,6 +3797,31 @@ class AgentEngine {
           UiText.t('✅ 用户已确认，开始执行...', '✅ Confirmed, executing...')));
     }
 
+    // WP1: 未经人工确认的放行（自动/全自动档）也把计划标记为已执行，
+    // 保证“计划 → 实际执行”在历史里可追溯；同时展示计划并记审计，
+    // 不允许静默跳过（全自动档尤其需要）。
+    if (changePlan != null) {
+      await _changePlans.markStatus(changePlan.id, ChangePlanStatus.executed);
+      if (!stillCurrent() || !active()) {
+        onSuccess(false, 'task_invalid_after_plan_status', 0);
+        return _EarlyExecutionResult(shouldContinue: false, command: command);
+      }
+      if (decision == CommandGateDecision.execute) {
+        _pendingChangePlan = changePlan;
+        _notifyTaskUpdate();
+        await _auditAutoApprovedPlan(
+          plan: changePlan,
+          hostId: hostId,
+          command: command,
+          extraMetadata: auditMetadata,
+        );
+        if (!stillCurrent() || !active()) {
+          onSuccess(false, 'task_invalid_after_plan_audit', 0);
+          return _EarlyExecutionResult(shouldContinue: false, command: command);
+        }
+      }
+    }
+
     // 执行命令
     _currentTask = _currentTask!.copyWith(
       status: AgentStatus.executing,
@@ -3647,6 +3833,14 @@ class AgentEngine {
 
     if (safetyLevel == SafetyLevel.info) {
       agentLogger.info('ReAct', '低风险操作提示: $command');
+    }
+
+    // WP2: 修改类命令执行前采集内容级 checkpoint（可恢复快照）
+    await _captureShellCheckpoint(command, executor, generation);
+    // R1: 采集是 await；代际已变时不能再下发主命令
+    if (!stillCurrent() || !active()) {
+      onSuccess(false, 'task_invalid_after_checkpoint', 0);
+      return _EarlyExecutionResult(shouldContinue: false, command: command);
     }
 
     // 失败回滚：修改类命令执行前做快照（只读，不影响原命令）
@@ -3848,6 +4042,9 @@ class AgentEngine {
           command: command,
           success: result.success,
           conversationId: _currentTask?.operationId ?? _operationId,
+          taskId: _currentTask?.id,
+          checkpointId: _activeTaskCheckpointId,
+          planId: changePlan?.id,
         );
         if (genAtRecord == generation &&
             stillCurrent() &&
@@ -3861,11 +4058,38 @@ class AgentEngine {
             rollbackCommand: record.rollbackCommand,
             success: record.success,
           ));
+          // WP4: 发生过变更，finish 前需要验证
+          _hasUnverifiedChanges = true;
         }
       } catch (e) {
         // R8: 持久化失败不可静默吞掉，需记录日志带上下文
         agentLogger.warn('ChangeRecord',
             '记录变更台账失败(忽略): hostId=$hostId, cmd=$command, err=$e');
+      }
+    }
+
+    // WP2: 无法做内容快照的修改类命令（目标无法识别）记录命令级证据，
+    // 让回滚报告至少能说明“这条变更没有自动回滚依据”，而不是静默缺失。
+    if (commandStarted &&
+        safetyLevel != SafetyLevel.safe &&
+        modifyTarget == null) {
+      try {
+        final taskId = _currentTask?.id;
+        if (taskId != null) {
+          await _checkpoints.captureCommand(
+            taskId: taskId,
+            hostId: hostId ?? 'local',
+            command: command,
+            success: result.success,
+            exitCode: result.exitCode,
+            rollbackCommand: ChangeRecordService.buildRollbackCommand(
+              command,
+              ChangeRecordService.inferType(command),
+            ),
+          );
+        }
+      } catch (e) {
+        agentLogger.warn('Checkpoint', '命令级快照记录失败(忽略): $e');
       }
     }
 
@@ -4086,10 +4310,306 @@ class AgentEngine {
   /// ═══════════════════════════════════════════════════════
   /// 返回 true 表示继续循环，false 表示应退出
   /// 文件工具不在 shell 变更台账里，这里补一条变更 + 审计，保证“可追溯”覆盖文件编辑
+  /// WP4: 模型是否诚实声明了“未独立验证”
+  bool _declaresUnverified(ReActStep step) {
+    final text =
+        '${step.thought}\n${step.answer ?? ''}\n${step.sections ?? ''}'
+            .toLowerCase();
+    return text.contains('未独立验证') ||
+        text.contains('无法独立验证') ||
+        text.contains('未验证') ||
+        text.contains('not independently verified') ||
+        text.contains('unverified');
+  }
+
+  /// WP1: 哪些工具需要变更审批。
+  ///
+  /// 语义按副作用类别推导，不维护第二份工具名单（AGENTS.md R5-4）：
+  /// - read/network/orchestration 不需要；
+  /// - 纯下载（只写本地副本）不需要；
+  /// - 其余 write/destructive 一律需要。
+  bool _toolNeedsChangeApproval(String toolName, AgentTool tool) {
+    if (tool.kind == ToolKind.read ||
+        tool.kind == ToolKind.network ||
+        tool.kind == ToolKind.orchestration) {
+      return false;
+    }
+    const downloadOnly = {'sftp_download', 'collect_file'};
+    return !downloadOnly.contains(toolName);
+  }
+
+  /// WP1: 自动/全自动档放行时仍要留下计划审计（planId + 自动批准标记），
+  /// 保证“计划 → 执行”可追溯，不静默跳过。
+  Future<void> _auditAutoApprovedPlan({
+    required ChangePlan plan,
+    required String? hostId,
+    required String command,
+    Map<String, dynamic> extraMetadata = const {},
+  }) async {
+    if (hostId == null) return;
+    try {
+      await AuditLogger.log(
+        hostId: hostId,
+        command: command,
+        safetyLevel: plan.riskLevel.name,
+        output: plan.dryRun?.output,
+        executed: false,
+        metadata: {
+          ...extraMetadata,
+          'policyReason': 'change_plan_auto_approved',
+          'planId': plan.id,
+          'autoApproved': true,
+          'changePlanRisk': plan.riskLevel.name,
+        },
+      );
+    } catch (e) {
+      agentLogger.warn('Audit', '审计日志写入失败(计划自动批准): $e');
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // WP2: 任务级 checkpoint 采集
+  // ═══════════════════════════════════════════════════════
+
+  /// 懒创建任务 checkpoint（只读任务不落空快照）
+  Future<void> _ensureCheckpoint({required int myGeneration}) async {
+    if (_activeTaskCheckpointId != null) return;
+    final taskId = _currentTask?.id;
+    if (taskId == null) return;
+    final cp = await _checkpoints.begin(
+      taskId: taskId,
+      hostId: hostId ?? 'local',
+    );
+    // R1: await 后必须检查代际，旧任务不能把 checkpoint 写到新任务上
+    if (myGeneration != _currentTaskGeneration ||
+        _currentTask?.id != taskId) {
+      return;
+    }
+    _activeTaskCheckpointId = cp.id;
+  }
+
+  /// 修改类 shell 命令执行前采集内容级快照。
+  ///
+  /// 只做“能自动恢复”的部分：文件/服务/包/权限目标。
+  /// 无法识别目标或无法备份时不伪造快照，交给命令级台账与报告说明。
+  Future<void> _captureShellCheckpoint(
+    String command,
+    CommandExecutor executor,
+    int myGeneration,
+  ) async {
+    final target = RollbackAdvisor.analyze(command);
+    final taskId = _currentTask?.id;
+    if (target == null || taskId == null) return;
+    final host = hostId ?? 'local';
+    final isLocal = executor is! SSHService;
+    final useSudo = command.trimLeft().startsWith('sudo ');
+    try {
+      switch (target.type) {
+        case ModifyTargetType.configFile:
+        case ModifyTargetType.fileWrite:
+          await _ensureCheckpoint(myGeneration: myGeneration);
+          if (myGeneration != _currentTaskGeneration) return;
+          await _checkpoints.captureFile(
+            taskId: taskId,
+            hostId: host,
+            path: target.name,
+            executor: executor,
+            isLocal: isLocal,
+          );
+          break;
+        case ModifyTargetType.service:
+          await _ensureCheckpoint(myGeneration: myGeneration);
+          if (myGeneration != _currentTaskGeneration) return;
+          await _checkpoints.captureService(
+            taskId: taskId,
+            hostId: host,
+            unit: target.name,
+            executor: executor,
+            isLocal: isLocal,
+            useSudo: useSudo,
+          );
+          break;
+        case ModifyTargetType.package:
+          await _ensureCheckpoint(myGeneration: myGeneration);
+          if (myGeneration != _currentTaskGeneration) return;
+          await _checkpoints.capturePackage(
+            taskId: taskId,
+            hostId: host,
+            packageName: target.name,
+            executor: executor,
+            isLocal: isLocal,
+          );
+          break;
+        case ModifyTargetType.permission:
+          // chmod/chown 的对象是路径时，用内容+mode 快照恢复；
+          // 用户/组级操作没有可靠逆操作，记录命令级证据（回滚命令可能为 null）
+          if (target.name.contains('/')) {
+            await _ensureCheckpoint(myGeneration: myGeneration);
+            if (myGeneration != _currentTaskGeneration) return;
+            await _checkpoints.captureFile(
+              taskId: taskId,
+              hostId: host,
+              path: target.name,
+              executor: executor,
+              isLocal: isLocal,
+              note: '权限变更：文件内容与 mode 已快照',
+            );
+          }
+          break;
+        case ModifyTargetType.unknown:
+          break;
+      }
+    } catch (e) {
+      // 采集失败不能阻断主变更，但必须留痕（R8）
+      agentLogger.warn('Checkpoint', '命令快照采集失败(忽略): $e');
+    }
+  }
+
+  /// 写类/破坏性工具执行前采集目标文件快照
+  Future<void> _captureToolCheckpoint({
+    required String toolName,
+    required AgentTool tool,
+    required ToolArgs args,
+    required CommandExecutor executor,
+    required int myGeneration,
+  }) async {
+    if (tool.kind == ToolKind.read ||
+        tool.kind == ToolKind.network ||
+        tool.kind == ToolKind.orchestration) {
+      return;
+    }
+    // 纯下载只写本地副本，不属于“改动目标环境”
+    const downloadOnly = {'sftp_download', 'collect_file'};
+    if (downloadOnly.contains(toolName)) return;
+
+    final taskId = _currentTask?.id;
+    if (taskId == null) return;
+    final host = hostId ?? 'local';
+    final targets = <({String path, bool isLocal})>[];
+    switch (toolName) {
+      case 'file_write':
+      case 'file_patch':
+        targets.add((path: args.getString('path'), isLocal: _isLocalSession));
+        break;
+      case 'local_file_write':
+      case 'local_file_patch':
+      case 'local_file_delete':
+        targets.add((path: args.getString('path'), isLocal: true));
+        break;
+      case 'local_file_move':
+        targets.add((path: args.getString('path'), isLocal: true));
+        targets.add((path: args.getString('dst'), isLocal: true));
+        break;
+      case 'sftp_upload':
+        targets.add((path: args.getString('remote'), isLocal: false));
+        break;
+      case 'file_sync':
+        targets.add((path: args.getString('remoteDir'), isLocal: false));
+        break;
+      default:
+        // upload_to / broadcast_upload 的目标不在当前 executor 上，
+        // 由命令级台账记录；避免用错误的连接读写别人家的文件。
+        return;
+    }
+    final valid = targets.where((t) => t.path.trim().isNotEmpty).toList();
+    if (valid.isEmpty) return;
+
+    try {
+      await _ensureCheckpoint(myGeneration: myGeneration);
+      if (myGeneration != _currentTaskGeneration) return;
+      for (final t in valid) {
+        await _checkpoints.captureFile(
+          taskId: taskId,
+          hostId: host,
+          path: t.path,
+          executor: executor,
+          isLocal: t.isLocal,
+        );
+        if (myGeneration != _currentTaskGeneration) return;
+      }
+    } catch (e) {
+      agentLogger.warn('Checkpoint', '工具快照采集失败(忽略): $e');
+    }
+  }
+
+  /// 无内容备份的写工具变更（upload_to / broadcast_upload 等）记录命令级快照
+  Future<void> _captureToolCommandCheckpoint({
+    required String toolName,
+    required ToolArgs args,
+    required ToolResult result,
+    required String description,
+  }) async {
+    const pathCaptured = {
+      'file_write',
+      'file_patch',
+      'local_file_write',
+      'local_file_patch',
+      'local_file_delete',
+      'local_file_move',
+      'sftp_upload',
+      'file_sync',
+    };
+    if (pathCaptured.contains(toolName)) return;
+    final taskId = _currentTask?.id;
+    if (taskId == null) return;
+    try {
+      await _checkpoints.captureCommand(
+        taskId: taskId,
+        hostId: hostId ?? 'local',
+        command: description,
+        success: result.success,
+        rollbackCommand: null,
+      );
+    } catch (e) {
+      agentLogger.warn('Checkpoint', '工具命令级快照失败(忽略): $e');
+    }
+  }
+
+  /// WP4: 吸收结构化验证报告
+  ///
+  /// - 通过/失败/无法验证分别映射 success/error/info 徽标；
+  /// - 只有“全部通过且没有无法验证项”才解除未验证状态；
+  /// - 失败时保留 `_hasUnverifiedChanges`，finish 门会继续要求处理或声明未验证。
+  void _applyVerificationReport(VerificationReport report) {
+    _lastVerificationReport = report;
+    for (final item in report.items.take(6)) {
+      final level = item.passed
+          ? 'success'
+          : item.failed
+              ? 'error'
+              : 'info';
+      final label = item.passed
+          ? '验证通过'
+          : item.failed
+              ? '验证失败'
+              : '无法验证';
+      _operationBadges.add(OperationBadge(
+        text: '$label: ${item.target}（${item.actual}）',
+        level: level,
+      ));
+    }
+    if (report.items.isNotEmpty && !report.hasUnresolved) {
+      _hasUnverifiedChanges = false;
+      _verifyFinishRetryCount = 0;
+    }
+  }
+
+  /// 终态收口：open → committed（快照继续保留，供用户手动回滚）
+  void _finalizeCheckpointAsync(String taskId) {
+    unawaited(() async {
+      try {
+        await _checkpoints.finalize(taskId, hostId: hostId ?? 'local');
+      } catch (e) {
+        agentLogger.warn('Checkpoint', '任务 checkpoint 收口失败: $e');
+      }
+    }());
+  }
+
   Future<void> _recordToolFileChange({
     required String toolName,
     required ToolArgs args,
     required ToolResult result,
+    String? planId,
   }) async {
     if (!_tools.isChangeRecordingTool(toolName)) return;
     final explicitHost = args.getString('hostId').trim();
@@ -4110,6 +4630,9 @@ class AgentEngine {
         forceType: ChangeType.fileOperation,
         localRestoreFrom: result.restoreFrom,
         localRestoreTo: result.restoreTo,
+        taskId: _currentTask?.id,
+        checkpointId: _activeTaskCheckpointId,
+        planId: planId,
       );
       if (genAtRecord == _currentTaskGeneration &&
           record.success &&
@@ -4125,6 +4648,8 @@ class AgentEngine {
           additions: result.diffAdditions,
           deletions: result.diffDeletions,
         ));
+        // WP4: 文件变更成功，finish 前需要验证
+        _hasUnverifiedChanges = true;
       }
     } catch (e) {
       agentLogger.warn('ChangeRecord',
@@ -4149,6 +4674,15 @@ class AgentEngine {
       agentLogger.warn(
           'Audit', '记录文件变更审计失败(忽略): host=$targetHost, op=$description, err=$e');
     }
+
+    // WP2: 目标文件不在当前连接上的写工具（upload_to / broadcast_upload）
+    // 记录命令级快照，保证回滚报告能覆盖到这次分发。
+    await _captureToolCommandCheckpoint(
+      toolName: toolName,
+      args: args,
+      result: result,
+      description: description,
+    );
   }
 
   Future<bool> _handleToolAction(ReActStep step, CommandExecutor executor,
@@ -4319,13 +4853,75 @@ class AgentEngine {
     );
     onEvent?.call(toolCommandEvent);
 
-    // 破坏性工具（如 local_file_delete）默认必须用户确认后才执行。
-    // 全自动档跳过确认；与危险命令共用 _confirmCompleter / 超时策略 / 取消路径，
-    // 不另造一套等待机制。
-    if (tool.kind == ToolKind.destructive &&
-        destructiveToolNeedsConfirm(_permissionMode)) {
+    // WP1: 写类工具与破坏性工具统一纳入变更审批。
+    // 下载类只写本地副本，不触发审批；全自动档跳过人工确认但仍做 dry-run 门。
+    final needsChangeApproval = _toolNeedsChangeApproval(toolName, tool);
+    ChangePlan? toolPlan;
+    if (needsChangeApproval) {
+      try {
+        toolPlan = await _changePlans.buildForFileTool(
+          taskId: toolTaskId ?? 'unknown',
+          hostId: hostId ?? 'local',
+          toolName: toolName,
+          args: args.asMap
+              .map((k, v) => MapEntry(k, v?.toString() ?? '')),
+          executor: executor,
+          isLocal: _isLocalSession,
+          localFilePath: toolName.startsWith('local_'),
+        );
+      } catch (e) {
+        agentLogger.warn('ChangePlan', '生成工具变更计划失败(忽略): $e');
+      }
+      if (!stillCurrent() || !active()) return false;
+      final dryRun = toolPlan?.dryRun;
+      if (toolPlan != null &&
+          dryRun != null &&
+          dryRun.available &&
+          dryRun.success == false) {
+        await _changePlans.markStatus(
+            toolPlan.id, ChangePlanStatus.dryRunBlocked);
+        if (!stillCurrent() || !active()) return false;
+        final message = UiText.t(
+            '⛔ 变更预检未通过，工具 $toolName 未执行。\n预检: ${dryRun.command}\n${dryRun.output}',
+            '⛔ Change dry-run failed; tool $toolName was not run.\n'
+                'Validator: ${dryRun.command}\n${dryRun.output}');
+        onEvent?.call(AgentEvent.info(message));
+        onEvent?.call(AgentEvent.result(
+          commandId: toolCommandEvent.id,
+          success: false,
+          error: message,
+          command: toolUiDisplay,
+          hostId: hostId,
+          toolName: toolName,
+        ));
+        final observation = '观测: 变更预检未通过，工具 $toolName 未执行。\n'
+            '预检命令: ${dryRun.command}\n'
+            '输出: ${dryRun.output}\n'
+            '请先修复配置或改用不会产生该问题的变更方案。';
+        _conversationHistory
+            .add(ChatMessage.create(role: 'user', content: observation));
+        _trimMessages(_conversationHistory);
+        return true;
+      }
+    }
+
+    final needsDestructiveConfirm =
+        tool.kind == ToolKind.destructive && destructiveToolNeedsConfirm(_permissionMode);
+    // 询问档：写类工具必须人工确认；自动/全自动档视为“已预授权”，
+    // 仍会生成计划、跑 dry-run、写审计与 checkpoint。
+    final needsWriteConfirm = needsChangeApproval &&
+        _permissionMode == AgentPermissionMode.ask;
+    if (needsDestructiveConfirm || needsWriteConfirm) {
+      _pendingChangePlan = toolPlan;
       final approved = await _confirmToolExecution(toolName, toolUiDisplay,
           myGeneration: myGeneration);
+      _pendingChangePlan = null;
+      if (toolPlan != null) {
+        await _changePlans.markStatus(
+          toolPlan.id,
+          approved ? ChangePlanStatus.approved : ChangePlanStatus.rejected,
+        );
+      }
       // R1: await 之后先检查 identity + 代际 + 终态，再决定后续状态写入
       if (!stillCurrent() || !active()) return false;
       if (!approved) {
@@ -4348,7 +4944,32 @@ class AgentEngine {
         _trimMessages(_conversationHistory);
         return true;
       }
+    } else if (toolPlan != null) {
+      // 自动/全自动档：无人工确认，但计划状态要落库，并且必须展示计划 +
+      // 记审计，保证“计划 → 执行”可追溯，不静默跳过。
+      await _changePlans.markStatus(toolPlan.id, ChangePlanStatus.approved);
+      if (!stillCurrent() || !active()) return false;
+      _pendingChangePlan = toolPlan;
+      _notifyTaskUpdate();
+      await _auditAutoApprovedPlan(
+        plan: toolPlan,
+        hostId: hostId,
+        command: toolUiDisplay,
+      );
+      if (!stillCurrent() || !active()) return false;
     }
+
+    // WP2: 写类/破坏性工具执行前采集内容级快照（确认之后再采集，
+    // 用户拒绝的调用不会产生任何备份）。
+    await _captureToolCheckpoint(
+      toolName: toolName,
+      tool: tool,
+      args: args,
+      executor: executor,
+      myGeneration: myGeneration,
+    );
+    // R1: 采集是 await；期间任务可能被取消或切换代际
+    if (!stillCurrent() || !active()) return false;
 
     // 设置执行状态
     _currentTask = _currentTask!.copyWith(
@@ -4379,6 +5000,7 @@ class AgentEngine {
       // 授权弹窗可能在任务取消后才返回；工具在真正执行前用它再拦一次。
       tool.isTaskActive = active;
       tool.permissionMode = taskPermissionMode;
+      tool.taskId = toolTaskId;
       final result = await tool.execute(
         executor: executor,
         args: args,
@@ -4394,6 +5016,11 @@ class AgentEngine {
       if (!active()) {
         agentLogger.info('ReAct', '工具执行期间任务已终止或暂停');
         return false;
+      }
+
+      // WP4: verify 工具返回结构化报告，驱动徽标与 finish 门
+      if (toolName == 'verify' && result.verificationReport != null) {
+        _applyVerificationReport(result.verificationReport!);
       }
 
       agentLogger.info('ReAct', '工具 $toolName 执行结果: success=${result.success}');
@@ -4431,6 +5058,7 @@ class AgentEngine {
         toolName: toolName,
         args: args,
         result: result,
+        planId: toolPlan?.id,
       );
 
       // R1: 台账/审计是 await；用户可能在这期间点了停止或暂停。
@@ -4505,6 +5133,7 @@ class AgentEngine {
       if (tool.permissionMode == taskPermissionMode) {
         tool.permissionMode = null;
       }
+      tool.taskId = null;
     }
   }
 
@@ -4572,6 +5201,23 @@ class AgentEngine {
     final nowElapsed = _taskStartTime != null
         ? DateTime.now().difference(_taskStartTime!).inSeconds
         : 0;
+    // WP2: 报告带上任务级快照元数据，操作单据此显示“回滚整个任务”入口。
+    // 终态统一在这里收口 checkpoint（cancel/finish/异常都走 emitReport）。
+    final checkpointId = _activeTaskCheckpointId;
+    final checkpointEntryCount = checkpointId == null
+        ? 0
+        : TaskCheckpointsDao.cachedEntryCount(checkpointId);
+    _finalizeCheckpointAsync(task.id);
+    // WP5: 任务结束时仍在运行的托管作业要显式告诉用户，避免以为作业随任务终止
+    final runningJobBadges = ManagedJobsDao.cached
+        .where((j) => j.taskId == task.id && j.isActive)
+        .take(3)
+        .map((j) => OperationBadge(
+              text: UiText.t(
+                  '后台作业仍在运行: ${j.id}', 'Background job still running: ${j.id}'),
+              level: 'info',
+            ))
+        .toList(growable: false);
     final report = OperationReport(
       operationId: task.operationId ?? _operationId ?? task.id,
       taskId: task.id,
@@ -4592,10 +5238,14 @@ class AgentEngine {
       changes: List<OperationChange>.unmodifiable(_operationChanges),
       plan: List<PlanStep>.unmodifiable(_currentPlan),
       stateBadges: isSuccess
-          ? List<OperationBadge>.unmodifiable(_operationBadges)
+          ? List<OperationBadge>.unmodifiable(
+              [..._operationBadges, ...runningJobBadges])
           : const [],
       verified: isSuccess && _operationBadges.any((b) => b.level == 'success'),
       aiGenerated: isSuccess && (rawSummary.isNotEmpty || rawAnswer.isNotEmpty),
+      checkpointId: checkpointId,
+      checkpointEntryCount: checkpointEntryCount,
+      verification: _lastVerificationReport?.toJson(),
       finishState: finishState.name,
     );
 
@@ -4749,6 +5399,7 @@ class AgentEngine {
     if (confirm != null && !confirm.isCompleted) confirm.complete(false);
     _confirmCompleter = null;
     _pendingConfirmCommand = null;
+    _pendingChangePlan = null;
     final choice = _choiceCompleter;
     if (choice != null && !choice.isCompleted) choice.complete('');
     _choiceCompleter = null;
@@ -5529,10 +6180,42 @@ class AgentEngine {
       }
     }
 
+    // WP3: 主机画像摘要（只读缓存，不在这里发命令，保证任务启动不被采集阻塞）
+    final hostSummary = _buildHostProfileSummary();
+    if (hostSummary.isNotEmpty) {
+      buffer.writeln();
+      buffer.writeln(hostSummary);
+    }
+
     final memory = _memory.buildContext();
     if (memory.isNotEmpty) buffer.writeln('\n$memory');
 
     return buffer.toString();
+  }
+
+  /// WP3: 画像摘要 + 最近一次变更，总长度 ≤1500 字符
+  String _buildHostProfileSummary() {
+    final hid = hostId ?? 'local';
+    final buf = StringBuffer();
+    final profile = HostProfilesDao.getCached(hid);
+    if (profile != null) {
+      buf.writeln(profile.buildPromptSummary());
+    }
+    final recent = ChangeRecordsDao.getCachedByHost(hid, limit: 1);
+    if (recent.isNotEmpty) {
+      final r = recent.first;
+      final oneLine = r.command.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final brief = oneLine.length <= 120
+          ? oneLine
+          : '${oneLine.substring(0, 120)}…';
+      buf.writeln('【最近变更】${r.timestamp.toIso8601String()} '
+          '${r.success ? '成功' : '失败'} · $brief');
+    }
+    var text = buf.toString().trim();
+    if (text.length > 1500) {
+      text = '${text.substring(0, 1500)}\n… 摘要已截断，完整画像请调用 host_profile';
+    }
+    return text;
   }
 
   /// 构建多机编排模式 system prompt 段落

@@ -174,16 +174,24 @@
   "commonUnlimited": "Illimitato",
   "compactFailed": "Compattazione della conversazione fallita",
   "compacting": "Compattazione della conversazione...",
-
   "compactNotice": "{absorbed} messaggi compressi: {pinnedLines} righe di sola lettura, riepilogo avanzamento {progressKb} kB ({mode}). Il testo originale resta nella cronologia.",
   "@compactNotice": {
     "placeholders": {
-      "absorbed": { "type": "int" },
-      "pinnedLines": { "type": "int" },
-      "progressKb": { "type": "String" },
-      "mode": { "type": "String" }
+      "absorbed": {
+        "type": "int"
+      },
+      "pinnedLines": {
+        "type": "int"
+      },
+      "progressKb": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
     }
-  },  "confirm": "Conferma",
+  },
+  "confirm": "Conferma",
   "connErrAuth": "Autenticazione fallita, verificare nome utente e password/chiave",
   "connErrGeneric": "Verificare la connessione di rete e lo stato del server",
   "connErrHostKey": "La chiave dell’host non ha superato la verifica (rifiutata o non corrisponde a quella salvata)",
@@ -1313,30 +1321,563 @@
   "aiModelFunctionCallingHint": "Chiamata allo strumento nativo (API degli strumenti OpenAI), sono abilitati solo i modelli che supportano questo protocollo",
   "terminalModelLockedRunning": "L'agente è in esecuzione, cambia il modello o l'attrezzatura pensante una volta terminato.",
   "changeRecordRestoreLocalFile": "I seguenti file verranno ripristinati localmente, senza passare da alcun server:",
+  "agentUiTaskRecord": "Registro attività",
+  "agentUiCompleted": "Completato",
+  "agentUiFailed": "Non riuscito",
+  "agentUiCancelled": "Annullato",
+  "agentUiInterrupted": "Interrotto",
+  "agentUiPlanTitle": "Elenco esecuzioni",
+  "agentUiPlanByAi": "Piano AI",
+  "agentUiPlanWarning": "Il piano presenta ancora passaggi non completati, verificare se sono stati tutti completati",
+  "agentUiConclusion": "Conclusione",
+  "agentUiVerifiedEvidence": "Avere prove di verifica",
+  "agentUiAiConclusion": "Conclusione AI",
+  "agentUiContinueTask": "Continuare l'attività",
+  "agentUiOperationCopied": "L'ordine dell'operazione è stato copiato",
+  "agentUiCopyAnswer": "Copia risposta",
+  "agentUiCopied": "Copiato",
+  "agentUiAnswerCopied": "La risposta è stata copiata negli appunti",
+  "agentUiChangesAndRollback": "Modifiche e rollback",
+  "agentUiAuditLog": "Record di audit",
+  "agentUiProcessAndEvidence": "Processo e prove",
+  "agentUiFullSummary": "Riepilogo completo",
+  "agentUiNoEvidence": "Nessun record di esecuzione espandibile",
+  "agentUiContextHint": "Contesto occupato; più del 70% Il motore inizierà quindi a scartare i messaggi più vecchi",
+  "agentUiGoalRunning": "Obiettivo in corso",
+  "agentUiGoalPaused": "Obiettivo in pausa",
+  "agentUiGoalFinished": "Obiettivo terminato",
+  "agentUiGoalEditAction": "Modifica obiettivo",
+  "agentUiGoalFinishAction": "Termina obiettivo",
+  "agentUiGoalClearAction": "Cancella record",
+  "agentUiGoalEditTitle": "Modifica obiettivo",
+  "agentUiGoalFinishTitle": "Terminare questo obiettivo?",
+  "agentUiGoalFinishBody": "L'obiettivo verrà contrassegnato come completato e le attività in esecuzione non verranno influenzate.",
+  "agentUiGoalBudgetExhausted": "Round esauriti",
+  "agentUiThinkingAndExecution": "Record di pensiero ed esecuzione",
+  "agentUiLessThanOneSecond": "Meno di 1 secondo",
+  "agentUiAgentTask": "Attività agente",
+  "agentUiOpenInTerminal": "Visualizza nel terminale",
+  "agentUiResume": "Riprendi",
+  "agentUiPause": "Pausa",
+  "agentUiStop": "Interrompi",
+  "agentUiThinking": "Pensando",
+  "agentUiExecuting": "Eseguendo",
+  "agentUiWaitingConfirm": "In attesa di conferma",
+  "agentUiPaused": "In pausa",
+  "agentUiIdle": "Pronto",
+  "agentUiToolCall": "Chiamata strumento",
+  "agentUiBlocked": "Intercettato",
+  "agentUiNeedsConfirm": "Richiede conferma",
+  "agentUiExecutedLabel": "In esecuzione",
+  "agentUiExecutable": "Eseguibile",
+  "agentUiRiskBlocked": "Il comando è stato protetto Intercettazione policy",
+  "agentUiChangeImpact": "Modifica impatto",
+  "agentUiConfirmImpact": "Conferma l'impatto prima dell'esecuzione",
+  "agentUiNoRollbackSnapshot": "Rollback: nessun rollback automatico, si consiglia di acquisire prima uno snapshot",
+  "agentUiCancel": "Annulla",
+  "agentUiConfirmExecute": "Conferma esecuzione",
+  "agentUiConfirmedLabel": "Confermato",
+  "agentUiConfirmedRecord": "Confermato prima dell'esecuzione",
+  "agentUiResultSuccess": "Esecuzione riuscita",
+  "agentUiLocalFileSection": "Accesso file locale",
+  "agentUiLocalFileEnable": "Consentito L'agente legge e scrive file locali",
+  "agentUiLocalFileDirs": "Autorizza directory",
+  "agentUiLocalFileAddDir": "Aggiungi directory",
+  "agentUiLocalFileRemoveDir": "Rimuovi directory",
+  "agentUiLocalFilePickTitle": "Seleziona la directory a cui è consentito l'agente a cui accedere",
+  "agentUiLocalFileNoDirs": "Non esiste ancora una directory autorizzata",
+  "agentUiLocalFileBlacklistHint": "I file delle chiavi e delle credenziali (~/.ssh, *.key, *.pem, .env) sono sempre inaccessibili",
+  "agentUiLocalFileTrashEmpty": "L'area di riciclo è vuota",
+  "agentUiLocalFileTrashClear": "Svuota l'area di riciclo",
+  "agentUiLocalFileTrashClearRefused": "Ci sono percorsi che non si trovano nell'area di riciclo e sono stati saltati e non eliminati",
+  "agentUiLocalExecAuthTitle": "Consentire l'accesso alla directory locale?",
+  "agentUiLocalExecAuthNote": "I percorsi sensibili (~/.ssh, .env, chiavi, ecc.) rimangono vietati.",
+  "agentUiLocalExecAuthAllow": "Consenti e continua",
+  "agentUiCommandLabel": "Comando terminale",
+  "agentUiPendingLabel": "in sospeso",
+  "agentUiToolDoneLabel": "Chiamato",
+  "agentUiFailedLabel": "Non riuscito",
+  "agentUiProcessFolded": "Processo compresso",
+  "agentUiCollapseProcess": "Espandi processo",
+  "agentUiExpandProcess": "Espandi",
+  "agentUiCollapse": "Comprimi",
+  "agentUiExpandText": "Espandi",
+  "agentUiViewFullOutput": "Visualizza output completo",
+  "agentUiExpandEach": "Elemento per elemento",
+  "agentUiPermissionModeTitle": "Autorizzazioni di esecuzione",
+  "agentUiPermissionAllowed": "Rilasciato",
+  "agentUiPermissionNotExecuted": "Non eseguito",
+  "agentUiPermFullAutoWarningTitle": "Modalità completamente automatica attivata?",
+  "agentUiPermFullAutoWarningBody": "L'agente non confermerà più uno per uno ed eseguirà direttamente tutti i comandi, inclusa l'eliminazione della configurazione del sistema e la formattazione del disco. Alcune operazioni non possono essere recuperate; il periodo di blackout della rete e le restrizioni sui file sensibili rimarranno in vigore. Assicurati di comprendere la portata dell'impatto.",
+  "agentUiPermissionEnable": "Abilita",
+  "agentUiPermissionModeUsage": "Utilizzo: /permission <sola lettura|ask|auto|completamente automatico>",
+  "agentUiCacheHit": "cache hit {percent}%",
+  "@agentUiCacheHit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiChangesCount": "{n} modifiche",
+  "@agentUiChangesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCallsCount": "{n} comandi",
+  "@agentUiCommandCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCount": "{n} comandi",
+  "@agentUiCommandCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCountOne": "1 comando",
+  "agentUiContextUsed": "contesto {percent}%",
+  "@agentUiContextUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExitCode": "Codice di uscita {n}",
+  "@agentUiExitCode": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExpandAll": "espandi tutti gli {n} elementi",
+  "@agentUiExpandAll": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailedCommands": "{n} comandi non riusciti",
+  "@agentUiFailedCommands": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureCount": "{n} fallito",
+  "@agentUiFailureCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureHintCancelled": "Esecuzione annullata. Puoi riavviare questo passaggio.",
+  "agentUiFailureHintDisconnected": "Connessione disconnessa. Si consiglia di riconnettersi prima al server e poi riprovare questo passaggio.",
+  "agentUiFailureHintInteractivePrompt": "Il comando è in attesa di input. Si consiglia di utilizzare parametri non interattivi (come -y / --batch) e riprovare.",
+  "agentUiFailureHintPermissionDenied": "Autorizzazioni insufficienti. Si consiglia di utilizzare sudo per riprovare o modificare l'utente con le autorizzazioni.",
+  "agentUiFailureHintSyntaxError": "Errore di sintassi del comando, non eseguito. Si consiglia di correggere il comando e riprovare.",
+  "agentUiFailureHintTimeout": "Timeout di esecuzione. Si consiglia di estendere il timeout o dividere il comando in parti più piccole e riprovare.",
+  "agentUiFailureHintUnknown": "Esecuzione fallita. Si consiglia di controllare l'output, correggerlo e riprovare.",
+  "agentUiFailureLabelCancelled": "Annullato",
+  "agentUiFailureLabelDisconnected": "Connessione disconnessa",
+  "agentUiFailureLabelInteractivePrompt": "In attesa di input",
+  "agentUiFailureLabelPermissionDenied": "Autorizzazioni insufficienti",
+  "agentUiFailureLabelSyntaxError": "Errore di sintassi del comando",
+  "agentUiFailureLabelTimeout": "Timeout di esecuzione",
+  "agentUiGoalRounds": "round {used}/{max}",
+  "@agentUiGoalRounds": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiGoalRoundsLeft": "{n} Round",
+  "@agentUiGoalRoundsLeft": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiItemsCount": "{n} elementi",
+  "@agentUiItemsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalExecAuthCreateLine": "La directory non esiste. Verrà creato con il permesso.\n",
+  "agentUiLocalExecAuthGrant": "Dopo aver consentito, l'accesso al file locale sarà abilitato e la directory sarà autorizzata.",
+  "agentUiLocalExecAuthHead": "L'agente deve eseguire il comando nella directory locale:\n{path}\n\n",
+  "@agentUiLocalExecAuthHead": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthReason": "Motivo: {reason}\n\n",
+  "@agentUiLocalExecAuthReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthorized": "Directory locale autorizzata: {path}",
+  "@agentUiLocalExecAuthorized": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearBody": "La cancellazione eliminerà definitivamente le copie di questi {count} elementi (circa {size}). Successivamente, i record di modifica {records} non verranno più ripristinati (i record stessi verranno conservati, ma i file non potranno essere recuperati).",
+  "@agentUiLocalFileTrashClearBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      },
+      "records": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearFailed": "{n} eliminazione dell'elemento non riuscita (potrebbe essere occupata da altri programmi)",
+  "@agentUiLocalFileTrashClearFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashCleared": "L'area di riciclaggio è stata svuotata: elimina l'elemento {count} e rilascia circa {size}",
+  "@agentUiLocalFileTrashCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashLabel": "area di riciclaggio: {count} elementi · Circa {size}",
+  "@agentUiLocalFileTrashLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLogCount": "{n} registri di sistema",
+  "@agentUiLogCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLogCountOne": "1 registri di sistema",
+  "agentUiMoreActions": "e {n}",
+  "@agentUiMoreActions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreChanges": "e {n} modifiche, vedere il record di controllo",
+  "@agentUiMoreChanges": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreOutputLines": "e {n} Riga",
+  "@agentUiMoreOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreSteps": "precedenti {n} passaggi",
+  "@agentUiMoreSteps": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiOutputLines": "{n} Linea",
+  "@agentUiOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPermDescAsk": "Le modifiche e i comandi ad alto rischio verranno richiesti per primi",
+  "agentUiPermDescAuto": "Le modifiche ordinarie verranno eseguite automaticamente, i comandi ad alto rischio verranno comunque richiesti",
+  "agentUiPermDescFullAuto": "Anche i comandi ad alto rischio verranno eseguiti automaticamente; il periodo di blackout della rete e le restrizioni sui file sensibili sono ancora in vigore",
+  "agentUiPermDescReadOnly": "Sono consentiti solo comandi di sola lettura, qualsiasi modifica verrà rifiutata",
+  "agentUiPermLabelAsk": "Chiedi",
+  "agentUiPermLabelAuto": "Automaticamente",
+  "agentUiPermLabelFullAuto": "Completamente automatico",
+  "agentUiPermLabelReadOnly": "Sola lettura",
+  "agentUiPermissionModeCurrent": "Modalità di autorizzazione corrente: {mode}",
+  "@agentUiPermissionModeCurrent": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPermissionModeSwitched": "Passato a \"{mode}\": {desc}",
+  "@agentUiPermissionModeSwitched": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "desc": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPhaseCancel": "Annullato",
+  "agentUiPhaseExec": "Esegui comando",
+  "agentUiPhaseFail": "Esecuzione fallita",
+  "agentUiPhasePause": "In pausa",
+  "agentUiPhaseResume": "Continua l'esecuzione",
+  "agentUiPhaseSummarize": "Organizza conclusione",
+  "agentUiPhaseThink": "Pensare",
+  "agentUiPhaseTool": "Esegui strumento",
+  "agentUiPhaseUnderstand": "Comprendere i requisiti",
+  "agentUiPhaseVerify": "Risultato della verifica",
+  "agentUiPhaseWaitChoice": "In attesa di selezione",
+  "agentUiPhaseWaitConfirm": "In attesa di conferma",
+  "agentUiPlanDone": "{n} completato",
+  "@agentUiPlanDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanFailed": "{n} fallito",
+  "@agentUiPlanFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanInProgress": "{n} in corso",
+  "@agentUiPlanInProgress": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanItems": "{n} elementi",
+  "@agentUiPlanItems": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanPending": "{n} in sospeso",
+  "@agentUiPlanPending": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanProgress": "Piano {done}/{total}",
+  "@agentUiPlanProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanSkipped": "{n} saltato",
+  "@agentUiPlanSkipped": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiProgressLines": "{n} elementi",
+  "@agentUiProgressLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiRiskPrefix": "Rischio: {reason}",
+  "@agentUiRiskPrefix": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRollbackPrefix": "Rollback: {command}",
+  "@agentUiRollbackPrefix": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRoundsCount": "{n} round",
+  "@agentUiRoundsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStep": "per i dettagli {n} passaggio",
+  "@agentUiStep": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStepsCount": "{n} passaggio",
+  "@agentUiStepsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiSuccessCount": "{n} Riuscito",
+  "@agentUiSuccessCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCount": "{n} inferenze",
+  "@agentUiThoughtCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCountOne": "1 inferenze",
+  "agentUiTokPerSec": "{n} tok/s",
+  "@agentUiTokPerSec": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTokensCount": "{estimated}{value} tok",
+  "@agentUiTokensCount": {
+    "placeholders": {
+      "estimated": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiToolCallsCount": "Lo strumento è stato chiamato {n} volte",
+  "@agentUiToolCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTruncated": "Troncato",
+  "agentUiTruncatedChars": "Troncato {n} Caratteri",
+  "@agentUiTruncatedChars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTurnLabel": "esimo {n} round",
+  "@agentUiTurnLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "ut_9dd16b4310": "Annulla",
-  "ut_929f88c953": "salvare",
-  "ut_375761b903": "Modifica",
-  "ut_12b4ff78f0": "Elimina",
   "ut_2439c9088c": "chiudere",
+  "ut_12b4ff78f0": "Elimina",
+  "ut_375761b903": "Modifica",
+  "ut_929f88c953": "salvare",
+  "ut_fe22bfe107": "Aggiorna",
   "ut_8d8a263df0": "Nome",
+  "ut_c96baaaa38": "comando",
   "ut_dd3bec10ce": "Va bene",
   "ut_2bbaf6e153": "Copiato",
+  "ut_fda3f94089": "eseguire",
   "ut_7713abebb3": "cronologia dei comandi",
-  "ut_c96baaaa38": "comando",
   "ut_bed1bc3d9f": "Comandi di scelta rapida",
   "ut_4064dc0579": "situazione generale",
   "ut_8b97bab772": "gruppo ospitante",
   "ut_c53688e21a": "Ospite",
   "ut_b996bd3d08": "Personalizza",
   "ut_400ef8d1c1": "Tutti gli strumenti",
+  "ut_aa56ccc31c": "sola lettura",
   "ut_5ea95f868c": "Nuovo server MCP",
   "ut_fb999767e8": "inoltro del porto",
+  "ut_6ea2ce2fe7": "Conferma il ripristino",
   "ut_ee627300a6": "L'agente è in esecuzione, riprova più tardi",
   "ut_8fa7ec1798": "Pensare",
-  "ut_19a5b5ad85": "Chiaro",
   "ut_5dc39ef856": "Seleziona",
+  "ut_8bcebbb092": "rollback",
   "ut_c4b7d3a09f": "Chiudi (Esc)",
-  "ut_fda3f94089": "eseguire",
+  "ut_c31fd08687": "Copia",
   "ut_6e269868a4": "1mila righe",
   "ut_60a303a337": "50.000 righe",
   "ut_386ffb419a": "100.000 righe",
@@ -1344,8 +1885,12 @@
   "ut_cf99c7c571": "Flusso di lavoro operativo e di manutenzione",
   "ut_422db29f9c": "Registro di controllo",
   "ut_b671baec90": "Cambia registro",
-  "ut_abcdfedd3e": "Risposta automatica alla richiesta di conferma",
+  "ut_71894cd635": "Host profiles",
+  "ut_f3bf0272eb": "Managed jobs",
+  "ut_df58feb710": "Scheduled runbooks",
   "ut_760a393290": "Importa la configurazione SSH",
+  "ut_f1f92af8d5": "Reload",
+  "ut_884a375253": "services",
   "ut_cce7c556ba": "Linee guida editoriali",
   "ut_1982929432": "Nuove specifiche",
   "ut_f996de5ff9": "Titolo",
@@ -1359,8 +1904,9 @@
   "ut_56c43b3c1f": "seguire rigorosamente",
   "ut_223ebc733a": "L'intelligenza artificiale deve essere eseguita così com'è e potrebbe non adattarsi",
   "ut_4ba4d0c89f": "Consentire all'IA di modificare i parametri senza violare il contratto",
+  "ut_33f20843ef": "Host is not connected: open its terminal first",
+  "ut_66197bd48d": "Ritorno",
   "ut_4c7c042a46": "Aggiungi server",
-  "ut_aa56ccc31c": "sola lettura",
   "ut_2c94b3027b": "Connesso",
   "ut_e5e228e9d3": "Aggiungi il server MCP",
   "ut_e7c0c60a9b": "Modifica il server MCP",
@@ -1368,6 +1914,7 @@
   "ut_3062040662": "Avvia il comando",
   "ut_635c6ac2e8": "Parametri (uno per riga)",
   "ut_86e6b6dae2": "URL del server",
+  "ut_4ad1ca4105": "Proxy in uscita (facoltativo)",
   "ut_7c1909ae8d": "tempo scaduto (ms)",
   "ut_f3f63f65a0": "Tappo portautensili",
   "ut_78a04cd0e0": "Strumenti disponibili per l'agente",
@@ -1385,28 +1932,31 @@
   "ut_765400571f": "Il limite dell'utensile deve essere compreso tra 1 e 40",
   "ut_e43ff18e6b": "HTTP + SSE (precedente)",
   "ut_6c1dbbd423": "stdio (processo locale)",
+  "ut_78a0d3a24e": "New schedule",
+  "ut_9f881921f9": "hosts",
   "ut_1ce1d6c086": "Circa",
+  "ut_6582d682ca": "Tavolozza dei comandi (Ctrl+K)",
+  "ut_422f8e1f4e": "Colore del terminale e dimensione del carattere",
   "ut_451a175be9": "Gestione dell'ospite",
   "ut_42d62d0f0e": "impostazioni",
+  "ut_02fc9755f6": "Pannello file SFTP",
   "ut_85c1206607": "modalità di messa a fuoco",
   "ut_20d2782c72": "locale",
-  "ut_6ea2ce2fe7": "Conferma il ripristino",
+  "ut_ae7f0253b5": "La connessione host è stata disconnessa e il rollback non è stato eseguito.",
   "ut_78d92a1509": "Connettiti all'host prima di continuare l'attività",
-  "ut_9f7bc31ffe": "indice indipendente",
   "ut_ac8a126fc3": "Esecuzione non riuscita",
-  "ut_e56e69b4b9": "Annullato",
   "ut_278fcd681d": "Scrittura completata",
   "ut_ae9a95fec3": "L'utente annulla l'attività, scrittura PTY interrotta",
   "ut_0bb0be16b3": "Sostituzione completata",
-  "ut_1aa59da0cf": "Scrittura non riuscita, rollback in corso...",
   "ut_b79b73a254": "Parametro mancante: il percorso è obbligatorio",
+  "ut_7e1cc53dfe": "Non eseguito",
   "ut_b48a9bcd4c": "Conferma",
   "ut_fa7ae42a25": "servizio",
+  "ut_b31e90861f": "(nessuna uscita)",
   "ut_f71cf695fe": "Attività annullata",
   "ut_dec92d98dd": "Compito interrotto",
   "ut_a8046742ba": "coda di uscita grezza",
   "ut_fc6ff4c8fb": "Tutti i tag",
-  "ut_c31fd08687": "Copia",
   "ut_68caa1b369": "proprio adesso",
   "ut_de0e9433a3": "Descrizione",
   "ut_a53a6efe91": "Il nome visualizzato non può essere vuoto",
@@ -1414,6 +1964,7 @@
   "ut_d4387b2009": "fornitore di servizi",
   "ut_7a9886373c": "Chiave API",
   "ut_1bd24257e4": "aggiungere",
+  "ut_a1490afb10": "Il proxy supporta solo http://host:porta",
   "ut_5f7dd28505": "Modifica ospite",
   "ut_cad33d6032": "Aggiungi ospite",
   "ut_4b91f1393e": "Crea un nuovo comando di scelta rapida",
@@ -1421,13 +1972,23 @@
   "ut_35448c521f": "Già acceso",
   "ut_dbddf26277": "Numero massimo di passaggi di esecuzione",
   "ut_a18400490f": "blocco dell'app",
+  "ut_4e9cdbd7a8": "Riportato indietro",
+  "ut_209a3ee99a": "Ritornare indietro",
   "ut_f9aea8cf2e": "Riprova",
+  "ut_3779abda15": "Sì",
+  "ut_e812fd5dbb": "No",
+  "ut_19a5b5ad85": "Chiaro",
   "ut_ec5739654b": "Impossibile aprire il collegamento, copiato negli appunti",
   "ut_72cb33e8c2": "Tasti di scelta rapida del terminale",
   "ut_dc29b2f27f": "chiudere",
   "ut_9a7f4df03a": "Parole rapide personalizzate",
+  "ut_1698ffade9": "SSH host trust",
+  "ut_28bd2b7489": "Prova adesso",
+  "ut_fd7c3540b7": "Salva e attiva",
   "ut_df02f06fa2": "Rinominare",
   "ut_035134b18f": "Crea una nuova directory",
+  "ut_8411943202": "Importazione non riuscita",
+  "ut_93c9f56b25": "Revoke",
   "ut_7025e8166d": "Incolla",
   "ut_e45556d8c1": "comando di sicurezza",
   "ut_7a4c7fc5d7": "Questa operazione prevede la configurazione del sistema o il download dalla rete, confermare l'operazione",
@@ -1453,14 +2014,27 @@
   "ut_2d8f504c07": "Lista di controllo in più passaggi",
   "ut_f53531d72c": "L'origine e il risultato di ciascun comando",
   "ut_5aa2535411": "Chi ha cambiato cosa e quando?",
+  "ut_7fb0a253e3": "OS/services/ports/cron baseline",
+  "ut_5e4d438ef3": "Status and logs of long-running jobs",
+  "ut_64ac809ab1": "Scheduled inspections and backups",
   "ut_49efe264bb": "Timeout comando multiplo",
   "ut_b1eedc7da7": "Aumenta la velocità per le reti lente e abbassala per risolvere i problemi relativi alle connessioni bloccate.",
+  "ut_2d488b187f": "Command pre-check",
+  "ut_1c175d2f4a": "Task",
   "ut_0ef39843c1": "Incolla contenuto",
   "ut_cfae7855b2": "Seleziona dal file",
   "ut_f77e687e7f": "Abilitato · Indirizzo da compilare",
   "ut_bb68aeb526": "Configurato · Iniezione automatica AI",
   "ut_1f46b82540": "Timeout della connessione",
   "ut_beac562f56": "Chiave privata salvata caricata",
+  "ut_b46cab599a": "No host profiles yet",
+  "ut_134973ebfd": "Stale",
+  "ut_563cd7ec20": "ports",
+  "ut_074b0931a5": "listening",
+  "ut_ebda8c9900": "Collected",
+  "ut_47cc9a8705": "Details",
+  "ut_a9f7a5149e": "Change history",
+  "ut_9245848a82": "No change records yet",
   "ut_8b9d8a0293": "Non sono presenti voci canoniche da esportare",
   "ut_9e0a441f63": "Esportare le specifiche interne",
   "ut_393f76846d": "Importa specifiche interne",
@@ -1473,6 +2047,15 @@
   "ut_e35e26caf1": "Suggerimenti",
   "ut_321c7d5cbd": "Ad esempio: nginx cambia solo conf.d",
   "ut_c841026fad": "Scrivi chiaramente i vincoli nel linguaggio naturale e l'intelligenza artificiale li seguirà esattamente.",
+  "ut_661edfd81c": "Job status refreshed",
+  "ut_0a64bf2d38": "Job logs",
+  "ut_87becba0af": "(no output yet)",
+  "ut_8562ef3a1e": "Cancel job",
+  "ut_c2e5670156": "Terminate",
+  "ut_390df88cee": "Host is not connected: cannot cancel",
+  "ut_2a31fb16a8": "Job cancelled",
+  "ut_9a40928475": "No managed jobs yet",
+  "ut_965708927c": "Logs",
   "ut_cbf092e19a": "server MCP",
   "ut_3ee244446d": "server MCP",
   "ut_76aba21781": "Aggiunta rapida:",
@@ -1510,12 +2093,53 @@
   "ut_8e8300886d": "Ad esempio npx",
   "ut_9e643633f7": "Directory di lavoro (opzionale)",
   "ut_4c8483a194": "Variabili d'ambiente (KEY=VALUE per riga)",
-  "ut_4ad1ca4105": "Proxy in uscita (facoltativo)",
   "ut_c9270e6a1d": "Intestazioni (chiave: valore per riga)",
   "ut_e249b99577": "Personalizzato (seleziona la casella nella scheda dopo la connessione)",
   "ut_3665baf413": "Ambiti OAuth (separati da spazi/virgole, facoltativo)",
   "ut_92dbcbd641": "OAuth clientId (lascia vuoto per utilizzare DCR)",
   "ut_87fceccd93": "OAuth clientSecret (facoltativo)",
+  "ut_fc6d2f3a29": "Delete schedule",
+  "ut_f4c19e9815": "Runbook was deleted; cannot run",
+  "ut_1bd346b26b": "Confirm write operation",
+  "ut_1c249f4c9a": "Run history",
+  "ut_ff16b4c33b": "No runs yet",
+  "ut_d78131edbd": "Notified",
+  "ut_cb1f75f59a": "Not notified",
+  "ut_d0034f4258": "New",
+  "ut_838ef59d56": "No schedules yet",
+  "ut_26040b5c96": "Schedule inspection/backup/certificate runbooks; results are stored and can be pushed via webhook.",
+  "ut_ba0956d20c": "(runbook deleted)",
+  "ut_ab2711367a": "mode",
+  "ut_fd0988901c": "notify",
+  "ut_3312043df3": "catch-up",
+  "ut_36f88774b3": "next",
+  "ut_3a3a4d592f": "last",
+  "ut_f40b2430ab": "Run now",
+  "ut_cbd826d163": "History",
+  "ut_6952f6e5a4": "Select a runbook",
+  "ut_9ab42e2529": "Select at least one host",
+  "ut_b2fe6f7a9e": "Invalid cron",
+  "ut_3f5a93607f": "Interval must be a positive number of minutes",
+  "ut_9d4f6fdfb0": "Missing variables",
+  "ut_a148becb70": "Edit schedule",
+  "ut_97bcb5edc7": "Runbook",
+  "ut_f9e827c6cf": "Target hosts",
+  "ut_19d7abda14": "Local",
+  "ut_ae6381f294": "Frequency",
+  "ut_dfadef72f0": "Interval",
+  "ut_43645681ca": "Cron",
+  "ut_1042ea181c": "cron (min hour dom mon dow)",
+  "ut_2f948fbda4": "e.g. 0 3 * * * daily 03:00; */30 * * * * every 30 min",
+  "ut_4b165846be": "Interval (minutes)",
+  "ut_3d4898c619": "Permission mode",
+  "ut_3d3a22c534": "Ask before writes",
+  "ut_c69a19cc73": "Auto",
+  "ut_d588018ed9": "Full auto (risky)",
+  "ut_d51782befd": "Notify result",
+  "ut_48c0c25c00": "Push results through the configured webhook",
+  "ut_a49a050621": "Catch up missed runs",
+  "ut_5e965d151e": "Run once after startup if a slot was missed; otherwise skip and record",
+  "ut_d3ec9b4490": "Variables",
   "ut_9c3dece052": "gestione",
   "ut_37ac3bf8ce": "L'agente è in esecuzione, utilizza la casella di input per ulteriori istruzioni.",
   "ut_dcdd97ac06": "La connessione SSH non è pronta. Fare clic su questa schermata per riprovare dopo la riconnessione.",
@@ -1527,8 +2151,6 @@
   "ut_cafa2f7cad": "guscio locale",
   "ut_e1fac83b32": "La sessione per questa schermata è stata disconnessa",
   "ut_13304be1df": "Riapri questa schermata",
-  "ut_6582d682ca": "Tavolozza dei comandi (Ctrl+K)",
-  "ut_422f8e1f4e": "Colore del terminale e dimensione del carattere",
   "ut_19d7987a04": "menù",
   "ut_c985d380db": "Vai a",
   "ut_d4c339f3c6": "periodo sicuro",
@@ -1540,7 +2162,8 @@
   "ut_d170a458d4": "destra/in basso",
   "ut_23820b0802": "SFTP è disponibile solo per sessioni remote",
   "ut_ed8ab87e0e": "Chiudi il pannello SFTP",
-  "ut_02fc9755f6": "Pannello file SFTP",
+  "ut_6a39e026e9": "No connection open",
+  "ut_3d5864d6e9": "Connect to a server to get started",
   "ut_3d81bbe4b1": "Posizione del pannello interruttori (a destra/in basso)",
   "ut_49aa3e0155": "Lascia che l'agente lavori su questo host",
   "ut_80f39c254f": "Descrivi i requisiti e i passaggi verranno eseguiti automaticamente; i comandi pericolosi chiederanno prima il permesso",
@@ -1549,8 +2172,15 @@
   "ut_12db03a03c": "Il comando di rollback verrà eseguito:",
   "ut_d9c1f090b6": "Il ripristino riporterà la copia nell'area di backup/riciclo al percorso originale del computer locale e scriverà i record di controllo.",
   "ut_ba66b6920c": "Il rollback modifica lo stato del server e scrive i record di controllo.",
-  "ut_ae7f0253b5": "La connessione host è stata disconnessa e il rollback non è stato eseguito.",
   "ut_e79e7730e4": "Rollback non eseguito: l'host non è connesso o non è presente alcun comando di rollback",
+  "ut_309cdb5e14": "Task checkpoint expired or missing",
+  "ut_1c278d9899": "This task was already rolled back",
+  "ut_92a2898894": "This task has no rollback entries",
+  "ut_9f6f46a4a2": "Confirm task rollback",
+  "ut_238d33b8d5": "Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.",
+  "ut_a3428ae447": "Task fully rolled back",
+  "ut_a8aa4581df": "Rollback finished with unresolved items",
+  "ut_c2e28d77b0": "Unresolved items require manual handling and are not marked as rolled back.",
   "ut_36ae6b14be": "Passa prima a questo host e poi riconnettiti.",
   "ut_f89df440af": "Non è necessario ricollegare il terminale locale, controllare la procedura del terminale",
   "ut_31edece655": "Configurazione host non trovata, impossibile riconnettersi",
@@ -1598,67 +2228,18 @@
   "ut_8659bce8a2": "Flusso di lavoro",
   "ut_7781e2e2a1": "Ulteriori istruzioni...",
   "ut_c8e527419a": "Il terminale locale non supporta il port forwarding",
-  "ut_fc1fc05fcd": "Ricerca su Internet",
-  "ut_1a5ebea669": "Senza chiave (funziona immediatamente)",
-  "ut_d007a268a0": "Chiave API richiesta",
-  "ut_06aab0767d": "Chiave facoltativa dell'istanza privata",
-  "ut_d17f6d0537": "parametri globali",
-  "ut_28bd2b7489": "Prova adesso",
-  "ut_fd44505c78": "Backend abilitato:",
-  "ut_35fef8a980": "Backend selezionati:",
-  "ut_a7179dbf9b": "Chiave configurata:",
-  "ut_435e2b9a3e": "aggiornare lo stato",
-  "ut_3b3bcc7a34": "Non disponibile",
-  "ut_aff6cc24ed": "Chiave richiesta",
-  "ut_140b926331": "Ricerca semantica · Chiave richiesta",
-  "ut_c8f4f082c1": "API di ricerca · Chiave richiesta",
-  "ut_060d69c2ef": "RSS · Senza chiave",
-  "ut_82fe5ca073": "HTML · È richiesta un'agenzia nazionale",
-  "ut_cde0d7f255": "È necessario creare la propria istanza",
-  "ut_fdb03fa75f": "Riepilogo dell'ottimizzazione dell'intelligenza artificiale",
-  "ut_2846d31002": "Risultati di Google",
-  "ut_50265d0478": "Nessuna API di ricerca ancora",
-  "ut_aa998837ed": "Strumento di ricerca di Claude",
-  "ut_72f0d7877f": "Ricerca delle risposte",
-  "ut_ebda0aff48": "Sotto ispezione",
-  "ut_7875a79d06": "variabili d'ambiente",
-  "ut_464ca43586": "configurato",
-  "ut_cdc3132e4c": "Non configurato",
-  "ut_dd2e9a0289": "Documentazione di distribuzione",
-  "ut_050792529a": "Ottieni la chiave",
-  "ut_836f91fea2": "Token opzionale: inviato come autorizzazione: portatore",
-  "ut_37cabfd93e": "Lasciare vuoto per indicare nessuna modifica; puoi anche utilizzare variabili di ambiente con lo stesso nome.",
-  "ut_60f1ed814f": "La chiave salvata verrà cancellata dopo il salvataggio",
-  "ut_246737f23c": "Indirizzo dell'istanza di SearXNG",
-  "ut_dceef0fd66": "Documentazione sulla distribuzione di SearXNG →",
-  "ut_05981b84e9": "Il numero finale di articoli restituiti (1-20)",
-  "ut_875f752532": "Numero di backend richiesti contemporaneamente (1-12)",
-  "ut_113e34528c": "L'attesa più lunga per un singolo backend (3000-120000 ms)",
-  "ut_d012b127eb": "delega in uscita",
-  "ut_6a13f67dc3": "Inserisci una query come Ultime notizie su OpenAI",
-  "ut_eeda5a24be": "Ricerca",
-  "ut_7c5d801935": "Cerca",
-  "ut_3d01e59d2e": "Nessun risultato corrispondente.",
-  "ut_aef246a460": "Fonte:",
-  "ut_a7de20e32a": "Inserisci la parola chiave della query",
-  "ut_8334c9cd68": "Deve essere compreso tra 1 e 20",
-  "ut_c1fe9fa3f2": "Deve essere compreso tra 1 e 12",
-  "ut_299e9d34bb": "Deve essere compreso tra 3.000 e 120.000",
-  "ut_3d127654a9": "Il parametro è sbagliato, controlla il campo evidenziato",
-  "ut_0531ef0aec": "Salvato, con effetto immediato",
-  "ut_c259d39a21": "Ripristinato l'ultimo stato salvato",
-  "ut_1595af9c76": "stato di ripristino",
+  "ut_a6db458718": "Ricerca su Internet",
+  "ut_803cafa663": "Full rebuild",
+  "ut_af4b5666da": "Incremental",
   "ut_5046a76cef": "In attesa di conferma",
   "ut_3a760ee340": "In esecuzione",
   "ut_9b47257520": "Sospeso",
   "ut_6bafadcb9f": "⏸️ L'attività è stata sospesa, puoi fare clic su Riprendi per continuare",
   "ut_5384a63ffb": "▶️ L'attività è stata ripresa, continua l'esecuzione...",
   "ut_48eb86eca2": "⚠️ L'AI dichiara il completamento senza eseguire effettivamente il comando, richiedendo una verifica effettiva",
-  "ut_c975d9cfca": "…(La risposta è troppo lunga ed è stata troncata)",
-  "ut_c0bd0404a4": "Per i comandi nativi, utilizzare invece lo strumento local_exec.",
-  "ut_a3621ea638": "Intercettazione durante il blocco della rete",
-  "ut_6c86646cba": "La modalità di sola lettura è abilitata e l'esecuzione di questo comando è negata.",
-  "ut_6140f3dac8": "Modalità di autorizzazione corrente, a questo comando viene negata l'esecuzione",
+  "ut_0a87e4824a": "⚠️ This task changed the target environment but has no passing verify evidence",
+  "ut_8e3172209a": "Not independently verified (declared)",
+  "ut_bf0e8189e4": "Unverified: changes without evidence",
   "ut_b14923e57e": "Chiedi",
   "ut_287a6d5c24": "automatico",
   "ut_64b5e22817": "✅ L'utente ha confermato, inizia l'esecuzione...",
@@ -1679,22 +2260,23 @@
   "ut_7515f1e67e": "Scrittura SFTP non riuscita, rollback del backup...",
   "ut_ee8e576b01": "File originale ripristinato dal backup",
   "ut_a3714eed7b": "Scrittura SFTP non riuscita, tentativo della modalità PTY stdin (cat > file)...",
-  "ut_ca59f0145f": "Backup dei file originali...",
   "ut_ed571dc1ef": "file locale",
   "ut_aeff3a9157": "La scrittura locale diretta non è riuscita, tentativo di scrivere attraverso la shell corrente...",
   "ut_751b0202ff": "standard PTY locale",
   "ut_ddd5f79db8": "PTY locale stdin + sudo tee",
   "ut_e67f272887": "  Nota: il processo corrente non dispone dell'autorizzazione per leggere il file originale e non può generare un backup.",
+  "ut_1aa59da0cf": "Scrittura non riuscita, rollback in corso...",
   "ut_d1dd8a4a86": "La sessione corrente non ha accesso all'immissione della password. Inserisci la password sudo nelle impostazioni dell'host.",
   "ut_cdfaed0dc5": "Attendi che l'utente inserisca la password sudo…",
   "ut_6d06b21d26": "L'utente non ha fornito una password (annulla o inserisci vuoto). Utilizza invece l'azione: chiedi conferma all'utente oppure esegui in modalità non privilegiata.",
-  "ut_de63930b16": "Esperienza di verifica nativa",
-  "ut_587234aed7": "Questo articolo è stato troncato",
-  "ut_fb8896831d": "L'importo totale supera il limite e le voci successive sono state troncate.",
+  "ut_c0bd0404a4": "Per i comandi nativi, utilizzare invece lo strumento local_exec.",
+  "ut_a3621ea638": "Intercettazione durante il blocco della rete",
+  "ut_6c86646cba": "La modalità di sola lettura è abilitata e l'esecuzione di questo comando è negata.",
+  "ut_6140f3dac8": "Modalità di autorizzazione corrente, a questo comando viene negata l'esecuzione",
   "ut_89d6d1508a": "La piattaforma attuale non supporta l'esecuzione nativa dei comandi (solo desktop Windows/macOS/Linux).",
   "ut_4d2a25adb6": "Parametro mancante: query richiesta",
   "ut_039e6df512": "\nNota: il numero di file ha raggiunto il limite massimo di 5000. L'attraversamento non continuerà. Utilizzare glob o un percorso più stretto per restringere l'intervallo.",
-  "ut_4d2db00134": "Nota: il numero di file ha raggiunto il limite massimo di 5000. L'attraversamento non continuerà. Utilizzare glob o un percorso più stretto per restringere l'intervallo.",
+  "ut_bfee486cf0": "content or content_b64 must not be empty: write truncates the file. Write multi-line content on a single line using \\n for newlines.",
   "ut_1d0e0057ce": "Argomento mancante: contenuto o contenuto_b64 È necessario fornirne uno. Scrivi più righe di contenuto sulla stessa riga e utilizza \\n per indicare un'interruzione di riga.",
   "ut_80fbd0db5a": "[Il processo è terminato]",
   "ut_3212b67b4f": "L'autorizzazione OAuth è scaduta, effettua nuovamente l'accesso",
@@ -1705,13 +2287,15 @@
   "ut_b814db8dc9": "=== Rapporto sull'analisi del progetto ===",
   "ut_b703554a31": "In attesa del blocco della build...",
   "ut_76fa7f5bc2": "Annullato in attesa del blocco della compilazione",
+  "ut_c975d9cfca": "…(La risposta è troppo lunga ed è stata troncata)",
   "ut_957091cf2f": "Costruisci con successo",
   "ut_892c3e0946": "Verifica della connessione superata",
   "ut_d9a78ca9ae": "[Connessione chiusa]",
-  "ut_4db21d650d": "[errore]",
   "ut_7038dfdb24": "[Connessione chiusa]",
   "ut_3902f53eb2": "Connessione riuscita",
   "ut_8d0408fbbe": "Connessione non riuscita:",
+  "ut_430546dc76": "Confirmation timed out (no response for 10 minutes); auto-rejected",
+  "ut_75d3f1f281": "User declined to run this operation",
   "ut_87f4917a26": "[Errore] Non connesso",
   "ut_3561d2bc19": "[Disconnesso]",
   "ut_558bbf2918": "Parametri mancanti: la query è obbligatoria",
@@ -1737,7 +2321,17 @@
   "ut_8e89715728": "Il controllo della configurazione di Nginx non è riuscito",
   "ut_3e37edb32c": "Nessuno dei pulsanti va bene? Inserisci semplicemente la tua risposta...",
   "ut_1cb11a152d": "Invia una risposta personalizzata",
-  "ut_b31e90861f": "(nessuna uscita)",
+  "ut_a6fe70cb89": "Dry-run unavailable",
+  "ut_f628f3c4cc": "Dry-run passed",
+  "ut_c731f07501": "Dry-run failed",
+  "ut_5738af3f81": "Change plan",
+  "ut_52cadc88a0": "Impact",
+  "ut_6d7e40afc6": "files",
+  "ut_dd0a242773": "Impact inferred from paths; not verified against host profile",
+  "ut_6128b8d4d7": "Diff",
+  "ut_b97b0029ad": "(no content difference)",
+  "ut_a5590b09d7": "Verify",
+  "ut_d9a3c5a4be": "Validator",
   "ut_c06a19b387": "Riconnettiti",
   "ut_e3d0732b84": "Lascia che l'IA riprovi",
   "ut_73c881e205": "Missione compiuta",
@@ -1803,21 +2397,33 @@
   "ut_02259f1272": "Non impostato",
   "ut_ea6cf493d2": "Collegare il terminale",
   "ut_57d80443c9": "Riprova host non riuscito",
+  "ut_eb12d8ec49": "Health gate",
+  "ut_2e8704d117": "batch",
   "ut_9e541c6382": "successo",
-  "ut_e35dddb0b4": "fallito",
   "ut_ec4c29ca9a": "Connessione persa",
   "ut_a1e91f6981": "timeout",
   "ut_7d4af9fef1": "Autorizzazioni insufficienti",
   "ut_9927a13579": "in attesa di input",
   "ut_b3d243fdfd": "errore di sintassi",
-  "ut_66197bd48d": "Ritorno",
+  "ut_e56e69b4b9": "Annullato",
+  "ut_7964448cce": "Skipped",
+  "ut_066bbc55a3": "Health check failed",
+  "ut_751812a81e": "Health check unsupported",
+  "ut_8be04c0abc": "healthy",
+  "ut_99bfd40654": "unhealthy",
+  "ut_73c4d4048a": "health unsupported",
+  "ut_e18ca6b847": "rolled back",
+  "ut_0ff7a4d008": "rollback failed",
+  "ut_3410e4dc5a": "rollback skipped",
   "ut_58851eb751": "Il registro dell'esecuzione è stato conservato e può essere completato.",
   "ut_e6b33fe91a": "continuare l'attività",
   "ut_5e6e54121d": "Ripristina impostazione predefinita",
   "ut_9aa0cecb52": "Fare clic per rientrare",
   "ut_1f0be4879d": "Si prega di premere la combinazione di tasti...",
   "ut_5a1aea8730": "Va bene",
-  "ut_a1490afb10": "Il proxy supporta solo http://host:porta",
+  "ut_372675b35c": "read",
+  "ut_7df4b4478f": "write",
+  "ut_6f21f82cb2": "execute commands",
   "ut_ffad1d8b04": "Directory di lavoro (opzionale)",
   "ut_205492caf2": "Variabili d'ambiente (KEY=VALUE per riga)",
   "ut_acce8b3510": "Proxy in uscita (facoltativo)",
@@ -1846,11 +2452,11 @@
   "ut_cacce52f6d": "Nessun record da copiare",
   "ut_a50d8711f5": "Registro di controllo del terminale AI",
   "ut_6200fddf68": "macchina locale",
-  "ut_2f5e0aff16": "Nessuna uscita",
   "ut_f943d2ce6c": "intercettare",
   "ut_740618ad3b": "rilascio",
+  "ut_e02a1e3922": "Not run",
+  "ut_2f5e0aff16": "Nessuna uscita",
   "ut_311d08fee0": "Eseguito",
-  "ut_7e1cc53dfe": "Non eseguito",
   "ut_d6834ac586": "Copia questo",
   "ut_4a647e404a": "Impostazioni di ricerca",
   "ut_8ad11edf4e": "Modificato",
@@ -1861,13 +2467,16 @@
   "ut_fac7fadb45": "Timeout comando multiplo",
   "ut_48274233a0": "oggi",
   "ut_98427f593c": "L'attività è terminata, per i dettagli consultare il record di esecuzione.",
+  "ut_a1de1eee0e": "Verification",
+  "ut_34654dc2a6": "expected",
+  "ut_856f5ce828": "actual",
   "ut_9caaf88e9c": "Rollback eseguito",
   "ut_aee33bbe51": "Nessun rollback automatico, si consiglia di utilizzare lo snapshot pre-esecuzione",
-  "ut_4e9cdbd7a8": "Riportato indietro",
   "ut_730ed00d8e": "Può essere ripristinato",
   "ut_4f069ae310": "Richiede manodopera",
-  "ut_209a3ee99a": "Ritornare indietro",
-  "ut_8bcebbb092": "rollback",
+  "ut_a922d1d4b3": "Task checkpoint",
+  "ut_d6fce34b07": "All changes in this task were rolled back in reverse order",
+  "ut_ad70045376": "Roll back task",
   "ut_3459fead8a": "Installazione",
   "ut_ad620f1593": "Disinstallare",
   "ut_0e0e2a9a73": "Modifica configurazione",
@@ -1904,8 +2513,6 @@
   "ut_065917e680": "Connessione al pool SSH",
   "ut_4927752a48": "connessione morta",
   "ut_46d9b304c4": "Scrivibile su disco",
-  "ut_3779abda15": "Sì",
-  "ut_e812fd5dbb": "No",
   "ut_2e81ddc87a": "Controlla l'ora",
   "ut_234f4f27c8": "Il registro degli arresti anomali è vuoto",
   "ut_d10e283a81": "Copia il registro degli arresti anomali",
@@ -1918,6 +2525,7 @@
   "ut_32142192ac": "Già l'ultima versione",
   "ut_7dc8c0869d": "versione",
   "ut_610ddf67b9": "Numero di righe del buffer di rollback",
+  "ut_ffb1ba630f": "Copy on select",
   "ut_8a70b91e29": "Registrazione automatica della sessione",
   "ut_050de7d897": "Modello attualmente utilizzato",
   "ut_626fb86214": "Nessun modello ancora. Aggiungi prima un endpoint, quindi aggiungi il modello.",
@@ -1946,7 +2554,13 @@
   "ut_a4b4f07ab5": "Consenti la ricerca Internet AI",
   "ut_704bcb4a34": "back-end",
   "ut_2acaddf4df": "Se nessuno dei backend è abilitato, significa che non sono accesi.",
+  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
+  "ut_4a24bb1f5c": "Hide advanced",
+  "ut_b8b2d87880": "Advanced · proxy / results / concurrency / timeout",
   "ut_d40fdc917f": "Restituisce il numero di elementi",
+  "ut_a698fef8df": "Concurrent backends",
+  "ut_9efbbcb09d": "Per-backend timeout",
+  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
   "ut_b00662826d": "Non ci sono ancora regole.",
   "ut_078781c029": "Aggiungi regole",
   "ut_19b85efbe5": "Tutti gli host",
@@ -1959,7 +2573,16 @@
   "ut_968538bf30": "Immettere ELIMINA per confermare",
   "ut_3da0e76468": "Aggiungi il backend di ricerca",
   "ut_402165c066": "Sono stati aggiunti tutti i backend disponibili.",
-  "ut_fd7c3540b7": "Salva e attiva",
+  "ut_73d855601e": "Copy the URL to get a key →",
+  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
+  "ut_246737f23c": "Indirizzo dell'istanza di SearXNG",
+  "ut_c73975e022": "Copy the deployment guide URL →",
+  "ut_ce0b4d5dcc": "Token (optional)",
+  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
+  "ut_53648e3fea": "Remove this backend",
+  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
+  "ut_26b5af11a5": "Test",
+  "ut_e4ecd4b6a5": "Test query",
   "ut_ed57742e6a": "Apri le impostazioni complete",
   "ut_5208f9bddf": "L'host non esiste",
   "ut_bc683a74fa": "aperto",
@@ -1978,14 +2601,12 @@
   "ut_436d7985a6": "dimensione",
   "ut_cac0b492e4": "tempo di modifica",
   "ut_125f95f8d1": "caricare",
-  "ut_fe22bfe107": "Aggiorna",
   "ut_2b1e2ceb1b": "Inserisci il percorso",
   "ut_cfd5be4925": "directory principale",
   "ut_9dc11a1d64": "Collegamento...",
   "ut_98d1c295e4": "Directory vuota",
   "ut_a64c884da9": "Impossibile leggere il file di configurazione",
   "ut_91d4c887bb": "File di configurazione non trovato",
-  "ut_8411943202": "Importazione non riuscita",
   "ut_c4bdcb7bb4": "Non esiste alcun host che possa essere importato nella configurazione",
   "ut_ee82429005": "Suggerimenti per l'analisi",
   "ut_ffb911cc34": "importare",
@@ -1993,6 +2614,36 @@
   "ut_35660d6755": "È richiesta la chiave privata",
   "ut_94376a7210": "Articolo non importato",
   "ut_793cb65e3d": "Esiste già",
+  "ut_198e76c5fd": "Verify SSH host identity",
+  "ut_d2aa650bdc": "Connection",
+  "ut_5ee845a336": "Address",
+  "ut_de79d82cab": "Jump host",
+  "ut_cdee6843e5": "Key type",
+  "ut_b1ed9d59e4": "New fingerprint",
+  "ut_d936761284": "Trusted fingerprint",
+  "ut_c0d9026d9c": "Last successful verification",
+  "ut_178f3ded5b": "Verified, replace key",
+  "ut_64bce25031": "Verified, trust host",
+  "ut_1192b52124": "Load failed",
+  "ut_caa8f8bdb0": "Preview failed",
+  "ut_c9f446bd3b": "Revoke host trust",
+  "ut_fbc5984f25": "Revoke",
+  "ut_3620af9875": "Revoke failed",
+  "ut_1d2137745e": "Select hosts to export",
+  "ut_e69c202b2c": "known_hosts generated; copy or save it",
+  "ut_7245054dcc": "Export known_hosts",
+  "ut_91f9ab2cce": "Import OpenSSH known_hosts",
+  "ut_9b9e4ff808": "Route (direct or jump[...])",
+  "ut_6bf445379e": "Preview",
+  "ut_59e1b300c6": "Import selected",
+  "ut_3f678a7009": "Saved trust",
+  "ut_0f30422e35": "Export selected",
+  "ut_2d8e0277c5": "No records",
+  "ut_c9ad63b58a": "Revoked",
+  "ut_8927b84e08": "Trusted",
+  "ut_3762d24015": "Add",
+  "ut_626db8cd02": "Existing",
+  "ut_debda28b94": "Conflict, skipped",
   "ut_61181b84f1": "modalità tema",
   "ut_33bd0353d6": "Dimensione del carattere",
   "ut_5fb0f8f4a5": "Impostazioni del terminale",
@@ -2034,16 +2685,15 @@
   "ut_3a1c210c39": "Eseguire questo comando nel terminale?",
   "ut_a28740df5a": "Salva l'output del terminale",
   "ut_8a039d57ca": "In attesa della connessione...",
-  "ut_364a8e7d72": "Terminale",
-  "ut_6b4426c1f7": "Modello di intelligenza artificiale",
-  "ut_47436bc8ab": "Agente",
-  "ut_ed3461341d": "server MCP",
-  "ut_a6db458718": "Ricerca su Internet",
-  "ut_83d66464a0": "regolamenti interni",
-  "ut_dc4a75d976": "Notifiche",
-  "ut_6dbcd29d76": "verifica",
-  "ut_2e90894c9a": "solo fallito",
-  "ut_ec50bedaa8": "ricordalo ogni volta",
+  "ut_aa865c9773": "elemento",
+  "ut_75282877a3": "elemento",
+  "ut_35f3bcac7a": "Articolo · Inserimento di contesto AI",
+  "ut_c32994dbf5": "La stazione è stata salvata",
+  "ut_2cdff50b37": "Taiwan",
+  "ut_f7826628c0": "gruppo",
+  "ut_bfa2c2000f": "minuti fa",
+  "ut_15e2558649": "ore fa",
+  "ut_e7b73487d7": "giorni fa",
   "ut_e39887dfed": "Impossibile eseguire il backup del file originale: {e}. La scrittura è stata interrotta e il file originale non è stato modificato.",
   "@ut_e39887dfed": {
     "placeholders": {
@@ -3072,6 +3722,14 @@
       }
     }
   },
+  "ut_00cd1c4300": "scrittura cat non riuscita: {query}, prova sudo tee ...",
+  "@ut_00cd1c4300": {
+    "placeholders": {
+      "query": {
+        "type": "Object"
+      }
+    }
+  },
   "ut_5c0b2e0370": "\n…({label}, totale {length} caratteri nel testo originale)",
   "@ut_5c0b2e0370": {
     "placeholders": {
@@ -3094,7 +3752,7 @@
       }
     }
   },
-  "ut_cf4b2fdeb1": "Directory di lavoro locale creata: {resolvedCwd}",
+  "ut_cf4b2fdeb1": "Ricerca nella knowledge base: {resolvedCwd}",
   "@ut_cf4b2fdeb1": {
     "placeholders": {
       "resolvedCwd": {
@@ -3689,14 +4347,6 @@
       }
     }
   },
-  "ut_7c5becde1e": "{value} strumenti",
-  "@ut_7c5becde1e": {
-    "placeholders": {
-      "value": {
-        "type": "Object"
-      }
-    }
-  },
   "ut_3d787403e1": "Gruppo ospitante · {group}",
   "@ut_3d787403e1": {
     "placeholders": {
@@ -3842,22 +4492,18 @@
       }
     }
   },
-  "ut_aa865c9773": "elemento",
-  "ut_75282877a3": "elemento",
-  "ut_35f3bcac7a": "Articolo · Inserimento di contesto AI",
-  "ut_c32994dbf5": "La stazione è stata salvata",
-  "ut_2cdff50b37": "Taiwan",
-  "ut_f7826628c0": "gruppo",
-  "ut_bfa2c2000f": "minuti fa",
-  "ut_15e2558649": "ore fa",
-  "ut_e7b73487d7": "giorni fa",
-  "ut_babe4e8237": "{connected}/{total} server",
-  "@ut_babe4e8237": {
+  "ut_3330b55acf": "{value} risorse",
+  "@ut_3330b55acf": {
     "placeholders": {
-      "connected": {
+      "value": {
         "type": "Object"
-      },
-      "total": {
+      }
+    }
+  },
+  "ut_7c5becde1e": "{value} strumenti",
+  "@ut_7c5becde1e": {
+    "placeholders": {
+      "value": {
         "type": "Object"
       }
     }
@@ -3869,6 +4515,14 @@
         "type": "Object"
       },
       "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cf674ef0f8": "{value} prompt",
+  "@ut_cf674ef0f8": {
+    "placeholders": {
+      "value": {
         "type": "Object"
       }
     }
@@ -3886,566 +4540,5 @@
         "type": "Object"
       }
     }
-  },
-  "ut_3330b55acf": "{value} risorse",
-  "@ut_3330b55acf": {
-    "placeholders": {
-      "value": {
-        "type": "Object"
-      }
-    }
-  },
-  "ut_cf674ef0f8": "{value} prompt",
-  "@ut_cf674ef0f8": {
-    "placeholders": {
-      "value": {
-        "type": "Object"
-      }
-    }
-  },
-  "agentUiTaskRecord": "Registro attività",
-  "agentUiCompleted": "Completato",
-  "agentUiFailed": "Non riuscito",
-  "agentUiCancelled": "Annullato",
-  "agentUiInterrupted": "Interrotto",
-  "agentUiPlanTitle": "Elenco esecuzioni",
-  "agentUiPlanByAi": "Piano AI",
-  "agentUiPlanWarning": "Il piano presenta ancora passaggi non completati, verificare se sono stati tutti completati",
-  "agentUiConclusion": "Conclusione",
-  "agentUiVerifiedEvidence": "Avere prove di verifica",
-  "agentUiAiConclusion": "Conclusione AI",
-  "agentUiContinueTask": "Continuare l'attività",
-  "agentUiOperationCopied": "L'ordine dell'operazione è stato copiato",
-  "agentUiCopyAnswer": "Copia risposta",
-  "agentUiCopied": "Copiato",
-  "agentUiAnswerCopied": "La risposta è stata copiata negli appunti",
-  "agentUiChangesAndRollback": "Modifiche e rollback",
-  "agentUiAuditLog": "Record di audit",
-  "agentUiProcessAndEvidence": "Processo e prove",
-  "agentUiFullSummary": "Riepilogo completo",
-  "agentUiNoEvidence": "Nessun record di esecuzione espandibile",
-  "agentUiContextHint": "Contesto occupato; più del 70% Il motore inizierà quindi a scartare i messaggi più vecchi",
-  "agentUiGoalRunning": "Obiettivo in corso",
-  "agentUiGoalPaused": "Obiettivo in pausa",
-  "agentUiGoalFinished": "Obiettivo terminato",
-  "agentUiGoalEditAction": "Modifica obiettivo",
-  "agentUiGoalFinishAction": "Termina obiettivo",
-  "agentUiGoalClearAction": "Cancella record",
-  "agentUiGoalEditTitle": "Modifica obiettivo",
-  "agentUiGoalFinishTitle": "Terminare questo obiettivo?",
-  "agentUiGoalFinishBody": "L'obiettivo verrà contrassegnato come completato e le attività in esecuzione non verranno influenzate.",
-  "agentUiGoalBudgetExhausted": "Round esauriti",
-  "agentUiThinkingAndExecution": "Record di pensiero ed esecuzione",
-  "agentUiLessThanOneSecond": "Meno di 1 secondo",
-  "agentUiAgentTask": "Attività agente",
-  "agentUiOpenInTerminal": "Visualizza nel terminale",
-  "agentUiResume": "Riprendi",
-  "agentUiPause": "Pausa",
-  "agentUiStop": "Interrompi",
-  "agentUiThinking": "Pensando",
-  "agentUiExecuting": "Eseguendo",
-  "agentUiWaitingConfirm": "In attesa di conferma",
-  "agentUiPaused": "In pausa",
-  "agentUiIdle": "Pronto",
-  "agentUiToolCall": "Chiamata strumento",
-  "agentUiBlocked": "Intercettato",
-  "agentUiNeedsConfirm": "Richiede conferma",
-  "agentUiExecutedLabel": "In esecuzione",
-  "agentUiExecutable": "Eseguibile",
-  "agentUiRiskBlocked": "Il comando è stato protetto Intercettazione policy",
-  "agentUiChangeImpact": "Modifica impatto",
-  "agentUiConfirmImpact": "Conferma l'impatto prima dell'esecuzione",
-  "agentUiNoRollbackSnapshot": "Rollback: nessun rollback automatico, si consiglia di acquisire prima uno snapshot",
-  "agentUiCancel": "Annulla",
-  "agentUiConfirmExecute": "Conferma esecuzione",
-  "agentUiConfirmedLabel": "Confermato",
-  "agentUiConfirmedRecord": "Confermato prima dell'esecuzione",
-  "agentUiResultSuccess": "Esecuzione riuscita",
-  "agentUiLocalFileSection": "Accesso file locale",
-  "agentUiLocalFileEnable": "Consentito L'agente legge e scrive file locali",
-  "agentUiLocalFileDirs": "Autorizza directory",
-  "agentUiLocalFileAddDir": "Aggiungi directory",
-  "agentUiLocalFileRemoveDir": "Rimuovi directory",
-  "agentUiLocalFilePickTitle": "Seleziona la directory a cui è consentito l'agente a cui accedere",
-  "agentUiLocalFileNoDirs": "Non esiste ancora una directory autorizzata",
-  "agentUiLocalFileBlacklistHint": "I file delle chiavi e delle credenziali (~/.ssh, *.key, *.pem, .env) sono sempre inaccessibili",
-  "agentUiLocalFileTrashEmpty": "L'area di riciclo è vuota",
-  "agentUiLocalFileTrashClear": "Svuota l'area di riciclo",
-  "agentUiLocalFileTrashClearRefused": "Ci sono percorsi che non si trovano nell'area di riciclo e sono stati saltati e non eliminati",
-  "agentUiLocalExecAuthTitle": "Consentire l'accesso alla directory locale?",
-  "agentUiLocalExecAuthNote": "I percorsi sensibili (~/.ssh, .env, chiavi, ecc.) rimangono vietati.",
-  "agentUiLocalExecAuthAllow": "Consenti e continua",
-  "agentUiCommandLabel": "Comando terminale",
-  "agentUiPendingLabel": "in sospeso",
-  "agentUiToolDoneLabel": "Chiamato",
-  "agentUiFailedLabel": "Non riuscito",
-  "agentUiProcessFolded": "Processo compresso",
-  "agentUiCollapseProcess": "Espandi processo",
-  "agentUiExpandProcess": "Espandi",
-  "agentUiCollapse": "Comprimi",
-  "agentUiExpandText": "Espandi",
-  "agentUiViewFullOutput": "Visualizza output completo",
-  "agentUiExpandEach": "Elemento per elemento",
-  "agentUiPermissionModeTitle": "Autorizzazioni di esecuzione",
-  "agentUiPermissionAllowed": "Rilasciato",
-  "agentUiPermissionNotExecuted": "Non eseguito",
-  "agentUiPermFullAutoWarningTitle": "Modalità completamente automatica attivata?",
-  "agentUiPermFullAutoWarningBody": "L'agente non confermerà più uno per uno ed eseguirà direttamente tutti i comandi, inclusa l'eliminazione della configurazione del sistema e la formattazione del disco. Alcune operazioni non possono essere recuperate; il periodo di blackout della rete e le restrizioni sui file sensibili rimarranno in vigore. Assicurati di comprendere la portata dell'impatto.",
-  "agentUiPermissionEnable": "Abilita",
-  "agentUiPermissionModeUsage": "Utilizzo: /permission <sola lettura|ask|auto|completamente automatico>",
-  "agentUiCacheHit": "cache hit {percent}%",
-  "@agentUiCacheHit": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiChangesCount": "{n} modifiche",
-  "@agentUiChangesCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCallsCount": "{n} comandi",
-  "@agentUiCommandCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCount": "{n} comandi",
-  "@agentUiCommandCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCountOne": "1 comando",
-  "agentUiContextUsed": "contesto {percent}%",
-  "@agentUiContextUsed": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExitCode": "Codice di uscita {n}",
-  "@agentUiExitCode": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExpandAll": "espandi tutti gli {n} elementi",
-  "@agentUiExpandAll": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailedCommands": "{n} comandi non riusciti",
-  "@agentUiFailedCommands": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureCount": "{n} fallito",
-  "@agentUiFailureCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureHintCancelled": "Esecuzione annullata. Puoi riavviare questo passaggio.",
-  "agentUiFailureHintDisconnected": "Connessione disconnessa. Si consiglia di riconnettersi prima al server e poi riprovare questo passaggio.",
-  "agentUiFailureHintInteractivePrompt": "Il comando è in attesa di input. Si consiglia di utilizzare parametri non interattivi (come -y / --batch) e riprovare.",
-  "agentUiFailureHintPermissionDenied": "Autorizzazioni insufficienti. Si consiglia di utilizzare sudo per riprovare o modificare l'utente con le autorizzazioni.",
-  "agentUiFailureHintSyntaxError": "Errore di sintassi del comando, non eseguito. Si consiglia di correggere il comando e riprovare.",
-  "agentUiFailureHintTimeout": "Timeout di esecuzione. Si consiglia di estendere il timeout o dividere il comando in parti più piccole e riprovare.",
-  "agentUiFailureHintUnknown": "Esecuzione fallita. Si consiglia di controllare l'output, correggerlo e riprovare.",
-  "agentUiFailureLabelCancelled": "Annullato",
-  "agentUiFailureLabelDisconnected": "Connessione disconnessa",
-  "agentUiFailureLabelInteractivePrompt": "In attesa di input",
-  "agentUiFailureLabelPermissionDenied": "Autorizzazioni insufficienti",
-  "agentUiFailureLabelSyntaxError": "Errore di sintassi del comando",
-  "agentUiFailureLabelTimeout": "Timeout di esecuzione",
-  "agentUiGoalRounds": "round {used}/{max}",
-  "@agentUiGoalRounds": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiGoalRoundsLeft": "{n} Round",
-  "@agentUiGoalRoundsLeft": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiItemsCount": "{n} elementi",
-  "@agentUiItemsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalExecAuthCreateLine": "La directory non esiste. Verrà creato con il permesso.\n",
-  "agentUiLocalExecAuthGrant": "Dopo aver consentito, l'accesso al file locale sarà abilitato e la directory sarà autorizzata.",
-  "agentUiLocalExecAuthHead": "L'agente deve eseguire il comando nella directory locale:\n{path}\n\n",
-  "@agentUiLocalExecAuthHead": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthReason": "Motivo: {reason}\n\n",
-  "@agentUiLocalExecAuthReason": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthorized": "Directory locale autorizzata: {path}",
-  "@agentUiLocalExecAuthorized": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearBody": "La cancellazione eliminerà definitivamente le copie di questi {count} elementi (circa {size}). Successivamente, i record di modifica {records} non verranno più ripristinati (i record stessi verranno conservati, ma i file non potranno essere recuperati).",
-  "@agentUiLocalFileTrashClearBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      },
-      "records": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearFailed": "{n} eliminazione dell'elemento non riuscita (potrebbe essere occupata da altri programmi)",
-  "@agentUiLocalFileTrashClearFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashCleared": "L'area di riciclaggio è stata svuotata: elimina l'elemento {count} e rilascia circa {size}",
-  "@agentUiLocalFileTrashCleared": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashLabel": "area di riciclaggio: {count} elementi · Circa {size}",
-  "@agentUiLocalFileTrashLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLogCount": "{n} registri di sistema",
-  "@agentUiLogCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLogCountOne": "1 registri di sistema",
-  "agentUiMoreActions": "e {n}",
-  "@agentUiMoreActions": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreChanges": "e {n} modifiche, vedere il record di controllo",
-  "@agentUiMoreChanges": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreOutputLines": "e {n} Riga",
-  "@agentUiMoreOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreSteps": "precedenti {n} passaggi",
-  "@agentUiMoreSteps": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiOutputLines": "{n} Linea",
-  "@agentUiOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPermDescAsk": "Le modifiche e i comandi ad alto rischio verranno richiesti per primi",
-  "agentUiPermDescAuto": "Le modifiche ordinarie verranno eseguite automaticamente, i comandi ad alto rischio verranno comunque richiesti",
-  "agentUiPermDescFullAuto": "Anche i comandi ad alto rischio verranno eseguiti automaticamente; il periodo di blackout della rete e le restrizioni sui file sensibili sono ancora in vigore",
-  "agentUiPermDescReadOnly": "Sono consentiti solo comandi di sola lettura, qualsiasi modifica verrà rifiutata",
-  "agentUiPermLabelAsk": "Chiedi",
-  "agentUiPermLabelAuto": "Automaticamente",
-  "agentUiPermLabelFullAuto": "Completamente automatico",
-  "agentUiPermLabelReadOnly": "Sola lettura",
-  "agentUiPermissionModeCurrent": "Modalità di autorizzazione corrente: {mode}",
-  "@agentUiPermissionModeCurrent": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPermissionModeSwitched": "Passato a \"{mode}\": {desc}",
-  "@agentUiPermissionModeSwitched": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      },
-      "desc": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPhaseCancel": "Annullato",
-  "agentUiPhaseExec": "Esegui comando",
-  "agentUiPhaseFail": "Esecuzione fallita",
-  "agentUiPhasePause": "In pausa",
-  "agentUiPhaseResume": "Continua l'esecuzione",
-  "agentUiPhaseSummarize": "Organizza conclusione",
-  "agentUiPhaseThink": "Pensare",
-  "agentUiPhaseTool": "Esegui strumento",
-  "agentUiPhaseUnderstand": "Comprendere i requisiti",
-  "agentUiPhaseVerify": "Risultato della verifica",
-  "agentUiPhaseWaitChoice": "In attesa di selezione",
-  "agentUiPhaseWaitConfirm": "In attesa di conferma",
-  "agentUiPlanDone": "{n} completato",
-  "@agentUiPlanDone": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanFailed": "{n} fallito",
-  "@agentUiPlanFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanInProgress": "{n} in corso",
-  "@agentUiPlanInProgress": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanItems": "{n} elementi",
-  "@agentUiPlanItems": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanPending": "{n} in sospeso",
-  "@agentUiPlanPending": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanProgress": "Piano {done}/{total}",
-  "@agentUiPlanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanSkipped": "{n} saltato",
-  "@agentUiPlanSkipped": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiProgressLines": "{n} elementi",
-  "@agentUiProgressLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiRiskPrefix": "Rischio: {reason}",
-  "@agentUiRiskPrefix": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRollbackPrefix": "Rollback: {command}",
-  "@agentUiRollbackPrefix": {
-    "placeholders": {
-      "command": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRoundsCount": "{n} round",
-  "@agentUiRoundsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStep": "per i dettagli {n} passaggio",
-  "@agentUiStep": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStepsCount": "{n} passaggio",
-  "@agentUiStepsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiSuccessCount": "{n} Riuscito",
-  "@agentUiSuccessCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCount": "{n} inferenze",
-  "@agentUiThoughtCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCountOne": "1 inferenze",
-  "agentUiTokPerSec": "{n} tok/s",
-  "@agentUiTokPerSec": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTokensCount": "{estimated}{value} tok",
-  "@agentUiTokensCount": {
-    "placeholders": {
-      "estimated": {
-        "type": "String"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiToolCallsCount": "Lo strumento è stato chiamato {n} volte",
-  "@agentUiToolCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTruncated": "Troncato",
-  "agentUiTruncatedChars": "Troncato {n} Caratteri",
-  "@agentUiTruncatedChars": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTurnLabel": "esimo {n} round",
-  "@agentUiTurnLabel": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
-  "ut_ce0b4d5dcc": "Token (facoltativo)",
-  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
-  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
-  "ut_adb6e13bd8": "Public instances (including searx.be) usually disable format=json and only return HTML, so host your own: docker run -d -p 8080:8080 searxng/searxng, then enable search.formats: [html, json] in settings.yml.",
-  "ut_9efbbcb09d": "Timeout per backend",
-  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
-  "ut_73d855601e": "Copy the URL to get a key →",
-  "ut_c73975e022": "Copy the deployment guide URL →",
-  "ut_a698fef8df": "Backend concorrenti",
-  "ut_4a24bb1f5c": "Nascondi avanzate",
-  "ut_26b5af11a5": "Prova",
-  "ut_e4ecd4b6a5": "Query di prova",
-  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
-  "ut_53648e3fea": "Rimuovi questo backend",
-  "ut_b8b2d87880": "Avanzate · proxy / risultati / concorrenza / timeout"
+  }
 }

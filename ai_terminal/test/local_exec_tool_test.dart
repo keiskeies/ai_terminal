@@ -56,7 +56,11 @@ LocalCommandResult _ok(String stdout) => LocalCommandResult(
 
 void main() {
   late Directory temp;
-  setUp(() => temp = Directory.systemTemp.createTempSync('local_exec_test_'));
+  // 与产品安全层一致：先解析临时目录，避免 Windows 8.3 短路径（ADMINI~1）
+  // 与授权记录里的长路径不一致导致断言失败。
+  setUp(() => temp = Directory(
+      Directory.systemTemp.createTempSync('local_exec_test_')
+          .resolveSymbolicLinksSync()));
   tearDown(() {
     if (temp.existsSync()) temp.deleteSync(recursive: true);
   });

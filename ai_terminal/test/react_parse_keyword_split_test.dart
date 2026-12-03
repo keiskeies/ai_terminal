@@ -1,9 +1,29 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_terminal/models/agent_event.dart';
 import 'package:ai_terminal/services/command_executor.dart';
 import 'package:ai_terminal/utils/react_stream_parser.dart';
+
+/// 在 bash 中执行包装串。
+///
+/// Windows 上的 `bash` 通常是 WSL 启动器：`bash -c` 会把 `;` 分隔的各段
+/// 分开执行，赋值不跨段保留，`MARKER:$var` 会展开成空标记；`bash <脚本路径>`
+/// 又不接受 Windows 路径。`bash -s` 从 stdin 读同一段脚本，两种平台语义一致。
+Future<({int exitCode, String stdout, String stderr})> _runBashScript(
+    String script) async {
+  final process = await Process.start('bash', ['-s']);
+  // WSL 启动器可能向 stderr 写本地代码页告警（非 UTF-8），只关心 marker 的
+  // ASCII 输出，允许替换非法字节，避免整条用例被解码异常打断。
+  const decoder = Utf8Decoder(allowMalformed: true);
+  final outFuture = process.stdout.transform(decoder).join();
+  final errFuture = process.stderr.transform(decoder).join();
+  process.stdin.write(script);
+  await process.stdin.close();
+  final code = await process.exitCode;
+  return (exitCode: code, stdout: await outFuture, stderr: await errFuture);
+}
 
 /// 设计 §6.1（P1）：行内关键词切分约束
 ///
@@ -84,11 +104,11 @@ void main() {
         commands.single.command!,
         'EXITCODE_PARSER_COMMENT:',
       );
-      final result = await Process.run('bash', ['-c', wrapped]);
+      final result = await _runBashScript(wrapped);
 
-      expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect('${result.stdout}', contains('EXITCODE_PARSER_COMMENT:0'));
-      expect('${result.stdout}', isNot(contains('injected')));
+      expect(result.exitCode, 0, reason: result.stderr);
+      expect(result.stdout, contains('EXITCODE_PARSER_COMMENT:0'));
+      expect(result.stdout, isNot(contains('injected')));
     });
 
     test('注释续行里的行首命令字段保留为 shell 注释', () {

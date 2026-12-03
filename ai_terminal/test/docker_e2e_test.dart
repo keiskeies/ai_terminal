@@ -9,6 +9,7 @@ import 'package:ai_terminal/core/theme_colors.dart';
 import 'package:ai_terminal/l10n/app_localizations_zh.dart';
 import 'package:ai_terminal/models/agent_event.dart';
 import 'package:ai_terminal/models/agent_memory.dart';
+import 'package:ai_terminal/models/agent_permission_mode.dart';
 import 'package:ai_terminal/models/ai_model_config.dart';
 import 'package:ai_terminal/models/token_usage.dart';
 import 'package:ai_terminal/models/chat_session.dart';
@@ -20,6 +21,7 @@ import 'package:ai_terminal/services/ssh_service.dart';
 import 'package:ai_terminal/widgets/agent_event_cards.dart';
 import 'package:ai_terminal/widgets/operation_sheet.dart';
 import 'package:ai_terminal/utils/tool_call_accumulator.dart';
+import 'support/e2e_ssh.dart';
 
 class _ScriptedAI implements AIProvider {
   final List<String> _responses;
@@ -65,12 +67,15 @@ const _sshSkipReason =
     'Set E2E_SSH_HOST / E2E_SSH_PORT / E2E_SSH_USER / E2E_SSH_PASSWORD to run';
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     if (!L10n.isReady) {
       L10n.setup(AppLocalizationsZh());
     }
+    await setUpE2EHostKeyTrust();
   });
+
+  tearDownAll(tearDownE2EHostKeyTrust);
 
   group('Docker E2E', skip: _sshEnabled ? false : _sshSkipReason, () {
     testWidgets('real docker SSH -> engine -> operation sheet', (tester) async {
@@ -114,6 +119,11 @@ void main() {
             '思考: 读取文件确认修改\n'
                 '计划:\n- [x] 检查系统\n- [x] 写入测试文件\n- [x] 修改并验证文件\n'
                 '动作: execute\n命令: cat /tmp/ai_terminal_e2e.txt\n',
+            '思考: 用 verify 工具做结构化验证\n'
+                '动作: tool\n工具: verify\n参数:\n'
+                '  type: command\n'
+                '  target: cat /tmp/ai_terminal_e2e.txt\n'
+                '  expected: 命令成功\n',
             '思考: 结论: 已在测试服务器完成文件写入、补丁修改和读取验证\n'
                 '现状: /tmp/ai_terminal_e2e.txt 内容包含 hello、ai-terminal、second line\n'
                 '变更: 写入并修改了 /tmp/ai_terminal_e2e.txt\n'
@@ -139,6 +149,8 @@ void main() {
           );
           events = [];
           engine.onEvent = events.add;
+          // WP1: 写工具在询问档需要人工确认；脚本化 E2E 显式使用自动档
+          engine.setPermissionMode(AgentPermissionMode.auto);
 
           await engine.startTask(
             '在测试服务器上写入并修改 /tmp/ai_terminal_e2e.txt',
@@ -151,8 +163,11 @@ void main() {
           expect(report.plan, hasLength(3));
           expect(
               report.plan.every((s) => s.status.name == 'completed'), isTrue);
-          expect(report.stateBadges.map((b) => b.text).join(','),
-              contains('端口 22 监听'));
+          // 监听端口随目标机不同（容器只有 22，真实主机可能几十个），
+          // 这里只断言引擎把端口监听事实提炼成了状态徽标。
+          final badgeText = report.stateBadges.map((b) => b.text).join(',');
+          expect(badgeText, contains('端口'));
+          expect(badgeText, contains('监听'));
           expect(report.verified, isTrue);
 
           final patchResult = events.firstWhere(
@@ -205,10 +220,15 @@ void main() {
 
       expect(find.textContaining('测试服务器'), findsWidgets);
       expect(find.text('执行清单'), findsOneWidget);
-      expect(find.text('端口 22 监听'), findsOneWidget);
+      expect(find.textContaining('监听'), findsWidgets);
       expect(find.text('过程与证据'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('过程与证据'));
       await tester.tap(find.text('过程与证据'));
+      await tester.pump();
+      // 时间线的结果行默认收起，展开 file_patch 行才渲染 diff 统计
+      await tester.ensureVisible(find.text('file_patch'));
+      await tester.tap(find.text('file_patch'));
       await tester.pump();
       expect(find.text('+2'), findsOneWidget);
       expect(find.text('-1'), findsOneWidget);

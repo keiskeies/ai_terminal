@@ -162,6 +162,9 @@ class ChangeRecordService {
     ChangeType? forceType,
     String? localRestoreFrom,
     String? localRestoreTo,
+    String? taskId,
+    String? checkpointId,
+    String? planId,
   }) async {
     final type = forceType ?? inferType(command);
     final rollbackCmd =
@@ -182,6 +185,9 @@ class ChangeRecordService {
       success: success,
       username: username,
       conversationId: conversationId,
+      taskId: taskId,
+      checkpointId: checkpointId,
+      planId: planId,
     );
     await ChangeRecordsDao.upsert(record);
     return record;

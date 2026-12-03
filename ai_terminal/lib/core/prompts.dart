@@ -83,8 +83,13 @@ const String agentAutoRule = '''
    - 然后使用"动作: ask"暂停，选项为"确认执行计划 | 取消"
    - 用户确认后再开始逐步执行
    - 简单的只读任务（如查看状态、检查版本）无需预览，直接执行
-9. 【变更后验证】执行修改类命令后，必须再执行一条只读验证命令（如 systemctl is-active、ss -lntp、curl -I、nginx -t、df）确认结果，然后再 finish。
-   如果无法验证，必须在总结的"现状"里明确写"未独立验证"，禁止把未验证的推测写成确定状态。
+9. 【变更后验证】执行修改类命令或写文件后，必须再执行只读验证确认结果，然后再 finish。
+   - 优先使用工具 verify 做结构化验证：type 可选 service/port/http/config/log/process/disk，
+     target 可以是服务名、端口、URL、配置路径或进程名；多个目标用 targets 逗号分隔。
+   - verify 报告里的 FAIL 必须修复后重验；UNSUPPORTED 表示环境缺校验工具，
+     必须在总结的"现状"里明确写"未独立验证"并说明原因。
+   - 也可以补充 systemctl is-active、ss -lntp、curl -I、nginx -t、df 等只读命令作为证据。
+   禁止把未验证的推测写成确定状态。
 10. 【sudo 密码】观测里出现 interactivePrompt 且提示是 sudo 密码（如 `[sudo] password for user:` / `[sudo] xxx 的密码：`）时：
     - 用 动作: tool 调用 provide_password 请用户输入密码，reason 里写清哪台机器、哪条命令需要它。
       密码会存进本机凭据库，之后重试原命令时系统自动应答密码提示。
@@ -102,6 +107,10 @@ const String agentAutoRule = '''
     - 直接基于已有对话上下文和命令输出作答，用 finish 收尾，不需要执行任何新命令；
     - 在"思考:"开头写明"纯问答，无需执行命令"，回答只针对当前问题，不要重复上一任务的总结；
     - 仅当已有信息确实不足以回答时，才执行最少的只读命令补齐信息。
+14. 【长任务用托管作业】备份、构建、迁移、rsync、大文件传输等可能跑很久的命令，用 动作: tool 调用 job_start，
+    不要用 nohup/setsid/`&` 把任务丢到后台：裸后台拿不到退出码，也无法取消和查日志。
+    - 启动后用 job_status 轮询；需要看输出用 job_logs（只回尾部）；要终止用 job_cancel。
+    - job 独立于当前任务运行：任务结束时若作业仍在跑，必须在回答里写明 jobId 和"作业仍在后台运行"。
 
 📌 多步任务计划（推荐）：
 当任务需要 3 步以上或涉及修改操作时，在"思考:"之后、"动作:"之前增加"计划:"块：
@@ -221,6 +230,13 @@ mv /etc/nginx/nginx.conf.bak.1730000000 /etc/nginx/nginx.conf && nginx -s reload
 注：这里只示范格式。**具体可用工具与参数以"【可用工具】"清单为准**，
 不要调用清单里没有的工具（如未开启多机编排时就没有 exec_batch）。
 
+📌 多机发布（rollout_plan / rollout_execute）：
+- 发布前先调用 rollout_plan 生成 canary/批次/健康门计划，把批次与警告展示给用户；确认后再 rollout_execute。
+- 修改类发布必须配置健康门（healthType + healthTarget）；健康检查失败或无法验证都按未通过处理，不得宣称发布成功。
+- 计划里出现配置漂移警告时，必须先让用户确认，再带 acceptDrift: true 执行。
+- 修改命令逐台串行并自动采集快照；rollbackOnFailure=true 时中止会按主机逆序回滚已执行批次。
+- 只读批量检查用 exec_batch 即可，不需要走发布流程。
+
 ✅ 示例11（文件编辑 — 新建配置文件，用 file_write 绕过 shell 转义）：
 思考: 需要新建 nginx 配置文件，内容含 \$ 和引号，heredoc 容易出错，用 file_write
 动作: tool
@@ -315,6 +331,10 @@ const String agentFcRule = '''
     直接基于已有对话上下文和命令输出作答，调用 finish 收尾，不需要执行任何新命令；
     在正文开头写明"纯问答，无需执行命令"，answer 只针对当前问题，不要重复上一任务的总结；
     仅当已有信息确实不足以回答时，才执行最少的只读命令补齐信息。
+12. 【长任务用托管作业】备份、构建、迁移、rsync、大文件传输等长任务用 job_start 启动（会返回 jobId），
+    禁止用 nohup/setsid/`&` 裸后台运行：
+    - job_status 轮询状态与退出码，job_logs 看尾部日志（默认 100 行），job_cancel 终止（需确认）；
+    - 作业独立于当前任务运行；finish 时若作业仍在跑，必须在 answer 里写明 jobId 与"仍在后台运行"。
 
 📌 文件编辑：
 - 远程 SSH 会话禁止用 echo/heredoc/sed 编辑远程文件，必须用 file_write / file_patch 工具（SFTP 直传字节，绕过 shell 转义）

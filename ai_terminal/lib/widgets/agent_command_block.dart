@@ -6,10 +6,12 @@ import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/safety_guard.dart';
 import '../core/permission_policy.dart';
+import '../models/change_plan.dart';
 import '../providers/terminal_provider.dart' as tp;
 import '../utils/agent_ui_text.dart';
 import '../utils/risk_explainer.dart';
 import '../core/app_toast.dart';
+import '../core/ui_text.dart';
 
 /// 统一命令块：左侧 3px 安全色条 + 命令文本 + 顶部状态标签与操作
 ///
@@ -45,6 +47,9 @@ class AgentCommandBlock extends StatelessWidget {
   /// 当前等待内联确认的危险命令（与 [command] 相等时显示确认/取消按钮）
   final String? pendingConfirmCommand;
 
+  /// 等待审批的变更计划（WP1）：与风险说明、确认按钮同屏展示
+  final ChangePlan? pendingChangePlan;
+
   /// 是否为工具调用（非 shell 命令）：不显示执行按钮，避免把工具参数当命令执行
   final bool isTool;
 
@@ -79,6 +84,7 @@ class AgentCommandBlock extends StatelessWidget {
     this.runningNow = false,
     this.runningSince,
     this.pendingConfirmCommand,
+    this.pendingChangePlan,
     this.isTool = false,
     this.executed = false,
     this.riskLevel,
@@ -116,6 +122,10 @@ class AgentCommandBlock extends StatelessWidget {
           );
     final decision = permissionDecision;
     final isWaitingConfirm = !executed && pendingConfirmCommand == trimmed;
+    final plan = pendingChangePlan;
+    final planForThis = plan != null &&
+        ((plan.command != null && plan.command == trimmed) ||
+            (plan.toolName != null && trimmed.startsWith(plan.toolName!)));
     final levelDangerous = !isTool &&
         (safetyLevel == SafetyLevel.warn || safetyLevel == SafetyLevel.blocked);
     final dangerous = isTool ? isWaitingConfirm : levelDangerous;
@@ -345,7 +355,8 @@ class AgentCommandBlock extends StatelessWidget {
                 // 变更类命令的影响说明（远程场景下比命令本身更重要）
                 if (dangerous || RiskExplainer.isMutating(trimmed))
                   _buildRiskPanel(tc, ui, hardBlocked, trimmed,
-                      requiresConfirm: requiresConfirm),
+                      requiresConfirm: requiresConfirm,
+                      changePlan: planForThis ? plan : null),
               ],
             ),
           ),
@@ -362,6 +373,7 @@ class AgentCommandBlock extends StatelessWidget {
     bool isBlocked,
     String command, {
     required bool requiresConfirm,
+    ChangePlan? changePlan,
   }) {
     // 工具展示串（`local_file_delete\n  path: x`）不是 shell 命令，交给 explain
     // 会按 shell 语义猜类型并说成"修改服务器状态"——本机工具改的是这台机器。
@@ -438,12 +450,240 @@ class AgentCommandBlock extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
+          if (changePlan != null) ...[
+            const SizedBox(height: 8),
+            _buildChangePlanSection(changePlan, tc),
+          ],
           if (requiresConfirm && isWaitingConfirm) ...[
             const SizedBox(height: 7),
             _buildInlineConfirmButtons(command, tc, ui),
           ],
         ],
       ),
+    );
+  }
+
+  /// 变更计划（WP1）：改什么 / 影响谁 / 怎么退 / 怎么验 / 预检结果。
+  ///
+  /// 三段信息必须同屏：用户是看着“影响面 + diff + 回滚”按确认的，
+  /// 把其中任何一段折叠到二级弹窗都会让审批变成盲签。
+  Widget _buildChangePlanSection(ChangePlan plan, ThemeColors tc) {
+    final riskColor = switch (plan.riskLevel) {
+      ChangePlanRisk.info => tc.ok,
+      ChangePlanRisk.warn => tc.warn,
+      ChangePlanRisk.destructive => tc.error,
+      ChangePlanRisk.blocked => tc.error,
+    };
+    final dry = plan.dryRun;
+    final dryLabel = dry == null || !dry.available
+        ? UiText.t('预检不可用', 'Dry-run unavailable')
+        : dry.success == true
+            ? UiText.t('预检通过', 'Dry-run passed')
+            : UiText.t('预检失败', 'Dry-run failed');
+    final dryColor = dry == null || !dry.available
+        ? tc.textMuted
+        : dry.success == true
+            ? tc.ok
+            : tc.error;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: tc.bg.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(rXSmall),
+        border: Border.all(color: tc.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.tune, size: 12, color: riskColor),
+              const SizedBox(width: 4),
+              Text(
+                UiText.t('变更计划', 'Change plan'),
+                style: TextStyle(
+                    color: riskColor,
+                    fontSize: fMicro,
+                    fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: dryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(rXSmall),
+                ),
+                child: Text(
+                  dryLabel,
+                  style: TextStyle(
+                      color: dryColor,
+                      fontSize: fMicro,
+                      fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            plan.target,
+            maxLines: 2,
+            style: TextStyle(
+              color: tc.textBody,
+              fontSize: fMicro,
+              fontFamily: 'JetBrainsMono',
+              fontFamilyFallback: kMonoFontFallback,
+            ),
+          ),
+          if (plan.affectedFiles.isNotEmpty ||
+              plan.affectedServices.isNotEmpty ||
+              plan.affectedHosts.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            _planInfoLine(
+              tc,
+              UiText.t('影响面', 'Impact'),
+              [
+                if (plan.affectedFiles.isNotEmpty)
+                  '${UiText.t('文件', 'files')}: ${plan.affectedFiles.join(', ')}',
+                if (plan.affectedServices.isNotEmpty)
+                  '${UiText.t('服务', 'services')}: ${plan.affectedServices.join(', ')}',
+                if (plan.affectedHosts.isNotEmpty)
+                  '${UiText.t('主机', 'hosts')}: ${plan.affectedHosts.join(', ')}',
+              ].join(' · '),
+            ),
+            if (!plan.impactVerified)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  UiText.t('影响面为路径推断，未与主机画像核对',
+                      'Impact inferred from paths; not verified against host profile'),
+                  style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                ),
+              ),
+          ],
+          if (plan.hasDiff) ...[
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                Text(
+                  UiText.t('改动', 'Diff'),
+                  style: TextStyle(
+                      color: tc.textSub,
+                      fontSize: fMicro,
+                      fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '+${plan.totalAdditions} -${plan.totalDeletions}',
+                  style: TextStyle(
+                      color: tc.textMuted,
+                      fontSize: fMicro,
+                      fontFamily: 'JetBrainsMono',
+                      fontFamilyFallback: kMonoFontFallback),
+                ),
+              ],
+            ),
+            for (final diff in plan.diffs)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(maxHeight: 190),
+                decoration: BoxDecoration(
+                  color: tc.terminalBg,
+                  borderRadius: BorderRadius.circular(rXSmall),
+                ),
+                child: SingleChildScrollView(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SelectableText(
+                      diff.unified.isEmpty
+                          ? UiText.t('（无内容差异）', '(no content difference)')
+                          : diff.unified,
+                      style: TextStyle(
+                        color: tc.terminalGreen,
+                        fontSize: fMicro,
+                        fontFamily: 'JetBrainsMono',
+                        fontFamilyFallback: kMonoFontFallback,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+          const SizedBox(height: 4),
+          _planInfoLine(tc, UiText.t('回滚', 'Rollback'), plan.rollbackPlan),
+          if (plan.verifyPlan.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            _planInfoLine(
+              tc,
+              UiText.t('验证', 'Verify'),
+              plan.verifyPlan.join('；'),
+            ),
+          ],
+          if (dry != null && dry.available && dry.command.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            _planInfoLine(tc, UiText.t('预检命令', 'Validator'), dry.command),
+            if (dry.output.trim().isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.all(5),
+                constraints: const BoxConstraints(maxHeight: 110),
+                decoration: BoxDecoration(
+                  color: tc.terminalBg,
+                  borderRadius: BorderRadius.circular(rXSmall),
+                ),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    dry.output.length <= 1200
+                        ? dry.output
+                        : '${dry.output.substring(0, 1200)}\n…',
+                    style: TextStyle(
+                      color: dryColor,
+                      fontSize: fMicro,
+                      fontFamily: 'JetBrainsMono',
+                      fontFamilyFallback: kMonoFontFallback,
+                    ),
+                  ),
+                ),
+              ),
+          ] else if (dry != null && !dry.available) ...[
+            const SizedBox(height: 3),
+            Text(
+              dry.unavailableReason ?? '',
+              style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _planInfoLine(ThemeColors tc, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 52,
+          child: Text(
+            label,
+            style: TextStyle(
+                color: tc.textMuted,
+                fontSize: fMicro,
+                fontWeight: FontWeight.w600),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+                color: tc.textSub, fontSize: fMicro, height: 1.35),
+          ),
+        ),
+      ],
     );
   }
 

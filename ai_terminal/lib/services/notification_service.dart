@@ -151,6 +151,44 @@ class NotificationService {
     }
   }
 
+  /// 推送定时 Runbook 执行结果
+  ///
+  /// 失败不静默：只要 [failed] 为 true 且通知策略允许，就一定会尝试推送。
+  static Future<bool> notifyRunbookResult({
+    required String runbookName,
+    required String statusLabel,
+    required bool failed,
+    required String summary,
+    String? error,
+  }) async {
+    final cfg = config;
+    if (!shouldNotify(success: !failed)) return false;
+    if (validateWebhookUrl(cfg.webhookUrl) != null) {
+      debugPrint('[Notification] webhook URL 校验失败，跳过推送');
+      return false;
+    }
+    final title = failed ? '❌ 定时任务失败' : '🕒 定时任务执行';
+    final content = StringBuffer()
+      ..writeln('$title - AI Terminal')
+      ..writeln('Runbook: $runbookName')
+      ..writeln('状态: $statusLabel')
+      ..writeln('时间: ${DateTime.now().toIso8601String()}');
+    if (summary.trim().isNotEmpty) {
+      content.writeln(
+          '摘要: ${summary.length > 500 ? '${summary.substring(0, 500)}...' : summary}');
+    }
+    if (failed && error != null && error.isNotEmpty) {
+      content.writeln(
+          '错误: ${error.length > 300 ? '${error.substring(0, 300)}...' : error}');
+    }
+    try {
+      return await _sendWebhook(cfg.webhookUrl, content.toString());
+    } catch (e) {
+      debugPrint('[Notification] 定时任务推送失败: $e');
+      return false;
+    }
+  }
+
   /// 发送测试通知
   static Future<bool> sendTest() async {
     final cfg = config;

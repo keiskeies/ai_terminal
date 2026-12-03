@@ -7,9 +7,11 @@ import 'package:ai_terminal/core/prompts.dart' as prompts;
 import 'package:ai_terminal/l10n/app_localizations_zh.dart';
 import 'package:ai_terminal/models/agent_event.dart';
 import 'package:ai_terminal/models/agent_model.dart';
-import 'package:ai_terminal/models/agent_permission_mode.dart';
 import 'package:ai_terminal/models/agent_memory.dart';
+import 'package:ai_terminal/models/agent_permission_mode.dart';
 import 'package:ai_terminal/models/ai_model_config.dart';
+import 'package:ai_terminal/models/change_plan.dart';
+import 'package:ai_terminal/models/change_record.dart';
 import 'package:ai_terminal/models/token_usage.dart';
 import 'package:ai_terminal/models/chat_session.dart';
 import 'package:ai_terminal/services/agent_engine.dart';
@@ -23,6 +25,59 @@ import 'package:ai_terminal/models/knowledge_rule.dart';
 import 'package:ai_terminal/services/daos.dart';
 import 'package:ai_terminal/utils/tool_args_parser.dart';
 import 'package:ai_terminal/utils/tool_call_accumulator.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+const _changePlansTable = '''
+  CREATE TABLE change_plans (
+    id TEXT PRIMARY KEY,
+    taskId TEXT NOT NULL,
+    hostId TEXT NOT NULL,
+    targetType TEXT NOT NULL,
+    target TEXT NOT NULL,
+    command TEXT,
+    toolName TEXT,
+    riskLevel TEXT NOT NULL,
+    planJson TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    approvedAt INTEGER,
+    expiresAt INTEGER
+  )
+''';
+
+const _changeRecordsTable = '''
+  CREATE TABLE change_records (
+    id TEXT PRIMARY KEY,
+    hostId TEXT NOT NULL,
+    command TEXT NOT NULL,
+    type TEXT NOT NULL,
+    rollbackCommand TEXT,
+    rollbackDescription TEXT,
+    localRestoreFrom TEXT,
+    localRestoreTo TEXT,
+    timestamp INTEGER NOT NULL,
+    success INTEGER NOT NULL,
+    username TEXT,
+    conversationId TEXT,
+    rolledBack INTEGER NOT NULL,
+    taskId TEXT,
+    checkpointId TEXT,
+    planId TEXT
+  )
+''';
+
+const _auditTable = '''
+  CREATE TABLE audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp INTEGER NOT NULL,
+    hostId TEXT NOT NULL,
+    command TEXT NOT NULL,
+    safetyLevel TEXT NOT NULL,
+    output TEXT,
+    executed INTEGER NOT NULL,
+    metadata TEXT
+  )
+''';
 
 /// 最小 mock executor：既不是 SSHService 也不是 LocalTerminalService，
 /// 用于驱动引擎走到工具分发那一步（工具本身会在 mock 环境下失败，但我们只关心门禁）。
@@ -750,6 +805,128 @@ void main() {
 
       engine.cancelTask();
       await Future.any([task, Future.delayed(const Duration(seconds: 2))]);
+    });
+  });
+
+  group('变更计划自动批准', () {
+    test('fullAuto 自动批准仍展示计划并写审计', () async {
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false));
+      await db.execute(_changePlansTable);
+      await db.execute(_auditTable);
+      ChangePlansDao.databaseOverride = db;
+      AuditLogsDao.databaseOverride = db;
+      await ChangePlansDao.loadCache();
+      await AuditLogsDao.loadCache();
+      addTearDown(() async {
+        ChangePlansDao.databaseOverride = null;
+        AuditLogsDao.databaseOverride = null;
+        await db.close();
+      });
+
+      final provider = _MockAIProvider();
+      provider.enqueueStream([
+        '思考: 删除临时文件\n动作: tool\n工具: local_file_delete\n参数:\n  path: D:\\x\\a.txt\n',
+      ]);
+      provider.enqueueStream([_finishTurn]);
+
+      final engine = AgentEngine(
+        aiProvider: provider,
+        modelConfig: _makeConfig(),
+        memory: AgentMemory(),
+        maxSteps: 5,
+        hostId: 'test-host',
+      );
+      engine.setPermissionMode(AgentPermissionMode.fullAuto);
+      final events = <AgentEvent>[];
+      // 结果事件出现时必须仍能看到计划卡（终态清理会清空 pendingChangePlan，
+      // 不能等任务结束后再断言）
+      final planAtResult = Completer<String?>();
+      engine.onEvent = (e) {
+        events.add(e);
+        if (e.isResult && !planAtResult.isCompleted) {
+          planAtResult.complete(engine.pendingChangePlan?.id);
+        }
+      };
+
+      final task = engine.startTask('删掉临时文件', _MockExecutor());
+      final taskId = engine.currentTask!.id;
+      await Future.any([task, Future.delayed(const Duration(seconds: 5))]);
+
+      expect(engine.hasPendingConfirm, isFalse,
+          reason: 'fullAuto 不应等待人工确认');
+      expect(await planAtResult.future, isNotNull,
+          reason: '全自动档执行结果出现时计划必须仍在展示位，不能静默跳过');
+
+      final plans = await ChangePlansDao.getByTaskId(taskId);
+      expect(plans, hasLength(1));
+      expect(plans.single.status, ChangePlanStatus.approved);
+      expect(await planAtResult.future, plans.single.id);
+
+      final autoApproved = AuditLogsDao.getCachedRecentLogs(limit: 50)
+          .where((l) =>
+              (l['metadata'] as Map?)?['policyReason'] ==
+              'change_plan_auto_approved')
+          .toList();
+      expect(autoApproved, isNotEmpty, reason: '自动批准必须留审计');
+      expect((autoApproved.last['metadata'] as Map)['planId'],
+          plans.single.id);
+
+      engine.cancelTask();
+      await Future.any([task, Future.delayed(const Duration(seconds: 2))]);
+    });
+  });
+
+  group('change_history 工具', () {
+    test('按时间窗与主机过滤，并标注已回滚', () async {
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false));
+      await db.execute(_changeRecordsTable);
+      ChangeRecordsDao.databaseOverride = db;
+      addTearDown(() async {
+        await db.delete('change_records');
+        await ChangeRecordsDao.loadCache();
+        ChangeRecordsDao.databaseOverride = null;
+        await db.close();
+      });
+
+      final now = DateTime.now();
+      await ChangeRecordsDao.upsert(ChangeRecord(
+        id: 'r1',
+        hostId: 'local',
+        command: 'systemctl restart nginx',
+        type: ChangeType.restartService,
+        rollbackCommand: 'systemctl restart nginx',
+        timestamp: now.subtract(const Duration(hours: 1)),
+        success: true,
+      )..rolledBack = true);
+      await ChangeRecordsDao.upsert(ChangeRecord(
+        id: 'r2',
+        hostId: 'local',
+        command: 'rm -rf /tmp/old',
+        type: ChangeType.fileOperation,
+        timestamp: now.subtract(const Duration(hours: 30)),
+        success: true,
+      ));
+      await ChangeRecordsDao.upsert(ChangeRecord(
+        id: 'r3',
+        hostId: 'other-host',
+        command: 'systemctl stop sshd',
+        type: ChangeType.stopService,
+        timestamp: now.subtract(const Duration(hours: 1)),
+        success: true,
+      ));
+
+      final result = await ChangeHistoryTool().execute(
+        executor: _MockExecutor(),
+        args: const ToolArgs({'hours': 24, 'hostId': 'local'}),
+      );
+
+      expect(result.success, isTrue);
+      expect(result.output, contains('systemctl restart nginx'));
+      expect(result.output, contains('已回滚'));
+      expect(result.output, isNot(contains('/tmp/old')));
+      expect(result.output, isNot(contains('systemctl stop sshd')));
     });
   });
 

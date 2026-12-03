@@ -3,6 +3,7 @@ import 'agent_permission_mode.dart';
 import 'chat_item.dart';
 import 'agent_goal.dart';
 import 'ai_model_config.dart';
+import 'change_plan.dart';
 
 /// Agent 状态
 class AgentState {
@@ -15,6 +16,7 @@ class AgentState {
   /// AI 流式响应超时（秒）：连续无数据超过该时长即判定超时
   final int aiTimeoutSeconds;
   final String? pendingConfirmCommand; // 等待用户确认的危险命令
+  final ChangePlan? pendingChangePlan; // 等待审批的变更计划（WP1）
   final List<String> pendingOptions; // 等待用户选择的选项
   /// 当前会话所属 hostId（'local' 或服务器 id），用于持久化隔离
   final String? hostId;
@@ -52,6 +54,7 @@ class AgentState {
     this.maxSteps = 0,
     this.aiTimeoutSeconds = kDefaultAiResponseTimeoutSeconds,
     this.pendingConfirmCommand,
+    this.pendingChangePlan,
     List<String>? pendingOptions,
     this.hostId,
     this.conversationId,
@@ -80,6 +83,8 @@ class AgentState {
     int? maxSteps,
     int? aiTimeoutSeconds,
     String? pendingConfirmCommand,
+    ChangePlan? pendingChangePlan,
+    bool clearPendingChangePlan = false,
     List<String>? pendingOptions,
     String? hostId,
     String? conversationId,
@@ -109,6 +114,9 @@ class AgentState {
       pendingConfirmCommand: clearPendingConfirm
           ? null
           : (pendingConfirmCommand ?? this.pendingConfirmCommand),
+      pendingChangePlan: clearPendingChangePlan
+          ? null
+          : (pendingChangePlan ?? this.pendingChangePlan),
       pendingOptions:
           clearPendingOptions ? [] : (pendingOptions ?? this.pendingOptions),
       hostId: clearHostId ? null : (hostId ?? this.hostId),

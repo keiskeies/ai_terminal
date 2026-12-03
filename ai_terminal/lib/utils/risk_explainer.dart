@@ -155,6 +155,53 @@ const Map<String, _ToolImpact> _toolImpacts = {
   'cert_check': _readOnly,
   'multi_grep': _readOnly,
   'diff_files': _readOnly,
+  'verify': _ToolImpact(
+      '在主机上执行结构化验证（服务/端口/HTTP/配置/日志/进程/磁盘），只读检查，不改动状态',
+      'Runs read-only verification checks on the host (service/port/HTTP/config/log/process/disk); changes nothing',
+      '还原：只读操作无需回滚',
+      _readOnlyRestoreEn),
+  'host_profile': _ToolImpact(
+      '采集并缓存主机的系统/服务/端口/计划任务/证书/包信息，只读采集，不改动状态',
+      'Collects and caches OS/services/ports/cron/certificates/packages of the host; read-only, changes nothing',
+      '还原：只读操作无需回滚',
+      _readOnlyRestoreEn),
+  'host_diff': _ToolImpact(
+      '对比主机当前画像与上一版基线，只读查询，不改动主机',
+      'Compares the current host profile with the previous baseline; read-only',
+      '还原：只读操作无需回滚',
+      _readOnlyRestoreEn),
+  'change_history': _ToolImpact(
+      '查询主机的变更台账与最近改动，只读查询，不改动主机',
+      'Reads the change history of the host; read-only',
+      '还原：只读操作无需回滚',
+      _readOnlyRestoreEn),
+
+  // 托管后台作业：命令本身可能改变主机状态，且作业独立于任务运行
+  'job_start': _ToolImpact(
+      '在主机上启动脱离会话的后台作业并立即返回：作业会继续运行，可能改变主机状态',
+      'Starts a detached background job on the host and returns immediately; the job keeps running and may change host state',
+      '还原：后台作业没有自动回滚；可用 job_cancel 终止，已产生的部分结果不会撤销',
+      'Restore: background jobs have no automatic rollback; use job_cancel to stop them, partial results are not undone'),
+  'job_status': _readOnly,
+  'job_logs': _readOnly,
+  'job_list': _readOnly,
+  'job_cancel': _ToolImpact(
+      '终止后台作业及其子进程，已写出的部分结果不会回滚',
+      'Terminates the background job and its child processes; partial results are not rolled back',
+      '还原：取消不可逆，需要恢复请重新执行原作业',
+      'Restore: cancellation is irreversible; re-run the original job if needed'),
+
+  // 多机发布：批次日 + 健康门；失败可选按主机回滚
+  'rollout_plan': _ToolImpact(
+      '生成多机发布计划（批次/健康门/失败策略/漂移检查），只读，不改动任何主机',
+      'Builds a multi-host rollout plan (batches/health gate/failure policy/drift check); read-only',
+      '还原：只读操作无需回滚',
+      _readOnlyRestoreEn),
+  'rollout_execute': _ToolImpact(
+      '按批次在多台主机上执行发布命令，可能同时改变多台主机的服务状态',
+      'Runs the rollout command across hosts in batches; may change services on multiple hosts',
+      '还原：每台执行前会采集任务级快照；rollbackOnFailure=true 时中止会按主机逆序回滚',
+      'Restore: a task-level snapshot is captured before each host; with rollbackOnFailure=true an abort rolls back per host in reverse order'),
 
   // 远程文件：file_write/file_patch 会备份，传输类不会
   'file_write': _ToolImpact(

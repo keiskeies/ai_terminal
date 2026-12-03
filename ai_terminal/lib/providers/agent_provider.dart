@@ -952,6 +952,8 @@ class AgentNotifier extends StateNotifier<AgentState> {
                 currentTask: task,
                 status: task.status,
                 pendingConfirmCommand: engine.pendingConfirmCommand,
+                pendingChangePlan: engine.pendingChangePlan,
+                clearPendingChangePlan: engine.pendingChangePlan == null,
                 pendingOptions: engine.pendingOptions.isNotEmpty
                     ? engine.pendingOptions
                     : null,

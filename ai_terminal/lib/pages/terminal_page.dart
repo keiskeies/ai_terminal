@@ -71,6 +71,10 @@ import '../services/ai_service.dart';
 import '../services/command_executor.dart';
 import '../services/server_monitor_service.dart';
 import '../services/change_record_service.dart';
+import '../services/checkpoint_service.dart';
+import '../models/task_checkpoint.dart';
+import '../models/change_plan.dart';
+import '../models/task_rollback_report.dart';
 import '../services/change_window_service.dart';
 import '../services/local_access.dart';
 import '../services/session_log_service.dart';
@@ -214,6 +218,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
 
   /// 已成功回滚的变更 id（用于操作单即时反馈）
   final Set<String> _rolledBackChangeIds = {};
+
+  /// 已整体回滚的任务 checkpoint id（WP2）
+  final Set<String> _rolledBackTaskIds = {};
   bool _rollbackBusy = false;
 
   /// 正在重连的主机名称（非 null 时显示"连接恢复中"横幅）
@@ -4088,6 +4095,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                       : const [],
                   enginePendingConfirm:
                       isLast ? agentState.pendingConfirmCommand : null,
+                  pendingChangePlan:
+                      isLast ? agentState.pendingChangePlan : null,
                   // 历史回合只在"最近一轮"里保留展开态；旧回合收起过程与清单
                   isLastTurn: isLast,
                 ),
@@ -4212,6 +4221,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     String liveReasoning = '',
     String? turnGoal,
     String? enginePendingConfirm,
+    ChangePlan? pendingChangePlan,
     bool isLastTurn = false,
   }) {
     final isUser = role == 'user';
@@ -4295,6 +4305,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                   liveReasoning: liveReasoning,
                   turnGoal: turnGoal,
                   enginePendingConfirm: enginePendingConfirm,
+                  pendingChangePlan: pendingChangePlan,
                   isLastTurn: isLastTurn,
                   isAgentExecuting: isAgentExecuting),
               // 整段复制固定在回答左下角：Markdown 段落、命令卡、输出卡都是独立
@@ -4521,6 +4532,287 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     } finally {
       if (mounted) setState(() => _rollbackBusy = false);
     }
+  }
+
+  /// WP2: 整体回滚一次任务的全部变更（逆序）
+  ///
+  /// 与单条变更回滚共用 _rollbackBusy 互斥：同一时间只允许一个回滚在跑，
+  /// 避免两条回滚链同时改同一份文件。
+  Future<void> _executeTaskRollback(OperationReport report) async {
+    if (_rollbackBusy) return;
+    final taskId = report.taskId;
+    final checkpointId = report.checkpointId;
+    if (taskId == null ||
+        taskId.isEmpty ||
+        checkpointId == null ||
+        checkpointId.isEmpty) {
+      return;
+    }
+    final cached = TaskCheckpointsDao.getCachedById(checkpointId) ??
+        await TaskCheckpointsDao.getById(checkpointId);
+    if (cached == null) {
+      _showOperationMessage(
+          UiText.t('任务快照已过期或不存在', 'Task checkpoint expired or missing'),
+          isError: true);
+      return;
+    }
+    if (cached.status == CheckpointStatus.rolledBack) {
+      setState(() => _rolledBackTaskIds.add(cached.id));
+      _showOperationMessage(
+          UiText.t('该任务已回滚', 'This task was already rolled back'));
+      return;
+    }
+    final entries = await TaskCheckpointsDao.getEntries(cached.id);
+    if (entries.isEmpty) {
+      _showOperationMessage(
+          UiText.t('该任务没有可回滚的变更', 'This task has no rollback entries'),
+          isError: true);
+      return;
+    }
+    if (!mounted) return;
+
+    final targetHost =
+        (report.hostId != null && report.hostId!.trim().isNotEmpty)
+            ? report.hostId!.trim()
+            : cached.hostId;
+    final isLocal = targetHost == 'local';
+    tp.TerminalTab? targetTab;
+    if (!isLocal) {
+      for (final tab in ref.read(tp.terminalProvider).tabs) {
+        if (tab.hostId == targetHost && tab.isConnected) {
+          targetTab = tab;
+          break;
+        }
+      }
+      if (targetTab == null) {
+        _showOperationMessage(
+          UiText.t('主机 $targetHost 未连接，无法执行回滚',
+              'Host $targetHost is not connected; rollback cannot run'),
+          isError: true,
+        );
+        return;
+      }
+    }
+
+    final tc = ThemeColors.of(context);
+    final preview = entries.reversed.take(12).toList();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tc.cardElevated,
+        title: Text(UiText.t('确认回滚整个任务', 'Confirm task rollback')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                UiText.t(
+                    '将按变更的逆序回滚 ${entries.length} 项，任一步失败即停止：',
+                    'Rolling back ${entries.length} items in reverse order; stops on first failure:'),
+                style: TextStyle(color: tc.textMain, fontSize: fSmall),
+              ),
+              const SizedBox(height: 8),
+              for (final e in preview)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        e.kind == CheckpointEntryKind.file
+                            ? Icons.description_outlined
+                            : e.kind == CheckpointEntryKind.service
+                                ? Icons.settings_outlined
+                                : e.kind == CheckpointEntryKind.package
+                                    ? Icons.archive_outlined
+                                    : Icons.terminal,
+                        size: 12,
+                        color: tc.textSub,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          e.target,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: e.isRestorable ? tc.textBody : tc.warn,
+                            fontSize: fMicro,
+                            fontFamily: 'JetBrainsMono',
+                            fontFamilyFallback: kMonoFontFallback,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (entries.length > preview.length)
+                Text(
+                  UiText.t('… 其余 ${entries.length - preview.length} 项',
+                      '… and ${entries.length - preview.length} more'),
+                  style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                UiText.t(
+                    '回滚会修改目标环境并写入审计记录；标记为黄色的项没有自动回滚依据。',
+                    'Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.'),
+                style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(UiText.t('取消', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(UiText.t('确认回滚', 'Confirm rollback'),
+                style: TextStyle(color: tc.ok)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _rollbackBusy = true);
+    try {
+      CommandExecutor? executor;
+      if (isLocal) {
+        final activeTab = ref.read(tp.terminalProvider).activeTab;
+        if (activeTab != null) {
+          executor = activeTab.isLocal
+              ? activeTab.localService
+              : activeTab.service;
+        }
+      } else {
+        executor = targetTab!.isLocal ? targetTab.localService : targetTab.service;
+        if (executor == null || !executor.isConnected) {
+          _showOperationMessage(
+              UiText.t('主机连接已断开，回滚未执行', 'Host disconnected, rollback not run'),
+              isError: true);
+          return;
+        }
+      }
+
+      final rollbackReport = await CheckpointService().rollback(
+        taskId,
+        executor: executor,
+        isLocal: isLocal,
+      );
+      if (!mounted) return;
+      if (rollbackReport.fullyRestored) {
+        setState(() => _rolledBackTaskIds.add(cached.id));
+      }
+      await _showTaskRollbackReport(rollbackReport);
+    } catch (e) {
+      if (mounted) {
+        _showOperationMessage('回滚异常：$e', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _rollbackBusy = false);
+    }
+  }
+
+  /// 展示任务级回滚的逐项结果（失败/跳过必须红色可见，不能谎报成功）
+  Future<void> _showTaskRollbackReport(TaskRollbackReport report) async {
+    if (!mounted) return;
+    final tc = ThemeColors.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tc.cardElevated,
+        title: Text(
+          report.fullyRestored
+              ? UiText.t('任务已完全回滚', 'Task fully rolled back')
+              : UiText.t('回滚完成（有未恢复项）', 'Rollback finished with unresolved items'),
+        ),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  UiText.t(
+                    '成功 ${report.successCount} · 失败 ${report.failureCount} · 跳过 ${report.skippedCount}',
+                    'Succeeded ${report.successCount} · Failed ${report.failureCount} · Skipped ${report.skippedCount}',
+                  ),
+                  style: TextStyle(
+                      color: report.hasFailure ? tc.warn : tc.ok,
+                      fontSize: fSmall,
+                      fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                for (final item in report.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          item.skipped
+                              ? Icons.remove_circle_outline
+                              : item.success
+                                  ? Icons.check_circle_outline
+                                  : Icons.error_outline,
+                          size: 13,
+                          color: item.skipped
+                              ? tc.warn
+                              : item.success
+                                  ? tc.ok
+                                  : tc.error,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.target,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: tc.textBody,
+                                  fontSize: fMicro,
+                                  fontFamily: 'JetBrainsMono',
+                                  fontFamilyFallback: kMonoFontFallback,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                item.message,
+                                style: TextStyle(
+                                    color: tc.textSub, fontSize: fMicro),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (!report.fullyRestored)
+                  Text(
+                    UiText.t('未恢复项需要人工处理，系统不会把它们标记为已回滚。',
+                        'Unresolved items require manual handling and are not marked as rolled back.'),
+                    style: TextStyle(color: tc.warn, fontSize: fMicro),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(UiText.t('关闭', 'Close')),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 断线失败一键重连当前主机
@@ -4862,6 +5154,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     String liveReasoning = '',
     String? turnGoal,
     String? enginePendingConfirm,
+    ChangePlan? pendingChangePlan,
     bool isLastTurn = false,
     bool isAgentExecuting = false,
   }) {
@@ -4889,6 +5182,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
           executingCommand:
               tab == null ? _executingCommand : _tabExecutingCommand[tab.id],
           pendingConfirmCommand: effectivePendingConfirm,
+          pendingChangePlan: pendingChangePlan,
           markdownBuilder: _buildMarkdownText,
           onExecuteCommand: _executeLineDirectly,
           onConfirmCommand: (command) {
@@ -4980,7 +5274,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                 showPlan: false,
                 plan: const [],
                 rolledBackChangeIds: _rolledBackChangeIds,
+                rolledBackTaskIds: _rolledBackTaskIds,
                 onRollbackChange: _executeRollback,
+                onRollbackCheckpoint: _executeTaskRollback,
                 rollbackBusy: _rollbackBusy,
                 onOpenAudit: () {
                   final host = report.hostId;

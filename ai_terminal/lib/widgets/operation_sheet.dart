@@ -8,6 +8,7 @@ import '../core/ui_text.dart';
 import '../models/agent_model.dart';
 import '../models/operation_report.dart';
 import '../models/token_usage.dart';
+import '../models/verification_report.dart';
 import '../models/plan_step.dart';
 import '../utils/agent_ui_text.dart';
 import 'plan_panel.dart';
@@ -32,8 +33,14 @@ class OperationSheet extends StatelessWidget {
   /// 已成功回滚的变更 id
   final Set<String> rolledBackChangeIds;
 
+  /// 已整体回滚的 checkpoint id（WP2）
+  final Set<String> rolledBackTaskIds;
+
   /// 请求执行回滚（由页面负责主机连接、确认与执行）
   final void Function(OperationChange change, String? hostId)? onRollbackChange;
+
+  /// 请求整体回滚本任务的 checkpoint（由页面负责确认与执行）
+  final void Function(OperationReport report)? onRollbackCheckpoint;
 
   /// 回滚执行中（禁用所有回滚按钮，避免重复执行）
   final bool rollbackBusy;
@@ -78,7 +85,9 @@ class OperationSheet extends StatelessWidget {
     this.hasEvidence = true,
     this.plan,
     this.rolledBackChangeIds = const {},
+    this.rolledBackTaskIds = const {},
     this.onRollbackChange,
+    this.onRollbackCheckpoint,
     this.rollbackBusy = false,
     this.onOpenAudit,
     this.onContinueOperation,
@@ -272,6 +281,12 @@ class OperationSheet extends StatelessWidget {
             child: markdownBuilder(answerBody, tc),
           ),
 
+        // 验证结果：逐项 expected/actual/证据（WP4）
+        if (report.verification != null) ...[
+          const SizedBox(height: pModule),
+          _buildVerificationSection(report.verification!),
+        ],
+
         // 变更与回滚
         if (report.changes.isNotEmpty) ...[
           const SizedBox(height: pModule),
@@ -325,6 +340,13 @@ class OperationSheet extends StatelessWidget {
                 style: TextStyle(color: tc.textMuted, fontSize: fMicro),
               ),
             ),
+        ],
+
+        // 任务级快照：一次任务的所有变更作为一个整体逆序回滚
+        if (report.checkpointId != null &&
+            report.checkpointEntryCount > 0) ...[
+          const SizedBox(height: pModule),
+          _buildTaskCheckpointRow(),
         ],
 
         // 建议下一步
@@ -439,6 +461,90 @@ class OperationSheet extends StatelessWidget {
       runSpacing: 2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: items,
+    );
+  }
+
+  /// WP4: 结构化验证结果。失败/无法验证项必须红色/黄色可见，
+  /// 不能让用户从“已完成”里自己找哪一项没通过。
+  Widget _buildVerificationSection(Map<String, dynamic> json) {
+    final report = VerificationReport.fromJson(json);
+    if (report.items.isEmpty) return const SizedBox.shrink();
+    final failed = report.failedCount;
+    final unsupported = report.unsupportedCount;
+    final color = failed > 0 ? tc.error : (unsupported > 0 ? tc.warn : tc.ok);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.fact_check_outlined, size: 12, color: color),
+            const SizedBox(width: 5),
+            Text(
+              UiText.t('验证结果', 'Verification'),
+              style: TextStyle(
+                color: color,
+                fontSize: fMicro,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              UiText.t(
+                '通过 ${report.passedCount} · 失败 $failed · 无法验证 $unsupported',
+                'Passed ${report.passedCount} · Failed $failed · Unsupported $unsupported',
+              ),
+              style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        for (final item in report.items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  item.passed
+                      ? Icons.check_circle_outline
+                      : item.failed
+                          ? Icons.error_outline
+                          : Icons.help_outline,
+                  size: 12,
+                  color: item.passed
+                      ? tc.ok
+                      : item.failed
+                          ? tc.error
+                          : tc.warn,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${item.type.name}: ${item.target}',
+                        style: TextStyle(
+                          color: tc.textBody,
+                          fontSize: fMicro,
+                          fontFamily: 'JetBrainsMono',
+                          fontFamilyFallback: kMonoFontFallback,
+                        ),
+                      ),
+                      Text(
+                        '${UiText.t('期望', 'expected')}: ${item.expected} · '
+                        '${UiText.t('实际', 'actual')}: ${item.actual}'
+                        '${item.unsupportedReason == null ? '' : ' · ${item.unsupportedReason}'}',
+                        style: TextStyle(color: tc.textSub, fontSize: fMicro),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -593,6 +699,87 @@ class OperationSheet extends StatelessWidget {
                   ? UiText.t('可回滚', 'Rollback available')
                   : UiText.t('需人工', 'Manual'),
               change.canRollback ? tc.ok : tc.textMuted,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 任务级快照行：说明“改了几项、可整体退回”，按钮由页面执行确认与回滚
+  Widget _buildTaskCheckpointRow() {
+    final rolledBack = rolledBackTaskIds.contains(report.checkpointId);
+    final color = rolledBack ? tc.ok : tc.brand;
+    final enabled = !rollbackBusy && !rolledBack && onRollbackCheckpoint != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: tc.agentCardFill,
+        borderRadius: BorderRadius.circular(rSmall),
+        border: Border.all(color: tc.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(Icons.shield_outlined, size: 13, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  UiText.t('任务级快照', 'Task checkpoint'),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: fMicro,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  rolledBack
+                      ? UiText.t('已按逆序回滚本次任务的全部变更',
+                          'All changes in this task were rolled back in reverse order')
+                      : UiText.t(
+                          '本次任务已采集 ${report.checkpointEntryCount} 项变更前状态，可整体逆序回滚',
+                          '${report.checkpointEntryCount} pre-change states captured; roll back all in reverse order',
+                        ),
+                  style: TextStyle(color: tc.textSub, fontSize: fMicro),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          if (rolledBack)
+            _badge(UiText.t('已回滚', 'Rolled back'), tc.ok)
+          else
+            GestureDetector(
+              onTap: enabled ? () => onRollbackCheckpoint?.call(report) : null,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(rXSmall),
+                  border: Border.all(color: color.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.undo, size: 11, color: color),
+                    const SizedBox(width: 3),
+                    Text(
+                      rollbackBusy
+                          ? UiText.t('回滚中', 'Rolling back')
+                          : UiText.t('回滚任务', 'Roll back task'),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: fMicro,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),

@@ -1,7 +1,27 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_terminal/services/local_terminal_service.dart';
+
+/// 在 bash 中执行包装串。
+///
+/// Windows 上的 `bash` 通常是 WSL 启动器：`bash -c` 会把 `;` 分隔的各段
+/// 分开执行，赋值不跨段保留，`MARKER:$var` 会展开成空标记；`bash <脚本路径>`
+/// 又不接受 Windows 路径。`bash -s` 从 stdin 读同一段脚本，两种平台语义一致。
+Future<({int exitCode, String stdout, String stderr})> _runBashScript(
+    String script) async {
+  final process = await Process.start('bash', ['-s']);
+  // WSL 启动器可能向 stderr 写本地代码页告警（非 UTF-8），只关心 marker 的
+  // ASCII 输出，允许替换非法字节，避免整条用例被解码异常打断。
+  const decoder = Utf8Decoder(allowMalformed: true);
+  final outFuture = process.stdout.transform(decoder).join();
+  final errFuture = process.stderr.transform(decoder).join();
+  process.stdin.write(script);
+  await process.stdin.close();
+  final code = await process.exitCode;
+  return (exitCode: code, stdout: await outFuture, stderr: await errFuture);
+}
 
 /// 本地 shell 包装命令的退出码标记（R6 按 shell 分支 / R8 标记必须带数字）。
 ///
@@ -95,9 +115,9 @@ void main() {
         isWindows: false,
         isPowerShell: false,
       );
-      final result = await Process.run('bash', ['-c', wrapped]);
-      expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect('${result.stdout}', contains('EXITCODE_CONTINUATION:0'));
+      final result = await _runBashScript(wrapped);
+      expect(result.exitCode, 0, reason: result.stderr);
+      expect(result.stdout, contains('EXITCODE_CONTINUATION:0'));
     });
 
     test('POSIX 行尾注释不会吞掉 marker', () async {
@@ -107,10 +127,10 @@ void main() {
         isWindows: false,
         isPowerShell: false,
       );
-      final result = await Process.run('bash', ['-c', wrapped]);
-      expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect('${result.stdout}', contains('ok # literal'));
-      expect('${result.stdout}', contains('EXITCODE_COMMENT:0'));
+      final result = await _runBashScript(wrapped);
+      expect(result.exitCode, 0, reason: result.stderr);
+      expect(result.stdout, contains('ok # literal'));
+      expect(result.stdout, contains('EXITCODE_COMMENT:0'));
     });
 
     test('POSIX 注释前悬空运算符拒绝包装，避免 assignment 伪造成功', () {

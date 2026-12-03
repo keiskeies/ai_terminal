@@ -13,6 +13,7 @@ import 'package:ai_terminal/l10n/app_localizations_zh.dart';
 import 'package:ai_terminal/models/host_config.dart';
 import 'package:ai_terminal/services/agent_host_registry.dart';
 import 'package:ai_terminal/services/agent_tool.dart';
+import 'package:ai_terminal/services/daos.dart';
 import 'package:ai_terminal/services/multi_host_executor.dart';
 import 'package:ai_terminal/services/sftp_service.dart';
 import 'package:ai_terminal/services/ssh_service.dart';
@@ -47,9 +48,17 @@ String _shq(String value) => "'${value.replaceAll("'", "'\\''")}'";
 String _sha256(List<int> bytes) => sha256.convert(bytes).toString();
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     if (!L10n.isReady) L10n.setup(AppLocalizationsZh());
+    // 本地文件工具默认关闭且白名单为空；E2E 的源/目标都在系统临时目录。
+    await SettingsDao.set('localFilePolicy', {
+      'enabled': true,
+      'allowedDirs': [Directory.systemTemp.path],
+    });
+    await setUpE2EHostKeyTrust();
   });
+
+  tearDownAll(tearDownE2EHostKeyTrust);
 
   group('File transfer E2E', skip: _enabled ? false : _skipReason, () {
     late SSHService ssh;

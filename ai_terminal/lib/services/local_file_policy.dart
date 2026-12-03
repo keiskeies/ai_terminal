@@ -208,7 +208,13 @@ class LocalFilePolicy {
   LocalPathDecision verify(String rawPath, String expectedResolved,
       {List<String> extraRoots = const []}) {
     final current = decide(rawPath, extraRoots: extraRoots);
-    if (!current.isAllowed) return current;
+    // 敏感路径与回收区的硬拒绝优先，避免被"路径已变化"掩盖。
+    if (current.verdict == LocalPathVerdict.sensitive ||
+        current.verdict == LocalPathVerdict.reserved) {
+      return current;
+    }
+    // 校验后目标被换走（含 swap 到白名单外）必须报 escape：
+    // notInAllowlist 丢掉"已授权的同一对象被替换"这一关键信号。
     if (_normalizeForCompare(current.resolved) !=
         _normalizeForCompare(expectedResolved)) {
       return LocalPathDecision(

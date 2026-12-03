@@ -10,6 +10,7 @@ import 'core/credentials_store.dart';
 import 'core/l10n_holder.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/app_providers.dart';
+import 'providers/runbook_scheduler_provider.dart';
 import 'services/provider_config_service.dart';
 import 'services/ai_endpoint_migration.dart';
 import 'services/change_window_service.dart';
@@ -223,6 +224,8 @@ class AISTerminalApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // WP7: 启动定时 Runbook 调度（App 运行期间有效；桌面端优先）
+    ref.watch(runbookSchedulerProvider);
     final settings = ref.watch(settingsProvider);
     final themeModeStr = settings['themeMode'] as String? ?? 'dark';
 

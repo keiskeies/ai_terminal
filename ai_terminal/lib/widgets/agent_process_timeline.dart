@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../models/agent_event.dart';
+import '../models/change_plan.dart';
 import '../providers/terminal_provider.dart' as tp;
 import '../utils/agent_ui_text.dart';
 import '../utils/output_processor.dart' show kNoOutputPlaceholder;
@@ -34,6 +35,9 @@ class AgentProcessTimeline extends StatefulWidget {
   final bool agentExecuting;
 
   final String? pendingConfirmCommand;
+
+  /// 等待审批的变更计划（WP1，与确认按钮同屏）
+  final ChangePlan? pendingChangePlan;
   final void Function(String command, bool dangerous, tp.TerminalTab tab)?
       onExecuteCommand;
   final void Function(String command)? onConfirmCommand;
@@ -68,6 +72,7 @@ class AgentProcessTimeline extends StatefulWidget {
     this.executingCommand,
     this.agentExecuting = false,
     this.pendingConfirmCommand,
+    this.pendingChangePlan,
     this.onExecuteCommand,
     this.onConfirmCommand,
     this.onRejectCommand,
@@ -303,6 +308,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         runningNow: _runningSince.containsKey(e.id),
         runningSince: _runningSince[e.id],
         pendingConfirmCommand: widget.pendingConfirmCommand,
+        pendingChangePlan: widget.pendingChangePlan,
         isTool: isTool,
         executed: false,
         riskLevel: e.riskLevel,

@@ -4,6 +4,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../models/agent_event.dart';
+import '../models/change_plan.dart';
 import '../providers/terminal_provider.dart' as tp;
 import '../utils/agent_ui_text.dart';
 import '../utils/output_processor.dart' show kNoOutputPlaceholder;
@@ -70,6 +71,9 @@ class AgentEventContent extends StatelessWidget {
   /// 当前等待内联确认的危险命令（传给内部命令块）
   final String? pendingConfirmCommand;
 
+  /// 当前等待审批的变更计划（WP1，与确认面板同屏展示）
+  final ChangePlan? pendingChangePlan;
+
   /// 渲染 thought/text/info 文本为 Markdown 的回调（复用调用方的 _buildMarkdownText）
   final Widget Function(String text, ThemeColors tc) markdownBuilder;
 
@@ -110,6 +114,7 @@ class AgentEventContent extends StatelessWidget {
     this.executingCommand,
     this.agentExecuting = false,
     this.pendingConfirmCommand,
+    this.pendingChangePlan,
     required this.markdownBuilder,
     this.onExecuteCommand,
     this.onConfirmCommand,
@@ -181,6 +186,7 @@ class AgentEventContent extends StatelessWidget {
         agentExecuting:
             agentExecuting && segmentEvents.last.id == events.last.id,
         pendingConfirmCommand: pendingConfirmCommand,
+        pendingChangePlan: pendingChangePlan,
         onExecuteCommand: onExecuteCommand,
         onConfirmCommand: onConfirmCommand,
         onRejectCommand: onRejectCommand,

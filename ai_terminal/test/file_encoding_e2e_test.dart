@@ -9,6 +9,7 @@ import 'package:ai_terminal/core/l10n_holder.dart';
 import 'package:ai_terminal/l10n/app_localizations_zh.dart';
 import 'package:ai_terminal/models/agent_event.dart';
 import 'package:ai_terminal/models/agent_memory.dart';
+import 'package:ai_terminal/models/agent_permission_mode.dart';
 import 'package:ai_terminal/models/ai_model_config.dart';
 import 'package:ai_terminal/models/token_usage.dart';
 import 'package:ai_terminal/models/chat_session.dart';
@@ -86,9 +87,12 @@ Future<Uint8List> _readBytes(SSHService ssh, String path) async {
 }
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     if (!L10n.isReady) L10n.setup(AppLocalizationsZh());
+    await setUpE2EHostKeyTrust();
   });
+
+  tearDownAll(tearDownE2EHostKeyTrust);
 
   group('File encoding E2E', skip: _sshEnabled ? false : _skipReason, () {
     test('file_write/file_patch/append/PTY/heredoc preserve UTF-8 bytes',
@@ -150,6 +154,8 @@ void main() {
           _writeTool(noTrailingPath, noTrailingContent),
           _writeTool(largePath, largeChunk1),
           _writeTool(largePath, largeChunk2, mode: 'append'),
+          '思考: 验证写入内容的编码\n动作: tool\n工具: verify\n参数:\n'
+              '  type: command\n  target: cat $basePath\n',
           '思考: 结论: 文件编码测试完成\n现状: 所有文件写入成功\n'
               '变更: 写入并修改了测试文件\n建议: 无\n动作: finish\n',
         ]);
@@ -169,6 +175,8 @@ void main() {
         );
         final events = <AgentEvent>[];
         engine.onEvent = events.add;
+        // WP1: 写工具在询问档需要人工确认；脚本化 E2E 显式使用自动档
+        engine.setPermissionMode(AgentPermissionMode.auto);
 
         await engine.startTask('写入并修改编码测试文件', ssh);
 

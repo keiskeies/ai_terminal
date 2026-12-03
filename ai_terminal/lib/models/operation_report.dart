@@ -113,6 +113,15 @@ class OperationReport {
   final bool verified;
   final bool aiGenerated;
 
+  /// WP2: 本任务产生的 checkpoint id（无变更时为 null）
+  final String? checkpointId;
+
+  /// 该 checkpoint 中的可回滚条目数（0 表示没有可回滚快照）
+  final int checkpointEntryCount;
+
+  /// WP4: 最近一次结构化验证报告（无 verify 时为 null）
+  final Map<String, dynamic>? verification;
+
   /// success / cancelled / failed / interrupted
   final String finishState;
 
@@ -135,6 +144,9 @@ class OperationReport {
     this.nextActions = const [],
     this.verified = false,
     this.aiGenerated = false,
+    this.checkpointId,
+    this.checkpointEntryCount = 0,
+    this.verification,
     required this.finishState,
   });
 
@@ -165,6 +177,9 @@ class OperationReport {
         'nextActions': nextActions,
         'verified': verified,
         'aiGenerated': aiGenerated,
+        'checkpointId': checkpointId,
+        'checkpointEntryCount': checkpointEntryCount,
+        'verification': verification,
         'finishState': finishState,
       };
 
@@ -188,6 +203,11 @@ class OperationReport {
       nextActions: _strList(json['nextActions']),
       verified: json['verified'] == true,
       aiGenerated: json['aiGenerated'] == true,
+      checkpointId: _str(json['checkpointId']),
+      checkpointEntryCount: _int(json['checkpointEntryCount']),
+      verification: json['verification'] is Map
+          ? Map<String, dynamic>.from(json['verification'] as Map)
+          : null,
       finishState: _str(json['finishState']) ?? 'success',
     );
   }

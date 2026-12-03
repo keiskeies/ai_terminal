@@ -51,6 +51,8 @@ class RunbookNotifier extends StateNotifier<List<Runbook>> {
       return;
     }
     await RunbooksDao.delete(id);
+    // 同步删除该 Runbook 的定时任务与执行历史，避免调度器反复报“Runbook 已被删除”
+    await RunbookSchedulesDao.deleteByRunbook(id);
     _loadFromBox();
   }
 

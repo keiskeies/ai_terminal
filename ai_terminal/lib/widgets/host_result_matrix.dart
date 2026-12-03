@@ -117,10 +117,24 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
     final detail =
         (result.success ? result.output : (result.error ?? result.output)) ??
             '';
+    final extraDetails = <String>[
+      if (result.healthDetail?.trim().isNotEmpty == true)
+        '${UiText.t('健康门', 'Health gate')}: ${result.healthDetail!.trim()}',
+      if (result.rollbackDetail?.trim().isNotEmpty == true)
+        '${UiText.t('回滚', 'Rollback')}: ${result.rollbackDetail!.trim()}',
+    ];
+    final combinedDetail =
+        [detail, ...extraDetails].where((e) => e.trim().isNotEmpty).join('\n\n');
     final preview = _firstLine(detail);
     final meta = <String>[
+      if (result.batch != null && result.batch!.isNotEmpty)
+        '${UiText.t('批次', 'batch')}=${result.batch}',
       if (result.durationMs != null) _formatDuration(result.durationMs!),
       if (result.exitCode != null) L10n.str.ut_00fefb12c8(result.exitCode ?? 0),
+      if (result.healthStatus != null && result.healthStatus != 'passed')
+        _healthLabel(result.healthStatus!),
+      if (result.rollbackStatus != null)
+        _rollbackLabel(result.rollbackStatus!),
     ];
     final statusText = result.success
         ? UiText.t('成功', 'OK')
@@ -145,7 +159,7 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
-            onTap: detail.isEmpty
+            onTap: combinedDetail.isEmpty
                 ? null
                 : () => setState(() {
                       if (expanded) {
@@ -211,7 +225,7 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
                       ],
                     ),
                   ),
-                  if (detail.isNotEmpty) ...[
+                  if (combinedDetail.isNotEmpty) ...[
                     const SizedBox(width: 4),
                     Icon(
                       expanded ? Icons.expand_more : Icons.chevron_right,
@@ -234,7 +248,7 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
                 border: Border.all(color: tc.border),
               ),
               child: Text(
-                detail,
+                combinedDetail,
                 style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontFamilyFallback: kMonoFontFallback,
@@ -272,8 +286,38 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
         return UiText.t('已取消', 'Cancelled');
       case 'skipped':
         return UiText.t('未执行', 'Skipped');
+      case 'healthFailed':
+        return UiText.t('健康检查失败', 'Health check failed');
+      case 'healthUnsupported':
+        return UiText.t('健康检查无法验证', 'Health check unsupported');
       default:
         return UiText.t('执行失败', 'Failed');
+    }
+  }
+
+  String _healthLabel(String status) {
+    switch (status) {
+      case 'passed':
+        return UiText.t('健康通过', 'healthy');
+      case 'failed':
+        return UiText.t('健康失败', 'unhealthy');
+      case 'unsupported':
+        return UiText.t('健康无法验证', 'health unsupported');
+      default:
+        return status;
+    }
+  }
+
+  String _rollbackLabel(String status) {
+    switch (status) {
+      case 'success':
+        return UiText.t('已回滚', 'rolled back');
+      case 'failed':
+        return UiText.t('回滚失败', 'rollback failed');
+      case 'skipped':
+        return UiText.t('回滚跳过', 'rollback skipped');
+      default:
+        return status;
     }
   }
 

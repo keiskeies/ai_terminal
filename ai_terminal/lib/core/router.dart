@@ -11,6 +11,9 @@ import '../pages/runbooks_page.dart';
 import '../pages/sftp_page.dart';
 import '../pages/audit_log_page.dart';
 import '../pages/change_records_page.dart';
+import '../pages/host_profiles_page.dart';
+import '../pages/managed_jobs_page.dart';
+import '../pages/runbook_schedules_page.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -98,6 +101,21 @@ final GoRouter appRouter = GoRouter(
       path: '/settings/knowledge_rules',
       builder: (context, state) =>
           SettingsPage(initialGroup: 'knowledge_rules'),
+    ),
+    // 主机画像（WP3：持久化环境模型）
+    GoRoute(
+      path: '/host-profiles',
+      builder: (context, state) => const HostProfilesPage(),
+    ),
+    // 托管后台作业（WP5）
+    GoRoute(
+      path: '/managed-jobs',
+      builder: (context, state) => const ManagedJobsPage(),
+    ),
+    // 定时 Runbook（WP7）
+    GoRoute(
+      path: '/runbook-schedules',
+      builder: (context, state) => const RunbookSchedulesPage(),
     ),
     // 快捷命令
     GoRoute(

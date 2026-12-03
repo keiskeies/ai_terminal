@@ -34,7 +34,11 @@ LocalCommandResult _ok(String stdout) => LocalCommandResult(
 
 void main() {
   late Directory temp;
-  setUp(() => temp = Directory.systemTemp.createTempSync('project_auth_test_'));
+  // 临时目录在 Windows 上是 8.3 短路径（ADMINI~1），产品安全层与工作目录传参
+  // 都使用解析后的真实长路径；先解析再断言，保持与产品一致。
+  setUp(() => temp = Directory(
+      Directory.systemTemp.createTempSync('project_auth_test_')
+          .resolveSymbolicLinksSync()));
   tearDown(() {
     if (temp.existsSync()) temp.deleteSync(recursive: true);
   });

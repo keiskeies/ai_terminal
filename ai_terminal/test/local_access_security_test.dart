@@ -18,7 +18,11 @@ class _NoopExecutor implements CommandExecutor {
 
 void main() {
   late Directory temp;
-  setUp(() => temp = Directory.systemTemp.createTempSync('local_access_test_'));
+  // 临时目录在 Windows 上是 8.3 短路径（ADMINI~1），产品安全层会解析成
+  // 真实长路径；这里先解析，避免断言拿短路径去比长路径。
+  setUp(() => temp = Directory(
+      Directory.systemTemp.createTempSync('local_access_test_')
+          .resolveSymbolicLinksSync()));
   tearDown(() {
     if (temp.existsSync()) temp.deleteSync(recursive: true);
   });

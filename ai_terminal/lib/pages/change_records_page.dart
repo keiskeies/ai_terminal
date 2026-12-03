@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
+import '../core/ui_text.dart';
 import '../l10n/app_localizations.dart';
 import '../models/change_record.dart';
 import '../providers/app_providers.dart';
@@ -363,13 +364,52 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                     ],
                   ),
                 )
-              : ListView.builder(
+              : ListView(
                   padding: const EdgeInsets.all(pStandard),
-                  itemCount: _records.length,
-                  itemBuilder: (context, index) =>
-                      _buildRecordCard(_records[index]),
+                  children: _buildGroupedCards(),
                 ),
         ),
+      ),
+    );
+  }
+
+  /// WP2: 同一 Agent 任务产生的变更聚成一组，任务之间用分隔头标记。
+  /// 没有 taskId 的历史记录保持原样（旧数据不能因为新分组逻辑消失）。
+  List<Widget> _buildGroupedCards() {
+    final widgets = <Widget>[];
+    String? currentTask;
+    for (final record in _records) {
+      if (record.taskId != null && record.taskId != currentTask) {
+        currentTask = record.taskId;
+        widgets.add(_buildTaskHeader(record.taskId!));
+      } else if (record.taskId == null) {
+        currentTask = null;
+      }
+      widgets.add(_buildRecordCard(record));
+    }
+    return widgets;
+  }
+
+  Widget _buildTaskHeader(String taskId) {
+    final tc = ThemeColors.of(context);
+    final shortId = taskId.length <= 8 ? taskId : taskId.substring(0, 8);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 6, left: 2),
+      child: Row(
+        children: [
+          Icon(Icons.auto_awesome, size: 11, color: tc.brand),
+          const SizedBox(width: 4),
+          Text(
+            '${UiText.t('任务', 'Task')} · $shortId',
+            style: TextStyle(
+              fontSize: fMicro,
+              color: tc.brand,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Divider(color: tc.border, height: 1)),
+        ],
       ),
     );
   }

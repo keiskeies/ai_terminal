@@ -1,4 +1,37 @@
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:ai_terminal/core/security/ssh_client_security.dart';
+import 'package:ai_terminal/core/security/ssh_host_key_store.dart';
+import 'package:ai_terminal/core/security/ssh_host_key_verifier.dart';
 import 'package:ai_terminal/services/ssh_service.dart';
+
+Database? _keyDb;
+
+/// 真机 E2E 的主机密钥信任装配。
+///
+/// 应用在真机链路上走真实 verifier + 持久信任库；测试环境没有 DbInit/Main 的
+/// 装配，若沿用默认 verifier 会因信任库不可用而在认证前拒连。这里改为
+/// 内存信任库 + TOFU 自动接受，验证的仍是真实的主机密钥校验链路。
+Future<void> setUpE2EHostKeyTrust() async {
+  sqfliteFfiInit();
+  final db = await databaseFactoryFfi.openDatabase(
+    inMemoryDatabasePath,
+    options: OpenDatabaseOptions(singleInstance: false),
+  );
+  await db.execute(sshHostKeysCreateSql);
+  _keyDb = db;
+  SshClientSecurity.verifierOverride =
+      SshHostKeyVerifier(store: SshHostKeyStore(databaseOverride: db));
+  SshHostKeyPromptService.setHandler(
+      (req) async => const SshHostKeyPromptResponse.accept());
+}
+
+Future<void> tearDownE2EHostKeyTrust() async {
+  SshClientSecurity.verifierOverride = null;
+  SshHostKeyPromptService.setHandler(null);
+  await _keyDb?.close();
+  _keyDb = null;
+}
 
 /// E2E 用例共用的 SSH 连接。
 ///

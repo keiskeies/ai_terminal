@@ -25,7 +25,7 @@ import 'security/ssh_host_key_store.dart';
 /// 升级时通过 onUpgrade 回调做增量迁移。
 class DbInit {
   static Database? _db;
-  static const int _schemaVersion = 13;
+  static const int _schemaVersion = 14;
 
   /// 数据库文件名
   static const String dbFileName = 'app_data.db';
@@ -847,13 +847,18 @@ class DbInit {
         success INTEGER NOT NULL,
         username TEXT,
         conversationId TEXT,
-        rolledBack INTEGER NOT NULL DEFAULT 0
+        rolledBack INTEGER NOT NULL DEFAULT 0,
+        taskId TEXT,
+        checkpointId TEXT,
+        planId TEXT
       )
     ''');
     batch.execute(
         'CREATE INDEX idx_change_records_hostId ON change_records(hostId)');
     batch.execute(
         'CREATE INDEX idx_change_records_timestamp ON change_records(timestamp)');
+    batch.execute(
+        'CREATE INDEX idx_change_records_taskId ON change_records(taskId)');
 
     // ===== runbooks =====
     batch.execute('''
@@ -940,6 +945,157 @@ class DbInit {
     batch.execute(_knowledgeRulesCreateSql);
 
     await batch.commit(noResult: true);
+
+    // ===== v14 运维能力表（checkpoint / 变更计划 / 主机画像 / 托管作业 / 调度）=====
+    await _createOpsTables(db);
+  }
+
+  /// v14 新增的运维能力表，全部 additive（CREATE TABLE IF NOT EXISTS）。
+  ///
+  /// 迁移失败不阻塞启动：调用方记录日志后降级（例如无 checkpoint 时只保留台账）。
+  static Future<void> _createOpsTables(DatabaseExecutor db) async {
+    // 变更计划（WP1）
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS change_plans (
+        id TEXT PRIMARY KEY,
+        taskId TEXT NOT NULL,
+        hostId TEXT NOT NULL,
+        targetType TEXT NOT NULL,
+        target TEXT NOT NULL,
+        command TEXT,
+        toolName TEXT,
+        riskLevel TEXT NOT NULL,
+        planJson TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL,
+        createdAt INTEGER NOT NULL,
+        approvedAt INTEGER,
+        expiresAt INTEGER
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_change_plans_task ON change_plans(taskId)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_change_plans_host ON change_plans(hostId, createdAt)');
+
+    // 任务级 checkpoint（WP2）
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS task_checkpoints (
+        id TEXT PRIMARY KEY,
+        taskId TEXT NOT NULL,
+        hostId TEXT NOT NULL,
+        status TEXT NOT NULL,
+        sizeBytes INTEGER NOT NULL DEFAULT 0,
+        createdAt INTEGER NOT NULL,
+        finalizedAt INTEGER,
+        expiresAt INTEGER
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_task_checkpoints_task ON task_checkpoints(taskId)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_task_checkpoints_expires ON task_checkpoints(expiresAt)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS checkpoint_entries (
+        id TEXT PRIMARY KEY,
+        checkpointId TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        target TEXT NOT NULL,
+        backupPath TEXT,
+        beforeJson TEXT,
+        rollbackCommand TEXT,
+        sequence INTEGER NOT NULL,
+        createdAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_checkpoint_entries_cp ON checkpoint_entries(checkpointId, sequence)');
+
+    // 主机画像（WP3）
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS host_profiles (
+        hostId TEXT PRIMARY KEY,
+        collectedAt INTEGER NOT NULL,
+        os TEXT,
+        kernel TEXT,
+        initSystem TEXT,
+        packageManager TEXT,
+        shell TEXT,
+        hostname TEXT,
+        timezone TEXT,
+        summaryJson TEXT NOT NULL DEFAULT '{}',
+        baselineHash TEXT,
+        previousJson TEXT,
+        previousCollectedAt INTEGER
+      )
+    ''');
+
+    // 托管后台作业（WP5）
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS managed_jobs (
+        id TEXT PRIMARY KEY,
+        hostId TEXT NOT NULL,
+        taskId TEXT,
+        command TEXT NOT NULL,
+        description TEXT,
+        pid INTEGER,
+        logPath TEXT,
+        exitPath TEXT,
+        status TEXT NOT NULL,
+        exitCode INTEGER,
+        startedAt INTEGER NOT NULL,
+        finishedAt INTEGER,
+        expiresAt INTEGER,
+        platform TEXT NOT NULL DEFAULT 'posix'
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_managed_jobs_host ON managed_jobs(hostId, startedAt)');
+    // v14 半迁移兜底：老库可能建过没有 platform 的 managed_jobs
+    await _ensureColumn(
+        db, 'managed_jobs', 'platform', "TEXT NOT NULL DEFAULT 'posix'");
+
+    // 定时 Runbook（WP7）
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS runbook_schedules (
+        id TEXT PRIMARY KEY,
+        runbookId TEXT NOT NULL,
+        hostIds TEXT NOT NULL DEFAULT '[]',
+        cron TEXT,
+        intervalSeconds INTEGER,
+        permissionMode TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        notify INTEGER NOT NULL DEFAULT 1,
+        catchUp INTEGER NOT NULL DEFAULT 1,
+        variables TEXT NOT NULL DEFAULT '{}',
+        lastRunAt INTEGER,
+        nextRunAt INTEGER,
+        createdAt INTEGER NOT NULL
+      )
+    ''');
+    // v14 半迁移兜底
+    await _ensureColumn(
+        db, 'runbook_schedules', 'catchUp', 'INTEGER NOT NULL DEFAULT 1');
+    await _ensureColumn(
+        db, 'runbook_schedules', 'variables', "TEXT NOT NULL DEFAULT '{}'");
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS runbook_runs (
+        id TEXT PRIMARY KEY,
+        scheduleId TEXT NOT NULL,
+        runbookId TEXT NOT NULL,
+        startedAt INTEGER NOT NULL,
+        finishedAt INTEGER,
+        success INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL,
+        resultSummary TEXT,
+        error TEXT,
+        notified INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    // v14 半迁移兜底：runbook_runs 增加 notified（是否通知）
+    await _ensureColumn(
+        db, 'runbook_runs', 'notified', 'INTEGER NOT NULL DEFAULT 0');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_runbook_runs_schedule ON runbook_runs(scheduleId, startedAt)');
   }
 
   static const String _knowledgeRulesCreateSql = '''
@@ -1057,6 +1213,39 @@ class DbInit {
     if (oldVersion < 13) {
       await db.execute('ALTER TABLE audit_logs ADD COLUMN metadata TEXT');
     }
+    // v14: 运维能力（变更计划 / 任务级 checkpoint / 主机画像 / 托管作业 / 定时 Runbook）
+    // 全部为 additive：新表 + change_records 关联列；不修改既有列语义。
+    if (oldVersion < 14 && newVersion >= 14) {
+      await _createOpsTables(db);
+      // 用 PRAGMA 探测后加列：重复执行/半迁移数据库也不会因 duplicate column 失败。
+      // 极老/合成的迁移测试库可能没有 change_records，先探测表存在再动它。
+      if (await _tableExists(db, 'change_records')) {
+        await _ensureColumn(db, 'change_records', 'taskId', 'TEXT');
+        await _ensureColumn(db, 'change_records', 'checkpointId', 'TEXT');
+        await _ensureColumn(db, 'change_records', 'planId', 'TEXT');
+        await db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_change_records_taskId ON change_records(taskId)');
+      }
+      await _ensureColumn(db, 'host_profiles', 'previousJson', 'TEXT');
+      await _ensureColumn(db, 'host_profiles', 'previousCollectedAt', 'INTEGER');
+    }
+  }
+
+  /// 表是否存在（迁移兜底用）
+  static Future<bool> _tableExists(DatabaseExecutor db, String table) async {
+    final rows = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [table]);
+    return rows.isNotEmpty;
+  }
+
+  /// 幂等加列：列已存在或表不存在时静默跳过
+  static Future<void> _ensureColumn(
+      DatabaseExecutor db, String table, String column, String type) async {
+    if (!await _tableExists(db, table)) return;
+    final rows = await db.rawQuery('PRAGMA table_info($table)');
+    if (rows.any((r) => r['name'] == column)) return;
+    await db.execute('ALTER TABLE $table ADD COLUMN $column $type');
   }
 
   /// 关闭数据库
@@ -1117,6 +1306,11 @@ class DbInit {
       SnippetsDao.loadCache(),
       ConversationsDao.loadCache(),
       ChangeRecordsDao.loadCache(),
+      ChangePlansDao.loadCache(),
+      HostProfilesDao.loadCache(),
+      TaskCheckpointsDao.loadCache(),
+      ManagedJobsDao.loadCache(),
+      RunbookSchedulesDao.loadCache(),
       RunbooksDao.loadCache(),
       KnowledgeRulesDao.loadCache(),
       SettingsDao.loadCache(),

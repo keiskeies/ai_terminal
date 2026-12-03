@@ -10,11 +10,13 @@ import 'package:ai_terminal/core/l10n_holder.dart';
 import 'package:ai_terminal/l10n/app_localizations_zh.dart';
 import 'package:ai_terminal/models/agent_event.dart';
 import 'package:ai_terminal/models/agent_memory.dart';
+import 'package:ai_terminal/models/agent_permission_mode.dart';
 import 'package:ai_terminal/models/ai_model_config.dart';
 import 'package:ai_terminal/models/host_config.dart';
 import 'package:ai_terminal/services/agent_engine.dart';
 import 'package:ai_terminal/services/ai_service.dart';
 import 'package:ai_terminal/services/command_executor.dart';
+import 'package:ai_terminal/services/daos.dart';
 import 'package:ai_terminal/services/local_terminal_service.dart';
 import 'package:ai_terminal/services/sftp_service.dart';
 import 'support/e2e_ssh.dart';
@@ -144,7 +146,7 @@ Future<List<AgentEvent>> _runAgent({
     memory: AgentMemory(),
     maxSteps: maxSteps,
     hostId: hostId,
-  );
+  )..setPermissionMode(AgentPermissionMode.auto);
   final events = <AgentEvent>[];
   engine.onEvent = events.add;
 
@@ -184,9 +186,17 @@ void _dumpFailures(List<AgentEvent> events) {
 }
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     if (!L10n.isReady) L10n.setup(AppLocalizationsZh());
+    // 本地 file_patch 用例需要授权系统临时目录
+    await SettingsDao.set('localFilePolicy', {
+      'enabled': true,
+      'allowedDirs': [Directory.systemTemp.path],
+    });
+    await setUpE2EHostKeyTrust();
   });
+
+  tearDownAll(tearDownE2EHostKeyTrust);
 
   group('Real LLM file transfer E2E', skip: _enabled ? false : _skipReason, () {
     late SSHService ssh;

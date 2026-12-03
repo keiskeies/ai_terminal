@@ -17,6 +17,12 @@ import '../models/change_record.dart';
 import '../models/command_history_entry.dart';
 import '../models/runbook.dart';
 import '../models/knowledge_rule.dart';
+import '../models/task_checkpoint.dart';
+import '../models/change_plan.dart';
+import '../models/host_profile.dart';
+import '../models/managed_job.dart';
+import '../models/runbook_schedule.dart';
+import '../models/agent_permission_mode.dart';
 
 // ═══════════════════════════════════════════════════════════
 // HostsDao
@@ -975,6 +981,10 @@ class ConversationsDao {
 // ChangeRecordsDao
 // ═══════════════════════════════════════════════════════════
 class ChangeRecordsDao {
+  /// 测试注入；生产使用全局 DbInit.db
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
   // 内存缓存：启动时加载全部，sync 读路径使用
   static List<ChangeRecord> _cache = [];
 
@@ -984,7 +994,7 @@ class ChangeRecordsDao {
 
   static Future<List<ChangeRecord>> getAll() async {
     final rows =
-        await DbInit.db.query('change_records', orderBy: 'timestamp DESC');
+        await _db.query('change_records', orderBy: 'timestamp DESC');
     return rows.map(_fromRow).toList();
   }
 
@@ -1012,7 +1022,7 @@ class ChangeRecordsDao {
 
   static Future<List<ChangeRecord>> getByHost(String hostId,
       {int? limit}) async {
-    final rows = await DbInit.db.query('change_records',
+    final rows = await _db.query('change_records',
         where: 'hostId = ?',
         whereArgs: [hostId],
         orderBy: 'timestamp DESC',
@@ -1027,13 +1037,13 @@ class ChangeRecordsDao {
     } else {
       _cache.add(r);
     }
-    await DbInit.db.insert('change_records', _toRow(r),
+    await _db.insert('change_records', _toRow(r),
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static Future<void> delete(String id) async {
     _cache.removeWhere((e) => e.id == id);
-    await DbInit.db.delete('change_records', where: 'id = ?', whereArgs: [id]);
+    await _db.delete('change_records', where: 'id = ?', whereArgs: [id]);
   }
 
   static Map<String, dynamic> _toRow(ChangeRecord r) => {
@@ -1050,6 +1060,9 @@ class ChangeRecordsDao {
         'username': r.username,
         'conversationId': r.conversationId,
         'rolledBack': r.rolledBack ? 1 : 0,
+        'taskId': r.taskId,
+        'checkpointId': r.checkpointId,
+        'planId': r.planId,
       };
 
   static ChangeRecord _fromRow(Map<String, dynamic> r) {
@@ -1067,6 +1080,9 @@ class ChangeRecordsDao {
       username: r['username'] as String?,
       conversationId: r['conversationId'] as String?,
       rolledBack: (r['rolledBack'] as int?) == 1,
+      taskId: r['taskId'] as String?,
+      checkpointId: r['checkpointId'] as String?,
+      planId: r['planId'] as String?,
     );
   }
 }
@@ -1165,6 +1181,261 @@ class RunbooksDao {
           ? DateTime.fromMillisecondsSinceEpoch(r['lastRunAt'] as int)
           : null;
     return rb;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// RunbookSchedulesDao / RunbookRunsDao（WP7 定时 Runbook）
+// ═══════════════════════════════════════════════════════════
+class RunbookSchedulesDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  static List<RunbookSchedule> _cache = [];
+
+  static Future<void> loadCache() async {
+    _cache = (await getAll()).toList(growable: true);
+  }
+
+  static List<RunbookSchedule> get cached => List.unmodifiable(_cache);
+
+  static RunbookSchedule? getCachedById(String id) {
+    for (final s in _cache) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  static Future<List<RunbookSchedule>> getAll({bool enabledOnly = false}) async {
+    final rows = await _db.query(
+      'runbook_schedules',
+      where: enabledOnly ? 'enabled = 1' : null,
+      orderBy: 'createdAt ASC',
+    );
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<RunbookSchedule?> getById(String id) async {
+    final rows = await _db.query('runbook_schedules',
+        where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  static Future<List<RunbookSchedule>> getByRunbook(String runbookId) async {
+    final rows = await _db.query('runbook_schedules',
+        where: 'runbookId = ?', whereArgs: [runbookId]);
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<void> upsert(RunbookSchedule s) async {
+    final idx = _cache.indexWhere((e) => e.id == s.id);
+    if (idx >= 0) {
+      _cache[idx] = s;
+    } else {
+      _cache.add(s);
+    }
+    await _db.insert('runbook_schedules', _toRow(s),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<void> delete(String id) async {
+    _cache.removeWhere((e) => e.id == id);
+    await _db.delete('runbook_schedules', where: 'id = ?', whereArgs: [id]);
+    await _db.delete('runbook_runs', where: 'scheduleId = ?', whereArgs: [id]);
+  }
+
+  static Future<void> deleteByRunbook(String runbookId) async {
+    final rows = await _db.query('runbook_schedules',
+        where: 'runbookId = ?', whereArgs: [runbookId]);
+    for (final row in rows) {
+      await delete(row['id'] as String);
+    }
+  }
+
+  static Future<void> setEnabled(String id, bool enabled) async {
+    final cached = getCachedById(id);
+    if (cached != null) cached.enabled = enabled;
+    await _db.update('runbook_schedules', {'enabled': enabled ? 1 : 0},
+        where: 'id = ?', whereArgs: [id]);
+  }
+
+  static Future<void> updateRunState(
+    String id, {
+    DateTime? lastRunAt,
+    DateTime? nextRunAt,
+  }) async {
+    final cached = getCachedById(id);
+    if (cached != null) {
+      if (lastRunAt != null) cached.lastRunAt = lastRunAt;
+      if (nextRunAt != null) cached.nextRunAt = nextRunAt;
+    }
+    await _db.update(
+      'runbook_schedules',
+      {
+        if (lastRunAt != null) 'lastRunAt': lastRunAt.millisecondsSinceEpoch,
+        if (nextRunAt != null) 'nextRunAt': nextRunAt.millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  static Map<String, dynamic> _toRow(RunbookSchedule s) => {
+        'id': s.id,
+        'runbookId': s.runbookId,
+        'hostIds': encodeStringList(s.hostIds),
+        'cron': s.cron,
+        'intervalSeconds': s.intervalSeconds,
+        'permissionMode': s.permissionMode.name,
+        'enabled': s.enabled ? 1 : 0,
+        'notify': s.notify ? 1 : 0,
+        'catchUp': s.catchUp ? 1 : 0,
+        'variables': encodeVariables(s.variables),
+        'lastRunAt': s.lastRunAt?.millisecondsSinceEpoch,
+        'nextRunAt': s.nextRunAt?.millisecondsSinceEpoch,
+        'createdAt': s.createdAt.millisecondsSinceEpoch,
+      };
+
+  static RunbookSchedule _fromRow(Map<String, dynamic> r) {
+    return RunbookSchedule(
+      id: r['id'] as String,
+      runbookId: r['runbookId'] as String? ?? '',
+      hostIds: decodeStringList(r['hostIds'] as String?),
+      cron: r['cron'] as String?,
+      intervalSeconds: (r['intervalSeconds'] as num?)?.toInt(),
+      permissionMode: AgentPermissionMode.values
+              .asNameMap()[r['permissionMode']] ??
+          AgentPermissionMode.ask,
+      enabled: (r['enabled'] as int?) != 0,
+      notify: (r['notify'] as int?) != 0,
+      catchUp: (r['catchUp'] as int?) != 0,
+      variables: decodeVariables(r['variables'] as String?),
+      lastRunAt: r['lastRunAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              (r['lastRunAt'] as num).toInt()),
+      nextRunAt: r['nextRunAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              (r['nextRunAt'] as num).toInt()),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+          (r['createdAt'] as num?)?.toInt() ?? 0),
+    );
+  }
+}
+
+class RunbookRunsDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  static Future<void> insert(RunbookRunRecord r) async {
+    await _db.insert('runbook_runs', {
+      'id': r.id,
+      'scheduleId': r.scheduleId,
+      'runbookId': r.runbookId,
+      'startedAt': r.startedAt.millisecondsSinceEpoch,
+      'finishedAt': r.finishedAt?.millisecondsSinceEpoch,
+      'success': r.success ? 1 : 0,
+      'status': r.status.name,
+      'resultSummary': r.resultSummary,
+      'error': r.error,
+      'notified': r.notified ? 1 : 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<void> finish(
+    String id, {
+    required RunbookRunStatus status,
+    required bool success,
+    String? summary,
+    String? error,
+    DateTime? finishedAt,
+    bool? notified,
+  }) async {
+    await _db.update(
+      'runbook_runs',
+      {
+        'finishedAt':
+            (finishedAt ?? DateTime.now()).millisecondsSinceEpoch,
+        'success': success ? 1 : 0,
+        'status': status.name,
+        'resultSummary': summary,
+        'error': error,
+        if (notified != null) 'notified': notified ? 1 : 0,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// 通知发送完成后回写“是否通知”。
+  static Future<void> markNotified(String id, {required bool notified}) {
+    return _db.update(
+      'runbook_runs',
+      {'notified': notified ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  static Future<List<RunbookRunRecord>> getBySchedule(
+    String scheduleId, {
+    int limit = 20,
+  }) async {
+    final rows = await _db.query(
+      'runbook_runs',
+      where: 'scheduleId = ?',
+      whereArgs: [scheduleId],
+      orderBy: 'startedAt DESC',
+      limit: limit,
+    );
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<List<RunbookRunRecord>> getRecent({int limit = 100}) async {
+    final rows = await _db.query('runbook_runs',
+        orderBy: 'startedAt DESC', limit: limit);
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<void> prune({int keep = 500}) async {
+    await _db.rawDelete(
+      'DELETE FROM runbook_runs WHERE id NOT IN '
+      '(SELECT id FROM runbook_runs ORDER BY startedAt DESC LIMIT $keep)',
+    );
+  }
+
+  /// App 异常退出后遗留的 running 记录：启动时统一标记失败，避免永远“执行中”
+  static Future<int> failStaleRunning({required String reason}) {
+    return _db.rawUpdate(
+      "UPDATE runbook_runs SET status = 'failed', success = 0, "
+      'finishedAt = ?, error = COALESCE(error, ?) WHERE status = ?',
+      [
+        DateTime.now().millisecondsSinceEpoch,
+        reason,
+        RunbookRunStatus.running.name,
+      ],
+    );
+  }
+
+  static RunbookRunRecord _fromRow(Map<String, dynamic> r) {
+    return RunbookRunRecord(
+      id: r['id'] as String,
+      scheduleId: r['scheduleId'] as String? ?? '',
+      runbookId: r['runbookId'] as String? ?? '',
+      startedAt: DateTime.fromMillisecondsSinceEpoch(
+          (r['startedAt'] as num?)?.toInt() ?? 0),
+      finishedAt: r['finishedAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              (r['finishedAt'] as num).toInt()),
+      success: (r['success'] as int?) == 1,
+      status: RunbookRunStatus.values.asNameMap()[r['status']] ??
+          RunbookRunStatus.failed,
+      resultSummary: r['resultSummary'] as String?,
+      error: r['error'] as String?,
+      notified: (r['notified'] as int?) == 1,
+    );
   }
 }
 
@@ -1538,6 +1809,702 @@ class CredentialsFallbackDao {
     final rows =
         await DbInit.db.query('credentials_fallback', columns: ['key']);
     return rows.map((r) => r['key'] as String).toList();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// HostProfilesDao（主机画像 + 上一版基线）
+// ═══════════════════════════════════════════════════════════
+class HostProfilesDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  static final Map<String, HostProfile> _cache = {};
+
+  static Future<void> loadCache() async {
+    _cache.clear();
+    final rows = await _db.query('host_profiles');
+    for (final row in rows) {
+      final p = _fromRow(row);
+      if (p != null) _cache[p.hostId] = p;
+    }
+  }
+
+  static HostProfile? getCached(String hostId) => _cache[hostId];
+
+  static Future<List<HostProfile>> getAll() async {
+    final rows =
+        await _db.query('host_profiles', orderBy: 'collectedAt DESC');
+    return rows
+        .map(_fromRow)
+        .whereType<HostProfile>()
+        .toList(growable: false);
+  }
+
+  static Future<HostProfile?> get(String hostId) async {
+    final rows = await _db.query('host_profiles',
+        where: 'hostId = ?', whereArgs: [hostId], limit: 1);
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  static Future<HostProfile?> getPrevious(String hostId) async {
+    final rows = await _db.query('host_profiles',
+        where: 'hostId = ?', whereArgs: [hostId], limit: 1);
+    if (rows.isEmpty) return null;
+    final raw = rows.first['previousJson'];
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return HostProfile.fromJson(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {
+      // 旧数据损坏时视为没有基线
+    }
+    return null;
+  }
+
+  /// 写入新画像；已有画像自动滚动为上一版基线
+  static Future<void> upsert(HostProfile profile) async {
+    final existing = await _db.query('host_profiles',
+        where: 'hostId = ?', whereArgs: [profile.hostId], limit: 1);
+    String? previousJson;
+    int? previousCollectedAt;
+    if (existing.isNotEmpty) {
+      final raw = existing.first['summaryJson'];
+      if (raw is String && raw.isNotEmpty) {
+        previousJson = raw;
+        previousCollectedAt =
+            (existing.first['collectedAt'] as num?)?.toInt();
+      }
+    }
+    _cache[profile.hostId] = profile;
+    await _db.insert(
+      'host_profiles',
+      {
+        'hostId': profile.hostId,
+        'collectedAt': profile.collectedAt.millisecondsSinceEpoch,
+        'os': profile.os,
+        'kernel': profile.kernel,
+        'initSystem': profile.initSystem,
+        'packageManager': profile.packageManager,
+        'shell': profile.shell,
+        'hostname': profile.hostname,
+        'timezone': profile.timezone,
+        'summaryJson': jsonEncode(profile.toJson()),
+        'baselineHash': profile.baselineHash,
+        'previousJson': previousJson,
+        'previousCollectedAt': previousCollectedAt,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  static Future<void> delete(String hostId) async {
+    _cache.remove(hostId);
+    await _db.delete('host_profiles', where: 'hostId = ?', whereArgs: [hostId]);
+  }
+
+  static HostProfile? _fromRow(Map<String, dynamic> row) {
+    final raw = row['summaryJson'];
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return HostProfile.fromJson(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {
+      // 损坏行跳过
+    }
+    return null;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ChangePlansDao（变更计划：执行前可审的计划卡数据）
+// ═══════════════════════════════════════════════════════════
+class ChangePlansDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  static List<ChangePlan> _cache = [];
+
+  static Future<void> loadCache() async {
+    final rows =
+        await _db.query('change_plans', orderBy: 'createdAt DESC', limit: 200);
+    _cache = rows.map(_fromRow).toList();
+  }
+
+  static ChangePlan? getCachedById(String id) {
+    for (final p in _cache) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  static Future<ChangePlan?> getById(String id) async {
+    final rows = await _db
+        .query('change_plans', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  static Future<List<ChangePlan>> getByTaskId(String taskId) async {
+    final rows = await _db.query('change_plans',
+        where: 'taskId = ?', whereArgs: [taskId], orderBy: 'createdAt ASC');
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<void> upsert(ChangePlan plan) async {
+    final idx = _cache.indexWhere((e) => e.id == plan.id);
+    if (idx >= 0) {
+      _cache[idx] = plan;
+    } else {
+      _cache.insert(0, plan);
+      if (_cache.length > 200) _cache.removeLast();
+    }
+    await _db.insert('change_plans', _toRow(plan),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<void> updateStatus(
+    String id,
+    ChangePlanStatus status, {
+    DateTime? approvedAt,
+    DateTime? expiresAt,
+  }) async {
+    final idx = _cache.indexWhere((e) => e.id == id);
+    if (idx >= 0) _cache[idx] = _cache[idx].copyWith(status: status);
+    await _db.rawUpdate(
+      'UPDATE change_plans SET status = ?, '
+      'approvedAt = COALESCE(?, approvedAt), '
+      'expiresAt = COALESCE(?, expiresAt) WHERE id = ?',
+      [
+        status.name,
+        approvedAt?.millisecondsSinceEpoch,
+        expiresAt?.millisecondsSinceEpoch,
+        id,
+      ],
+    );
+  }
+
+  /// 只保留最近 500 条计划，避免库无限增长
+  static Future<void> prune({int keep = 500}) async {
+    await _db.rawDelete(
+      'DELETE FROM change_plans WHERE id NOT IN '
+      '(SELECT id FROM change_plans ORDER BY createdAt DESC LIMIT ?)',
+      [keep],
+    );
+    await loadCache();
+  }
+
+  static Map<String, dynamic> _toRow(ChangePlan p) => {
+        'id': p.id,
+        'taskId': p.taskId,
+        'hostId': p.hostId,
+        'targetType': p.targetType.name,
+        'target': p.target,
+        'command': p.command,
+        'toolName': p.toolName,
+        'riskLevel': p.riskLevel.name,
+        'planJson': jsonEncode(p.toJson()),
+        'status': p.status.name,
+        'createdAt': p.createdAt.millisecondsSinceEpoch,
+        'approvedAt': p.status == ChangePlanStatus.approved ||
+                p.status == ChangePlanStatus.executed
+            ? DateTime.now().millisecondsSinceEpoch
+            : null,
+        'expiresAt': null,
+      };
+
+  static ChangePlan _fromRow(Map<String, dynamic> r) {
+    final raw = r['planJson'];
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          final plan = ChangePlan.fromJson(Map<String, dynamic>.from(decoded));
+          // 以行内 status 为准：planJson 可能是批准前的快照
+          final status = ChangePlanStatus.values.asNameMap()[r['status']];
+          return status == null ? plan : plan.copyWith(status: status);
+        }
+      } catch (_) {
+        // 损坏行降级为空计划，不让整页崩溃
+      }
+    }
+    return ChangePlan(
+      id: r['id'] as String,
+      taskId: r['taskId'] as String? ?? '',
+      hostId: r['hostId'] as String? ?? 'local',
+      targetType: ChangePlanTargetType.values.asNameMap()[r['targetType']] ??
+          ChangePlanTargetType.command,
+      target: r['target'] as String? ?? '',
+      command: r['command'] as String?,
+      toolName: r['toolName'] as String?,
+      riskLevel: ChangePlanRisk.values.asNameMap()[r['riskLevel']] ??
+          ChangePlanRisk.warn,
+      rollbackPlan: '',
+      status: ChangePlanStatus.values.asNameMap()[r['status']] ??
+          ChangePlanStatus.pending,
+      createdAt:
+          DateTime.fromMillisecondsSinceEpoch((r['createdAt'] as num).toInt()),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TaskCheckpointsDao（任务级 checkpoint + 回滚条目）
+// ═══════════════════════════════════════════════════════════
+class TaskCheckpointsDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  /// checkpoint 主表缓存：引擎与操作单需要同步取“当前任务是否有可回滚快照”
+  static List<TaskCheckpoint> _cache = [];
+
+  /// 条目数缓存：报告渲染是同步路径，不能 await 一次 COUNT
+  static final Map<String, int> _entryCounts = {};
+
+  static Future<void> loadCache() async {
+    _cache = await getAll();
+    _entryCounts.clear();
+    final rows = await _db.rawQuery(
+        'SELECT checkpointId, COUNT(*) AS c FROM checkpoint_entries GROUP BY checkpointId');
+    for (final row in rows) {
+      _entryCounts[row['checkpointId'] as String] =
+          (row['c'] as num?)?.toInt() ?? 0;
+    }
+  }
+
+  static int cachedEntryCount(String checkpointId) =>
+      _entryCounts[checkpointId] ?? 0;
+
+  static Future<List<TaskCheckpoint>> getAll() async {
+    final rows =
+        await _db.query('task_checkpoints', orderBy: 'createdAt DESC');
+    return rows.map(_fromRow).toList();
+  }
+
+  static TaskCheckpoint? getCachedById(String id) {
+    for (final c in _cache) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  static TaskCheckpoint? getCachedByTaskId(String taskId) {
+    for (final c in _cache) {
+      if (c.taskId == taskId) return c;
+    }
+    return null;
+  }
+
+  static Future<TaskCheckpoint?> getById(String id) async {
+    final rows = await _db
+        .query('task_checkpoints', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  static Future<TaskCheckpoint?> getByTaskId(String taskId,
+      {String? hostId}) async {
+    final rows = await _db.query(
+      'task_checkpoints',
+      where: hostId == null ? 'taskId = ?' : 'taskId = ? AND hostId = ?',
+      whereArgs: hostId == null ? [taskId] : [taskId, hostId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  static Future<void> upsert(TaskCheckpoint c) async {
+    final idx = _cache.indexWhere((e) => e.id == c.id);
+    if (idx >= 0) {
+      _cache[idx] = c;
+    } else {
+      _cache.add(c);
+    }
+    await _db.insert('task_checkpoints', _toRow(c),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<void> updateStatus(
+    String id,
+    CheckpointStatus status, {
+    int? sizeBytes,
+    DateTime? finalizedAt,
+    DateTime? expiresAt,
+  }) async {
+    final cached = getCachedById(id);
+    if (cached != null) {
+      final updated = cached.copyWith(
+        status: status,
+        sizeBytes: sizeBytes,
+        finalizedAt: finalizedAt,
+        expiresAt: expiresAt,
+      );
+      final idx = _cache.indexWhere((e) => e.id == id);
+      _cache[idx] = updated;
+    }
+    await _db.rawUpdate(
+      'UPDATE task_checkpoints SET status = ?, '
+      'sizeBytes = COALESCE(?, sizeBytes), '
+      'finalizedAt = COALESCE(?, finalizedAt), '
+      'expiresAt = COALESCE(?, expiresAt) WHERE id = ?',
+      [
+        status.name,
+        sizeBytes,
+        finalizedAt?.millisecondsSinceEpoch,
+        expiresAt?.millisecondsSinceEpoch,
+        id,
+      ],
+    );
+  }
+
+  static Future<int> addSize(String id, int delta) async {
+    final cached = getCachedById(id);
+    final next = (cached?.sizeBytes ?? 0) + delta;
+    if (cached != null) {
+      final idx = _cache.indexWhere((e) => e.id == id);
+      _cache[idx] = cached.copyWith(sizeBytes: next);
+    }
+    await _db.rawUpdate(
+      'UPDATE task_checkpoints SET sizeBytes = sizeBytes + ? WHERE id = ?',
+      [delta, id],
+    );
+    return next;
+  }
+
+  static Future<void> delete(String id) async {
+    _cache.removeWhere((e) => e.id == id);
+    _entryCounts.remove(id);
+    await _db.delete('task_checkpoints', where: 'id = ?', whereArgs: [id]);
+    await _db.delete('checkpoint_entries',
+        where: 'checkpointId = ?', whereArgs: [id]);
+  }
+
+  static Future<List<TaskCheckpoint>> getExpired(DateTime now,
+      {int limit = 50}) async {
+    final rows = await _db.query(
+      'task_checkpoints',
+      where: 'expiresAt IS NOT NULL AND expiresAt < ?',
+      whereArgs: [now.millisecondsSinceEpoch],
+      orderBy: 'expiresAt ASC',
+      limit: limit,
+    );
+    return rows.map(_fromRow).toList();
+  }
+
+  static Future<void> deleteExpired(DateTime now, {int limit = 50}) async {
+    final rows = await _db.query(
+      'task_checkpoints',
+      where: 'expiresAt IS NOT NULL AND expiresAt < ?',
+      whereArgs: [now.millisecondsSinceEpoch],
+      orderBy: 'expiresAt ASC',
+      limit: limit,
+    );
+    for (final row in rows) {
+      final id = row['id'] as String;
+      _cache.removeWhere((e) => e.id == id);
+      _entryCounts.remove(id);
+      await _db.delete('checkpoint_entries',
+          where: 'checkpointId = ?', whereArgs: [id]);
+      await _db.delete('task_checkpoints', where: 'id = ?', whereArgs: [id]);
+    }
+  }
+
+  /// 采集顺序的下一个序号（按 checkpoint 单调递增）
+  static Future<int> nextSequence(String checkpointId) async {
+    final rows = await _db.rawQuery(
+      'SELECT COALESCE(MAX(sequence), 0) AS m FROM checkpoint_entries '
+      'WHERE checkpointId = ?',
+      [checkpointId],
+    );
+    final current = (rows.first['m'] as num?)?.toInt() ?? 0;
+    return current + 1;
+  }
+
+  static Future<void> insertEntry(CheckpointEntry e) async {
+    await _db.insert('checkpoint_entries', _entryToRow(e),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    _entryCounts[e.checkpointId] = cachedEntryCount(e.checkpointId) + 1;
+  }
+
+  /// 按采集顺序返回（回滚方自行倒序遍历）
+  static Future<List<CheckpointEntry>> getEntries(
+      String checkpointId) async {
+    final rows = await _db.query(
+      'checkpoint_entries',
+      where: 'checkpointId = ?',
+      whereArgs: [checkpointId],
+      orderBy: 'sequence ASC',
+    );
+    return rows.map(_entryFromRow).toList();
+  }
+
+  static Future<int> countEntries(String checkpointId) async {
+    final rows = await _db.rawQuery(
+      'SELECT COUNT(*) AS c FROM checkpoint_entries WHERE checkpointId = ?',
+      [checkpointId],
+    );
+    final count = (rows.first['c'] as num?)?.toInt() ?? 0;
+    _entryCounts[checkpointId] = count;
+    return count;
+  }
+
+  static Map<String, dynamic> _toRow(TaskCheckpoint c) => {
+        'id': c.id,
+        'taskId': c.taskId,
+        'hostId': c.hostId,
+        'status': c.status.name,
+        'sizeBytes': c.sizeBytes,
+        'createdAt': c.createdAt.millisecondsSinceEpoch,
+        'finalizedAt': c.finalizedAt?.millisecondsSinceEpoch,
+        'expiresAt': c.expiresAt?.millisecondsSinceEpoch,
+      };
+
+  static TaskCheckpoint _fromRow(Map<String, dynamic> r) {
+    return TaskCheckpoint(
+      id: r['id'] as String,
+      taskId: r['taskId'] as String? ?? '',
+      hostId: r['hostId'] as String? ?? 'local',
+      status: CheckpointStatus.values.asNameMap()[r['status']] ??
+          CheckpointStatus.open,
+      sizeBytes: (r['sizeBytes'] as num?)?.toInt() ?? 0,
+      createdAt:
+          DateTime.fromMillisecondsSinceEpoch((r['createdAt'] as num).toInt()),
+      finalizedAt: r['finalizedAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              (r['finalizedAt'] as num).toInt()),
+      expiresAt: r['expiresAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              (r['expiresAt'] as num).toInt()),
+    );
+  }
+
+  static Map<String, dynamic> _entryToRow(CheckpointEntry e) => {
+        'id': e.id,
+        'checkpointId': e.checkpointId,
+        'kind': e.kind.name,
+        'target': e.target,
+        'backupPath': e.backupPath,
+        'beforeJson': jsonEncode(e.before),
+        'rollbackCommand': e.rollbackCommand,
+        'sequence': e.sequence,
+        'createdAt': e.createdAt.millisecondsSinceEpoch,
+      };
+
+  static CheckpointEntry _entryFromRow(Map<String, dynamic> r) {
+    return CheckpointEntry(
+      id: r['id'] as String,
+      checkpointId: r['checkpointId'] as String? ?? '',
+      kind: CheckpointEntryKind.values.asNameMap()[r['kind']] ??
+          CheckpointEntryKind.command,
+      target: r['target'] as String? ?? '',
+      backupPath: r['backupPath'] as String?,
+      before: _decodeMap(r['beforeJson']),
+      rollbackCommand: r['rollbackCommand'] as String?,
+      sequence: (r['sequence'] as num?)?.toInt() ?? 0,
+      createdAt:
+          DateTime.fromMillisecondsSinceEpoch((r['createdAt'] as num).toInt()),
+    );
+  }
+
+  static Map<String, dynamic> _decodeMap(Object? v) {
+    if (v is! String || v.trim().isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(v);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ManagedJobsDao（托管后台作业）
+// ═══════════════════════════════════════════════════════════
+class ManagedJobsDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  static List<ManagedJob> _cache = [];
+
+  static Future<void> loadCache() async {
+    _cache = await _db.query('managed_jobs', orderBy: 'startedAt DESC', limit: 200)
+        .then((rows) => rows.map(_fromRow).toList(growable: true));
+  }
+
+  /// 同步快照（设置页/面板首帧用）
+  static List<ManagedJob> get cached => List.unmodifiable(_cache);
+
+  static ManagedJob? getCachedById(String id) {
+    for (final j in _cache) {
+      if (j.id == id) return j;
+    }
+    return null;
+  }
+
+  static Future<List<ManagedJob>> getAll({
+    String? hostId,
+    bool activeOnly = false,
+    int limit = 100,
+  }) async {
+    final where = <String>[];
+    final args = <Object?>[];
+    if (hostId != null && hostId.isNotEmpty) {
+      where.add('hostId = ?');
+      args.add(hostId);
+    }
+    if (activeOnly) {
+      where.add("status IN ('starting','running')");
+    }
+    final rows = await _db.query(
+      'managed_jobs',
+      where: where.isEmpty ? null : where.join(' AND '),
+      whereArgs: args.isEmpty ? null : args,
+      orderBy: 'startedAt DESC',
+      limit: limit,
+    );
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<ManagedJob?> getById(String id) async {
+    final rows = await _db
+        .query('managed_jobs', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  static Future<void> upsert(ManagedJob job) async {
+    final idx = _cache.indexWhere((e) => e.id == job.id);
+    if (idx >= 0) {
+      _cache[idx] = job;
+    } else {
+      _cache.insert(0, job);
+      if (_cache.length > 200) _cache.removeLast();
+    }
+    await _db.insert('managed_jobs', _toRow(job),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<void> updateStatus(
+    String id,
+    ManagedJobStatus status, {
+    int? exitCode,
+    DateTime? finishedAt,
+  }) async {
+    final cached = getCachedById(id);
+    if (cached != null) {
+      final updated = cached.copyWith(
+        status: status,
+        exitCode: exitCode,
+        finishedAt: finishedAt ?? DateTime.now(),
+      );
+      final idx = _cache.indexWhere((e) => e.id == id);
+      _cache[idx] = updated;
+    }
+    await _db.rawUpdate(
+      'UPDATE managed_jobs SET status = ?, '
+      'exitCode = COALESCE(?, exitCode), '
+      'finishedAt = COALESCE(?, finishedAt) WHERE id = ?',
+      [
+        status.name,
+        exitCode,
+        (finishedAt ?? DateTime.now()).millisecondsSinceEpoch,
+        id,
+      ],
+    );
+  }
+
+  /// 每主机并发上限判定：启动中 + 运行中
+  static Future<int> countActive(String hostId) async {
+    final rows = await _db.rawQuery(
+      "SELECT COUNT(*) AS c FROM managed_jobs "
+      "WHERE hostId = ? AND status IN ('starting','running')",
+      [hostId],
+    );
+    return (rows.first['c'] as num?)?.toInt() ?? 0;
+  }
+
+  static Future<List<ManagedJob>> getActiveByTask(String taskId) async {
+    final rows = await _db.query(
+      'managed_jobs',
+      where: "taskId = ? AND status IN ('starting','running')",
+      whereArgs: [taskId],
+      orderBy: 'startedAt DESC',
+    );
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  /// 过期作业（默认保留 7 天）
+  static Future<List<ManagedJob>> getExpired(DateTime now, {int limit = 50}) async {
+    final rows = await _db.query(
+      'managed_jobs',
+      where: 'expiresAt IS NOT NULL AND expiresAt < ?',
+      whereArgs: [now.millisecondsSinceEpoch],
+      orderBy: 'expiresAt ASC',
+      limit: limit,
+    );
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<void> deleteExpired(DateTime now, {int limit = 50}) async {
+    final rows = await _db.query(
+      'managed_jobs',
+      where: 'expiresAt IS NOT NULL AND expiresAt < ?',
+      whereArgs: [now.millisecondsSinceEpoch],
+      orderBy: 'expiresAt ASC',
+      limit: limit,
+    );
+    for (final row in rows) {
+      final id = row['id'] as String;
+      _cache.removeWhere((e) => e.id == id);
+      await _db.delete('managed_jobs', where: 'id = ?', whereArgs: [id]);
+    }
+  }
+
+  static Map<String, dynamic> _toRow(ManagedJob j) => {
+        'id': j.id,
+        'hostId': j.hostId,
+        'taskId': j.taskId,
+        'command': j.command,
+        'description': j.description,
+        'pid': j.pid,
+        'logPath': j.logPath,
+        'exitPath': j.exitPath,
+        'status': j.status.name,
+        'exitCode': j.exitCode,
+        'startedAt': j.startedAt.millisecondsSinceEpoch,
+        'finishedAt': j.finishedAt?.millisecondsSinceEpoch,
+        'expiresAt': j.expiresAt?.millisecondsSinceEpoch,
+        'platform': j.platform,
+      };
+
+  static ManagedJob _fromRow(Map<String, dynamic> r) {
+    return ManagedJob(
+      id: r['id'] as String,
+      hostId: r['hostId'] as String? ?? 'local',
+      taskId: r['taskId'] as String?,
+      command: r['command'] as String? ?? '',
+      description: r['description'] as String? ?? '',
+      pid: (r['pid'] as num?)?.toInt(),
+      logPath: r['logPath'] as String?,
+      exitPath: r['exitPath'] as String?,
+      status: ManagedJobStatus.values.asNameMap()[r['status']] ??
+          ManagedJobStatus.lost,
+      exitCode: (r['exitCode'] as num?)?.toInt(),
+      startedAt: DateTime.fromMillisecondsSinceEpoch(
+          (r['startedAt'] as num?)?.toInt() ?? 0),
+      finishedAt: r['finishedAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              (r['finishedAt'] as num).toInt()),
+      expiresAt: r['expiresAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              (r['expiresAt'] as num).toInt()),
+      platform: r['platform'] as String? ?? 'posix',
+    );
   }
 }
 
