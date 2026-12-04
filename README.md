@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.6-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.7-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.6</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.7</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">Visit the website</a>
 </p>
@@ -53,6 +53,20 @@ A chat assistant tells you what to run. AI Terminal runs it on your servers and 
 ## At a glance
 
 `5 platforms` · `14 UI languages` · `22 AI providers` · `90+ preset models` · `27 built-in tools` · `8 slash commands` · `11 web search backends`
+
+## New in 1.5.7
+
+The agent moved from "help me think of a command" to "I dare let it act": mutating operations show a plan before they run, keep a snapshot while they run, and face a verification gate before they claim done — plus long-running jobs, multi-host rollouts, scheduled runbooks, and a ground-up redo of long-session compaction.
+
+- **A plan card before anything is touched** — a write operation opens with what changes, who it affects, how to undo it and how to verify it, carrying a real diff and a dry-run result (`nginx -t`, `sshd -t`, `visudo -c`, `apt-get -s`, probed per platform). It merges with the existing risk confirmation into a single approval rather than prompting twice. A failed check feeds stderr back and demands the config be fixed first; where no checker exists the card says "no dry-run" instead of pretending it passed. Full-auto mode still shows the plan and still writes the audit entry
+- **One snapshot per task, rolled back in reverse** — file contents, service state, listening ports and package versions are captured before each change; a failure or a cancel rolls back item by item with pass/fail/skipped evidence and never claims a fix it didn't make. A file edited elsewhere mid-task is copied aside rather than silently overwritten
+- **"Done" requires proof** — a task that changed something and verified nothing is asked to run a check first, across seven kinds (service, port, HTTP, config, logs, process, disk), each reporting expected against actual. It may proceed after two reminders, but the operation sheet then reads "not verified" instead of showing green
+- **Host profiles** — services, ports, scheduled tasks, certificates and package versions persist as a baseline and survive a restart, so "a port appeared that shouldn't be there" and "what changed in the last 24 hours" have an answer on file
+- **Long jobs stop running naked** — backups, builds and rsyncs can be started, polled, tail-logged and cancelled as a process group, with an honest exit code. A job keeps running on the remote through a disconnect and is still readable after reconnect
+- **Multi-host rollouts gained batches and a canary** — one host goes first, each batch passes a health gate, and a failing batch stops everything behind it and rolls back only the hosts already touched
+- **Inspection runs on a schedule** — runbooks execute on a cron or an interval, missed runs are caught up or skipped per policy, and results are stored and pushed to your notification webhook; mutating actions still default to asking first
+- **Long-session compaction redone** — triggered at 80% of the model's context window with a 90% fuse. Constraints, changes, failures, plans and results are extracted deterministically from typed events by code while the model only merges progress, so nothing depends on the model remembering. A manual compaction really compacts
+- **Phones stay portrait** — landscape asked the top bar, the AI panel and the terminal's column floor to rearrange simultaneously, and rotating scrambled all three. Orientation is now graded by device: phones lock to portrait, tablets and iPad keep landscape
 
 ## New in 1.5.6
 
@@ -254,11 +268,11 @@ Get the latest build from [GitHub Releases](https://github.com/keiskeies/ai_term
 
 | Platform | File |
 |---|---|
-| macOS | `AI_Terminal_v1.5.6_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.6_iOS.ipa` (unsigned) |
-| Android | `AI_Terminal_v1.5.6_Android.apk` |
-| Windows | `AI_Terminal_v1.5.6_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.6_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.7_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.7_iOS.ipa` (unsigned) |
+| Android | `AI_Terminal_v1.5.7_Android.apk` |
+| Windows | `AI_Terminal_v1.5.7_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.7_Linux_x64.tar.gz` |
 
 If macOS reports that the developer cannot be verified:
 

@@ -210,30 +210,29 @@ jobs:
 
             AI Terminal 是一款将 AI 助手与 SSH / 本地终端深度集成的跨平台应用。无论你是刚买服务器的小白、不想记命令的开发者、还是需要批量管理服务器的运维人员——打开它，用中文告诉 AI 你要干什么，它帮你连服务器、跑命令、装软件、查问题。全程安全可控。
 
-            ### 🆕 v1.5.6 安卓本机能跑命令，SSH 不再静默失效
+            ### 🆕 v1.5.7 变更前能预演，失败后能回滚，做完有证据
 
-            这一版给安卓装上真能敲命令的本地终端，并补上 SSH 链路里三处「坏了但没人说」的静默失效：横幅按屏宽重建、建连那一段的输出不再丢、空闲连接改为主动探活。
+            这一版把 Agent 从「帮你想命令」推到「敢让它动手」：会改东西的操作执行前先出计划、执行中留快照、收尾前有验证门；再补上长任务、多机发布、定时巡检三条运维主链路，以及长会话压缩的整体重做。
 
-            - **安卓本机能跑命令**：内置 Termux 预编译 userland（bash + busybox，从 nativeLibraryDir 加载）与系统 /system/bin/sh 并存，不 SSH、不 root 即可在本机执行命令；手机终端按拇指实际够得着的位置重做——顶栏 6 个入口收敛到 3 个、长按弹出复制/粘贴、快捷键带常驻修饰键、本地监控只报真机测得到的指标
-            - **登录横幅扛得住分屏改窄**：横幅按 shell 真正起手的列数打一次；分屏拖窄后那一块按新列数整块重画，不再把右竖线甩到下一行
-            - **建连那一段的输出不再丢**：横幅与 MOTD 在任何监听者挂上之前就到，没有订阅者的输出流会整段丢掉。现在先缓存再重放，息屏没有帧也不会吞掉建连窗口；登录前置输出归一化（首个 ESC 前切掉、行尾统一、悬挂提示符尾巴丢掉），提示符只出现一次
-            - **空闲连接主动探活**：两条命令之间的空窗此前没人盯链路，而服务器按空闲回收会话正好发生在这里，且是静默消失（没有 FIN，onDone 根本不会来）。现在 20s 一次传输层 ping 接管空窗，命令在途就让位，连续无响应才判死
-            - **连接池不再杀掉在用的连接**：10 分钟闲置清扫会把仍被打开标签持有的连接 dispose 掉——标签照常渲染、按键石沉大海、断线事件永远不来。回收改为只按引用计数，重连继承实测可视区尺寸而不是退回 80×24
-            - **键盘弹收不再牵动整页重建**：一次动画此前给每个 tab 发几十次 resize（远端每次 SIGWINCH 都整屏重绘）并触发 509 次页面级重建。resize 合并成一拍、尺寸读取按订阅范围收敛，真机单帧构建耗时 1838µs → 1072µs
-            - **选中即复制**：终端里选完字自己就进剪贴板（设置里可关）；全屏程序里丢掉缓冲区归属的行会原地重新挂载，vi / less / htop 滚动之后照样能复制
-            - **手机端这一轮**：本地 PTY 用实测可视区尺寸起 shell，首屏不再重排错位；Agent 日志表头跟随满仓后的新日志、窄屏不再溢出；终端配色与字号弹层不再截掉字号与终端设置；撤销始终无效的 Ins 快捷键
+            - **动手之前先看计划卡**：写操作执行前摊开「改什么、影响谁、怎么退、怎么验」，附真实 diff 与 dry-run 结果（nginx -t / sshd -t / visudo -c / apt-get -s 等按平台探测）。它与原有的风险确认合并成一次审批，不先后弹两次；校验不过就把 stderr 回灌模型要求先修配置，探测不到就明写「无 dry-run」，不假装通过。全自动档照样展示计划并记审计
+            - **一次任务一个整体快照**：每次变更前采集文件内容、服务状态、监听端口、包版本；失败或取消时逆序回滚，逐项给出成功/失败/跳过的证据，不谎报。文件在任务期间被外部改过会先另存一份再回滚，不静默覆盖
+            - **没验证过不算做完**：任务改过东西却没验证，收尾前会被要求先跑一次检查（服务、端口、HTTP、配置、日志、进程、磁盘七类，每项带预期与实际）。提醒两次后仍可放行，但操作单会标「未验证」而不是绿灯
+            - **主机画像**：服务、端口、定时任务、证书与包版本持久化成基线，重启后仍在。「多出来一个监听端口」「最近 24 小时改了什么」现在有据可查
+            - **长任务不再裸跑后台**：备份、构建、rsync 这类可以启动、查状态、看尾部日志、取消整个进程组，退出码如实可查；断线重连后作业照常在远端跑完
+            - **多机发布有了批次与灰度**：一台先行、逐批过健康门，某批失败即停止后续批次并回滚已经动过的主机
+            - **巡检能定时跑**：Runbook 按计划自动执行，错过的按策略补跑或跳过，结果落库并按配置推送通知；写类动作默认仍需审批
+            - **长会话压缩重做**：阈值改按模型上下文窗口的 80% 触发、90% 兜底；约束、变更、失败、计划、结果五类关键事实由代码从结构化事件里确定性抽取，模型只负责归并进展，不再依赖它自己回忆。手动压缩真的会执行，压缩说明挂进会话时间线
+            - **手机固定竖屏**：横屏要求顶栏、AI 面板、终端列数同时换一套摆放，转一下全乱。现在按设备分级——手机锁竖屏，平板与 iPad 保留横屏
 
             #### 📁 继续包含
 
+            - v1.5.6 的安卓本地终端与 SSH 静默失效治理：内置 Termux userland 让安卓不 SSH、不 root 即可本机执行命令，手机终端按拇指够得着的位置重做，登录横幅按屏宽整块重建，建连那一段的输出先缓存再重放，空闲连接 20s 主动探活，连接池改按引用计数回收，resize 合并让真机单帧构建 1838µs → 1072µs，终端选中即复制
             - v1.5.5 的命令执行加固：未闭合与交互式命令下发前拦截并附补全建议、退出码不可靠的命令回灌改写建议、marker 随机 nonce 防伪造、Ctrl+C 补换行时序，外加主机密钥 TOFU 与 known_hosts 导入导出、命令意图 unknown 与任务级本地授权、移动端 SQLCipher 加密、fetch_url SSRF 防护、批准按钮钉底栏、SSH 标签冷启动恢复、审计三态（拦截/放行/未执行）
             - v1.5.3 的断连治理：半开断连秒级发现、任务跑一半也能自动重连续跑、连接超时配置真正生效、会话标题自动命名、命令卡执行中态与实时耗时、各平台包名统一
             - v1.5.2 的引擎架构治理：单文件引擎拆成各自带单测的分层（`ReActParser` / `EventStore` / `HistoryPolicy` / `PromptBuilder` / `TerminationGuard` / `CommandRunner` / `ToolOrchestrator`），全部终态写入收口到一个守卫并固化「终态硬禁令基线归零」，安全门禁学会 Windows（只读档拦下 `Set-Content` / `Out-File` / `Remove-Item`，分级前剥离 `powershell -Command` 包装），约 200 处硬编码色改为主题感知令牌让浅色主题全线达标
             - v1.5.1 的观测链路重建：失败命令把真实输出、退出码与失败分类交回模型，清洗不再吃掉 `[INFO]` 与 JSON，退出码不再跨命令串值，半截响应与纯分析正文一律不执行，无事件的老会话改结构化渲染，联网搜索设置改成行内抽屉，内置命令知识库整体下线
             - v1.5.0 的操作单国际化：188 个成员改走 ARB 键、14 种语言全覆盖、单复数拆成独立键、MCP 数字插值改模板键
-            - v1.4.3 的稳定性修复：纯提问不再被逼去执行命令、追问不再复述上一轮答案、484 处文案接入双语层、AI 面板拖窄不再溢出、手绘狐狸头像
-            - v1.4.2 的 Agent 实测修复：代码示例不再被当命令逐行执行、卡死的「运行中」、`Continue? y` 终端回显回灌成命令、「不许执行命令」被门控无视、命令样检索词炸全文检索、平铺与嵌套两种工具参数形状
-            - v1.4.1 的 Agent 能力专项：FC 优先协议、Token 化上下文压缩与滚动摘要、运行中插话、交互提示桥接、计划跟踪与完成门控、观测分级截断与 `sftp_file_read`、`knowledge_search` 工具、只读管道放开、分屏按屏路由 AI、设置抽屉重做
-            - v1.4.0 及更早：局部重建与终端输出批处理等运行时性能专项、回答整段复制与信息分级、石墨青主题、操作单与文件传输/编辑安全加固
+            - v1.4.x 及更早：纯提问不再被逼去执行命令、代码示例不再被逐行执行、`Continue? y` 终端回显不再回灌成命令、「不许执行命令」不再被门控无视；FC 优先协议、Token 化上下文压缩与滚动摘要、运行中插话、交互提示桥接、计划跟踪与完成门控、观测分级截断、只读管道放开、分屏按屏路由 AI；484 处文案接入双语层、AI 面板拖窄不再溢出、手绘狐狸头像、石墨青主题、操作单与文件传输/编辑安全加固、局部重建与终端输出批处理
 
             ### 🌟 适合谁用？
 
@@ -306,30 +305,29 @@ jobs:
 
             AI Terminal is a cross-platform app that deeply integrates an AI assistant with SSH and local terminals. Whether you're a beginner who just rented a VPS, a developer tired of googling commands, or a DevOps engineer managing dozens of servers — open it, tell the AI what you want in plain English (or Chinese), and it handles the rest. Safe, transparent, and under your control.
 
-            ### 🆕 What's New in v1.5.6 · A Local Terminal on Android, and SSH Stops Failing Silently
+            ### 🆕 What's New in v1.5.7 · Rehearse Before, Roll Back After, Finish With Evidence
 
-            This release gives Android a local terminal you can actually type into, and closes three silent failures in the SSH link: the login banner survives a narrower pane, pre-connect output no longer vanishes, and idle connections are probed instead of assumed alive.
+            This release moves the agent from "help me think of a command" to "I dare let it act": every mutating operation shows a plan before it runs, keeps a snapshot while it runs, and faces a verification gate before it claims done — plus long jobs, multi-host rollouts, scheduled runbooks, and a ground-up redo of long-session compaction.
 
-            - **Android runs commands locally** — a bundled Termux userland (bash + busybox, loaded from nativeLibraryDir) sits alongside the system /system/bin/sh, so the device executes commands with no SSH and no root. The phone terminal was rebuilt around where a thumb actually reaches: six top-bar entries collapsed to three, long-press opens copy/paste, quick keys keep sticky modifiers, and the local monitor reports only what a real device can measure
-            - **The login banner survives a narrow pane** — it is printed once, at the column count the shell really started with; drag a split pane narrower and that block is redrawn at the new width instead of shearing its right border onto the next line
-            - **Pre-connect output stops vanishing** — the banner and MOTD arrive before anything is listening, and a broadcast stream with no subscriber drops every byte. They are buffered and replayed now, so a screen-off frame stall cannot swallow the connect window; login chatter is normalized (cut at the first escape, line endings unified, dangling prompt tail dropped) so the prompt appears exactly once
-            - **Idle connections are probed, not assumed** — nothing watched the link between commands, which is exactly the window where a server reaps a session, silently: no FIN, so onDone never fires. A transport-level ping every 20s owns that gap, defers to any in-flight command, and declares the link dead only after consecutive misses
-            - **The pool stopped killing live connections** — a 10-minute idle sweep disposed connections still held by open tabs; the tab kept painting, keystrokes went nowhere, and the disconnect never surfaced. Reaping is reference-counted now, and a reconnect inherits the measured viewport instead of falling back to 80×24
-            - **Keyboard open/close stops rebuilding everything** — one animation used to fire dozens of resizes per tab (every remote SIGWINCH repaints the screen) and 509 page-level rebuilds. Resizes are coalesced into one beat and size reads are scoped: per-frame build time on a real device fell from 1838µs to 1072µs
-            - **Copy on select** — terminal selections hit the clipboard on their own (switch it off in settings), and a selection inside a full-screen program survives scrolling; lines that lost their buffer owner are re-attached in place, so vi / less / htop no longer answer "nothing selected"
-            - **The phone round** — the local PTY starts the shell at the measured viewport so nothing reflows on first paint, the agent log header follows a full buffer instead of overflowing narrow widths, the color/font popup no longer clips its size rows, and the always-dead Ins shortcut is gone
+            - **A plan card before anything is touched** — write operations open with "what changes, who it affects, how to undo it, how to verify it", a real diff, and a dry-run result (nginx -t / sshd -t / visudo -c / apt-get -s, probed per platform). It merges with the existing risk confirmation into one approval instead of prompting twice. A failed check feeds stderr back and demands the config be fixed first; with no checker available the card says "no dry-run" rather than pretending it passed. Full-auto mode still shows the plan and still writes the audit entry
+            - **One snapshot per task, rolled back in reverse** — file contents, service state, listening ports and package versions are captured before each change; a failure or cancel rolls back item by item with pass/fail/skipped evidence and never claims a fix it didn't make. A file edited elsewhere mid-task is copied aside rather than silently overwritten
+            - **"Done" requires proof** — a task that changed something and verified nothing is asked to run a check first across seven kinds (service, port, HTTP, config, logs, process, disk), each with expected vs actual. It may proceed after two reminders, but the sheet then reads "not verified" instead of showing green
+            - **Host profiles** — services, ports, scheduled tasks, certificates and package versions persist as a baseline and survive a restart. "A port appeared that shouldn't be there" and "what changed in the last 24 hours" now have an answer on file
+            - **Long jobs stop running naked** — backups, builds and rsyncs can be started, polled, tail-logged and cancelled as a process group, with an honest exit code; a job keeps running on the remote through a disconnect and is still readable after reconnect
+            - **Multi-host rollouts gained batches and a canary** — one host goes first, each batch passes a health gate, and a failing batch stops the rest and rolls back only the hosts already touched
+            - **Inspection runs on a schedule** — runbooks execute on a cron or interval, missed runs are caught up or skipped per policy, results are stored and pushed to your notification webhook; mutating actions still default to asking
+            - **Long-session compaction redone** — triggered at 80% of the model's context window with a 90% fuse; constraints, changes, failures, plans and results are extracted deterministically from typed events by code while the model only merges progress, so nothing depends on it remembering. A manual compaction really compacts, and the notice lands in the session timeline
+            - **Phones stay portrait** — landscape asked the top bar, the AI panel and the terminal column floor to rearrange at once, and a rotation scrambled all three. Orientation is now graded by device: phones lock to portrait, tablets and iPad keep landscape
 
             #### 📁 Still included
 
+            - The v1.5.6 Android local terminal and silent-failure program: a bundled Termux userland so Android executes commands with no SSH and no root, the phone terminal rebuilt around thumb reach, the login banner redrawn as one block at the real column count, pre-connect output buffered and replayed, idle connections probed every 20s, reference-counted pool reaping, resize coalescing taking per-frame build time from 1838µs to 1072µs, and copy-on-select
             - The v1.5.5 command-execution hardening: unclosed and interactive commands rejected before dispatch with a repair suggestion, unreliable-exit-code commands answered with rewrite suggestions, a per-execution nonce on completion markers, the Ctrl+C newline timing, plus host key TOFU with known_hosts import/export, the unknown safety verdict with task-scoped local authorization, SQLCipher on mobile, SSRF protection in fetch_url, approval buttons pinned to the bottom bar, SSH tabs surviving a cold start, and the intercepted/allowed/not-executed audit tri-state
             - The v1.5.3 disconnect program: half-open disconnects surfaced in seconds, reconnect-and-continue mid-task, connection settings that actually apply, AI session naming, running-state command cards with live elapsed time, and one bundle id per platform
             - The v1.5.2 engine governance program: the single-file agent split into unit-tested layers (`ReActParser`, `EventStore`, `HistoryPolicy`, `PromptBuilder`, `TerminationGuard`, `CommandRunner`, `ToolOrchestrator`), every terminal-state write funneled through one guard with the task-revival race pinned at a zero baseline, safety grading that finally understands Windows (read-only mode blocks `Set-Content` / `Out-File` / `Remove-Item`, and `powershell -Command "…"` unwraps before grading), and roughly 200 hard-coded colors replaced by theme-aware tokens so light theme meets contrast
             - The v1.5.1 observation rebuild: failed commands report their real output, exit code and failure category to the model, sanitizing stops eating `[INFO]` and JSON, exit codes stop bleeding across commands, half-streamed responses and analysis prose never execute, event-less sessions render structurally, web search settings became an inline drawer, and the bundled command knowledge base was retired
             - The v1.5.0 operation sheet localization: all 188 members resolved through ARB keys in 14 languages, singulars split into separate keys, and MCP count interpolation moved to template keys
-            - The v1.4.3 stability fixes: pure questions no longer forced into command execution, follow-ups no longer re-narrating the previous answer, 484 strings behind the bilingual layer, the AI panel surviving being narrowed, and the hand-drawn fox avatar
-            - The v1.4.2 agent field fixes: fenced code samples typed into the terminal line by line, the zombie "running" state, `Continue? y` terminal echoes coming back as commands, the finish gate ignoring "don't run anything", command-shaped searches crashing full-text retrieval, and flattened vs nested tool parameters
-            - The v1.4.1 agent capability program: Function-Calling-first protocol, token-measured context compaction with a rolling summary, mid-task interjection, bridged interactive prompts, plan tracking with a finish gate, observation-grade truncation plus `sftp_file_read`, the `knowledge_search` tool, read-only pipelines, per-pane AI routing in split views, and the rebuilt settings drawer
-            - v1.4.0 and earlier: the runtime performance program, whole-answer copy and information hierarchy, the graphite theme, and the operation sheet plus file transfer/edit safety work
+            - v1.4.x and earlier: pure questions no longer forced into command execution, fenced code samples no longer typed into the terminal line by line, `Continue? y` echoes no longer coming back as commands, the finish gate no longer ignoring "don't run anything"; a Function-Calling-first protocol, token-measured compaction with a rolling summary, mid-task interjection, bridged interactive prompts, plan tracking with a finish gate, observation-grade truncation, read-only pipelines, per-pane AI routing in split views; 484 strings behind the bilingual layer, the AI panel surviving being narrowed, the hand-drawn fox avatar, the graphite theme, the operation sheet plus file transfer/edit safety work, and the runtime performance program
 
             ### 🌟 Who is this for?
 

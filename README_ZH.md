@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.6-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.7-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.6</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.7</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">访问官网</a>
 </p>
@@ -53,6 +53,20 @@
 ## 一眼看懂
 
 `5 个平台` · `14 种界面语言` · `22 个 AI 供应商` · `90+ 预设模型` · `27 个内置工具` · `8 个斜杠命令` · `11 种联网搜索后端`
+
+## 1.5.7 新增
+
+Agent 从「帮我想命令」走到「敢让它动手」：会改东西的操作执行前先出计划、执行中留快照、收尾前过验证门；再补上长任务、多机发布、定时巡检三条运维主链路，以及长会话压缩的整体重做。
+
+- **动手之前先看计划卡**——写操作执行前摊开「改什么、影响谁、怎么退、怎么验」，附真实 diff 与 dry-run 结果（`nginx -t` / `sshd -t` / `visudo -c` / `apt-get -s` 等按平台探测）。它与原有的风险确认合并成一次审批，不先后弹两次；校验不过就把 stderr 回灌、要求先修好配置，探测不到检查器就明写「无 dry-run」，不假装通过。全自动档照样展示计划并记审计
+- **一次任务一个整体快照**——每次变更前采集文件内容、服务状态、监听端口、包版本；失败或取消时逐项逆序回滚，给出成功/失败/跳过的证据，不谎报。文件在任务期间被外部改过会先另存一份再回滚，不静默覆盖
+- **没验证过不算做完**——任务改过东西却没验证，收尾前会被要求先跑一次检查，共七类（服务、端口、HTTP、配置、日志、进程、磁盘），每项都带预期与实际值。提醒两次后仍可放行，但操作单会标「未验证」而不是亮绿灯
+- **主机画像**——服务、端口、定时任务、证书与包版本持久化成基线，重启后仍在。「多出来一个不该有的监听端口」「最近 24 小时改了什么」从此有据可查
+- **长任务不再裸跑后台**——备份、构建、rsync 这类可以启动、查状态、看尾部日志、取消整个进程组，退出码如实可查；断线重连后作业照常在远端跑完，回来接着看
+- **多机发布有了批次与灰度**——一台先行、逐批过健康门，某批失败即停住后面的批次，并只回滚已经动过的主机
+- **巡检能定时跑**——Runbook 按 cron 或间隔自动执行，错过的按策略补跑或跳过，结果落库并按配置推送到通知 webhook；写类动作默认仍然先问
+- **长会话压缩重做**——阈值改按模型上下文窗口的 80% 触发、90% 兜底。约束、变更、失败、计划、结果五类关键事实由代码从结构化事件里确定性抽取，模型只负责归并进展，不再依赖它自己回忆。手动压缩真的会执行
+- **手机固定竖屏**——横屏要求顶栏、AI 面板、终端列数下限同时换一套摆放，转一下全乱。现在按设备分级：手机锁竖屏，平板与 iPad 保留横屏
 
 ## 1.5.6 新增
 
@@ -254,11 +268,11 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 
 | 平台 | 文件 |
 |---|---|
-| macOS | `AI_Terminal_v1.5.6_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.6_iOS.ipa`（未签名） |
-| Android | `AI_Terminal_v1.5.6_Android.apk` |
-| Windows | `AI_Terminal_v1.5.6_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.6_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.7_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.7_iOS.ipa`（未签名） |
+| Android | `AI_Terminal_v1.5.7_Android.apk` |
+| Windows | `AI_Terminal_v1.5.7_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.7_Linux_x64.tar.gz` |
 
 macOS 首次打开如提示“无法验证开发者”，可执行：
 
