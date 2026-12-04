@@ -574,6 +574,72 @@ void main() {
       }
     });
   });
+
+  group('命令观测计划同步提醒', () {
+    test('观测末尾追加提醒，模型重报计划后清单事件更新', () async {
+      final provider = _MockAIProvider();
+      provider.enqueueStream([
+        '思考: 开始\n计划:\n- [x] 检查环境\n- [>] 安装 Nginx\n- [ ] 验证服务\n'
+            '动作: execute\n命令: echo hi\n',
+      ]);
+      provider.enqueueStream([
+        '思考: 安装完成，准备验证\n动作: execute\n命令: echo hi\n',
+      ]);
+      provider.enqueueStream([
+        '思考: 结论: 完成\n现状: ok\n变更: 无\n建议: 无\n'
+            '计划:\n- [x] 检查环境\n- [x] 安装 Nginx\n- [x] 验证服务\n'
+            '动作: finish\n',
+      ]);
+
+      final engine = makeEngine(provider: provider);
+      final events = <AgentEvent>[];
+      engine.onEvent = events.add;
+      await engine.startTask('安装并验证', _MockExecutor());
+
+      // 第 2 次调用前，第一条命令观测末尾应带同步提醒，并指向进行中步骤
+      final obs = provider.receivedHistories[1]
+          .lastWhere((m) => m.role == 'user');
+      expect(obs.content, contains('【计划同步】'));
+      expect(obs.content, contains('2 个未完成项'));
+      expect(obs.content, contains('第 2 步「安装 Nginx」'));
+
+      // 模型按提醒重报计划后，UI 侧最后一个 plan 事件应为最新状态
+      final latestPlan = events.where((e) => e.isPlan).last.planSteps!;
+      expect(latestPlan.map((s) => s.status).toList(), [
+        PlanStepStatus.completed,
+        PlanStepStatus.completed,
+        PlanStepStatus.completed,
+      ]);
+    });
+
+    test('计划无未完成项时观测不追加提醒', () async {
+      final provider = _MockAIProvider();
+      provider.enqueueStream([
+        '思考: 执行\n计划:\n- [x] 唯一步骤\n动作: execute\n命令: echo hi\n',
+      ]);
+      provider.enqueueStream([_finishTurn]);
+
+      final engine = makeEngine(provider: provider);
+      await engine.startTask('执行', _MockExecutor());
+
+      final obs = provider.receivedHistories[1]
+          .firstWhere((m) => m.role == 'user' && m.content.startsWith('观测:'));
+      expect(obs.content, isNot(contains('【计划同步】')));
+    });
+
+    test('无计划任务观测不追加提醒', () async {
+      final provider = _MockAIProvider();
+      provider.enqueueStream([_executeTurn]);
+      provider.enqueueStream([_finishTurn]);
+
+      final engine = makeEngine(provider: provider);
+      await engine.startTask('检查状态', _MockExecutor());
+
+      final obs = provider.receivedHistories[1]
+          .firstWhere((m) => m.role == 'user' && m.content.startsWith('观测:'));
+      expect(obs.content, isNot(contains('【计划同步】')));
+    });
+  });
 }
 
 Future<void> _waitUntil(

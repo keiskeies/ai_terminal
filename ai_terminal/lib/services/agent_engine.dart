@@ -4125,7 +4125,7 @@ class AgentEngine {
     onSuccess(result.success, 'completed', outputText.length);
     return _EarlyExecutionResult(
       shouldContinue: true,
-      observation: observation.format(),
+      observation: _appendPlanSyncHint(observation.format()),
       command: command,
       success: result.success,
     );
@@ -5068,14 +5068,14 @@ class AgentEngine {
 
       // 构造观测反馈给 AI
       // 注意：观测里的 command 用多行格式展示参数，避免 AI 从观测里学到 JSON 格式
-      final observation = ReActObservation(
+      final observation = _appendPlanSyncHint(ReActObservation(
         command: _formatToolCommandForDisplay(toolName, args),
         output: result.success
             ? result.output
             : (result.output.isNotEmpty ? result.output : '(无输出)'),
         success: result.success,
         error: result.success ? null : result.error,
-      ).format();
+      ).format());
       _conversationHistory
           .add(ChatMessage.create(role: 'user', content: observation));
       _trimMessages(_conversationHistory);
@@ -6044,6 +6044,32 @@ class AgentEngine {
   /// 生成计划进度段：计划各行 + finish 完整性指令（委托 PromptBuilder）
   String _buildPlanProgressBlock() =>
       PromptBuilder.buildPlanProgressBlock(_currentPlan);
+
+  /// 在命令/工具观测末尾追加计划同步提醒（O4/WP6 补充）。
+  ///
+  /// 计划状态只由模型正文里的完整计划块推进（设计上不做命令→步骤自动映射）；
+  /// 但 FC 模式下模型常常只发一个 tool_call、不重复计划块，仅靠每轮 system
+  /// 快照，UI 的执行清单会一直停在初始状态。每条观测后显式要求一次，
+  /// 让模型在下一动作前重报计划，清单才能跟着每一步刷新。
+  String _appendPlanSyncHint(String observation) {
+    if (_currentPlan.isEmpty) return observation;
+    final unfinished = _currentPlan
+        .where((s) =>
+            s.status == PlanStepStatus.pending ||
+            s.status == PlanStepStatus.inProgress)
+        .toList(growable: false);
+    if (unfinished.isEmpty) return observation;
+    final current = _currentPlan.firstWhere(
+      (s) => s.status == PlanStepStatus.inProgress,
+      orElse: () => unfinished.first,
+    );
+    final stepNo = _currentPlan.indexOf(current) + 1;
+    return '$observation\n'
+        '【计划同步】计划还有 ${unfinished.length} 个未完成项，'
+        '当前第 $stepNo 步「${current.title}」。'
+        '下一条回复请先在正文输出更新后的完整计划块'
+        '（按实际结果标 [x]/[>]/[!]/[-]），再执行下一动作。';
+  }
 
   // ── O4/WP6 测试入口 ──
   @visibleForTesting
