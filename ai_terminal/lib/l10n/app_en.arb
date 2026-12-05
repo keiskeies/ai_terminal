@@ -2677,7 +2677,7 @@
       }
     }
   },
-  "ut_21239ba62c": "🔒 Read-only mode is on; this tool was not allowed to run: `{toolName}`",
+  "ut_21239ba62c": "🔒 Read-only mode is on; `{toolName}` was not run. State-changing, network, and external (MCP) tools are all blocked in this mode. Switch the permission mode to use it; tools from an external server also need \"Trust tool annotations from this server\" enabled in settings.",
   "@ut_21239ba62c": {
     "placeholders": {
       "toolName": {
@@ -4207,9 +4207,9 @@
     }
   },
   "agentUiPermDescAsk": "Ask before changes and high-risk commands",
-  "agentUiPermDescAuto": "Run normal changes automatically; ask for high-risk ones",
+  "agentUiPermDescAuto": "Run ordinary changes automatically; overwrites, batch actions, and risky or irreversible operations still ask",
   "agentUiPermDescFullAuto": "High-risk commands run automatically; change windows and sensitive-file guards still apply",
-  "agentUiPermDescReadOnly": "Only read-only commands; changes are refused",
+  "agentUiPermDescReadOnly": "Local read-only operations only; network, external tools, and changes are refused",
   "agentUiPermLabelAsk": "Ask",
   "agentUiPermLabelAuto": "Auto",
   "agentUiPermLabelFullAuto": "Full auto",

@@ -3272,6 +3272,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
           // 面板头（设计稿 .ai-head）：星形 + 标题 + 模型胶囊。
           // 位置切换钮仍留在分隔条上，这里只做身份标识。
           _buildAiPanelHead(),
+          // 等待确认的常驻条（§8.2/E-1）
+          if (agentState.isWaitingConfirm)
+            _buildConfirmWaitBar(agentState, tc),
           // 目标横幅已下移到输入框之上（见 _buildBottomBar），与参考图顺序一致：
           // 清单 → 目标 → 输入 → 底边指标。这里不再渲染，避免同屏两条目标行。
           // 消息列表 + 回到底部按钮
@@ -3310,6 +3313,90 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
           // 错误
           if (chatError != null || agentState.error != null)
             _buildErrorBanner(chatError ?? agentState.error),
+        ],
+      ),
+    );
+  }
+
+  /// 等待确认的常驻提示条（§8.2/E-1）
+  ///
+  /// 问题原貌：确认按钮长在时间线的命令块里，而时间线会滚动。用户滚去别处、
+  /// 切个页面再回来，任务可能已经被 10 分钟超时自动取消，屏幕上只剩一条
+  /// 失败记录 —— 不知道在等什么、等了多久、为什么没了。
+  ///
+  /// 这条挂在面板顶部（`Expanded` 之外），滚动不影响它；顺手把"超时会怎样"
+  /// 写出来（E-3 的一半：让用户知道被取消是可以重新发起的）。
+  Widget _buildConfirmWaitBar(AgentState agentState, ThemeColors tc) {
+    final command = (agentState.pendingConfirmCommand ?? '').trim();
+    final summary = command.length > 120 ? '${command.substring(0, 120)}…' : command;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: tc.warn.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(rSmall),
+        border: Border.all(color: tc.warn.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.pending_actions, size: 14, color: tc.warn),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  UiText.t('等待你确认', 'Waiting for your confirmation'),
+                  style: TextStyle(
+                    color: tc.warn,
+                    fontSize: fSmall,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: _scrollChatToBottomManual,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: tc.warn.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(rXSmall),
+                    border: Border.all(color: tc.warn.withValues(alpha: 0.3)),
+                  ),
+                  child: Text(
+                    UiText.t('定位到命令', 'Jump to command'),
+                    style: TextStyle(
+                      color: tc.warn,
+                      fontSize: fMicro,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (summary.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              summary,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'JetBrainsMono',
+                fontFamilyFallback: kMonoFontFallback,
+                fontSize: fMicro,
+                color: tc.textBody,
+              ),
+            ),
+          ],
+          const SizedBox(height: 3),
+          Text(
+            UiText.t(
+              '10 分钟内未确认将自动取消（不是"你拒绝了"）；取消后可以重新发起。',
+              'Auto-cancelled if not confirmed within 10 minutes (that is not a rejection); you can start it again afterwards.',
+            ),
+            style: TextStyle(color: tc.textSub, fontSize: fMicro),
+          ),
         ],
       ),
     );
@@ -4626,6 +4713,12 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
             InterruptedTurnBanner(
               tc: tc,
               goal: turnGoal,
+              // E-3：中断原因是"确认超时"时要说明白，否则用户会误以为是
+              // 自己点了取消或系统出错；继续入口本身已经在这里了。
+              reason: hasConfirmTimeoutNotice(events)
+                  ? UiText.t('等待你确认超时（10 分钟），已自动取消 —— 可重新发起',
+                      'Timed out waiting for your confirmation (10 min) and was auto-cancelled — you can start it again')
+                  : null,
               onContinue: () => _continueInterruptedTurn(
                 goal: turnGoal,
                 plan: plan,

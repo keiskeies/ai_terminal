@@ -47,6 +47,7 @@ import '../utils/tool_args_parser.dart';
 import '../utils/goal_continuation.dart';
 import '../utils/react_stream_parser.dart';
 import '../utils/rollback_advisor.dart';
+import 'reversibility.dart';
 import '../utils/verification_detector.dart';
 import '../utils/command_extractor.dart';
 import '../utils/no_command_intent_detector.dart';
@@ -490,6 +491,10 @@ class AgentEngine {
     // 用闭包传引用：项目根在任务中途才知道，注册时快照会拿不到。
     _tools.setLocalFileRoots(
       () => _currentProjectRoot == null ? const [] : [_currentProjectRoot!],
+    );
+    // 批量执行的台账要能归到"这一次任务"，否则任务级回滚无法把它们算进同一步
+    _tools.setOperationIdProvider(
+      () => _currentTask?.operationId ?? _operationId,
     );
   }
 
@@ -3089,9 +3094,12 @@ class AgentEngine {
         final timedOut = _confirmTimedOut;
         final reason = timedOut ? '确认超时（10 分钟无响应），已自动拒绝' : '用户拒绝执行此命令';
         agentLogger.info('ReAct', '$reason: $command');
-        onEvent?.call(AgentEvent.info(timedOut
-            ? '⏱ ${UiText.t(reason, 'Confirmation timed out (no response for 10 minutes); auto-rejected')}'
-            : '❌ ${UiText.t(reason, 'User declined to run this command')}'));
+        onEvent?.call(AgentEvent.info(
+            timedOut
+                ? '⏱ ${UiText.t(reason, 'Confirmation timed out (no response for 10 minutes); auto-rejected')}'
+                : '❌ ${UiText.t(reason, 'User declined to run this command')}',
+            // 结构化类别：判定不该依赖译文（见 AgentEvent.noticeKind）
+            noticeKind: timedOut ? 'confirm_timeout' : 'user_declined'));
         final observation = ReActObservation(
           command: command,
           output: reason,
@@ -3156,11 +3164,40 @@ class AgentEngine {
             return _EarlyExecutionResult(
                 shouldContinue: false, command: command);
           }
+          // 优化方案 C-1：真备份。
+          //
+          // 上面的快照只读取上下文（ls / head），靠它无法逐字节还原。
+          // 要让"可回滚"成为事实而不是文案，必须真的落一份副本。
+          //
+          // 失败不阻断原命令（备份是兜底，不是前置条件），但**绝不假装成功**：
+          // backupPath 为 null 时上层会按"不可完整回滚"处理。
+          String? backupPath;
+          final backupCmd = RollbackAdvisor.buildBackupCommand(modifyTarget);
+          if (backupCmd != null) {
+            try {
+              final backupResult = await _executeCommand(executor, backupCmd,
+                  myGeneration: myGeneration);
+              if (myGeneration != null &&
+                  myGeneration != _currentTaskGeneration) {
+                onSuccess(false, 'generation_invalid_after_backup', 0);
+                return _EarlyExecutionResult(
+                    shouldContinue: false, command: command);
+              }
+              backupPath = RollbackAdvisor.parseBackupPath(backupResult.output);
+              if (backupPath != null) {
+                agentLogger.info('Rollback', '已生成全量备份: $backupPath');
+              }
+            } catch (e) {
+              agentLogger.warn('Rollback', '备份失败(忽略): $e');
+            }
+          }
+
           snapshot = PreSnapshot(
             target: modifyTarget,
             snapshotCommand: snapshotCmd,
             snapshotOutput:
                 snapshotResult.success ? snapshotResult.output : null,
+            backupPath: backupPath,
           );
           if (snapshotResult.success &&
               (snapshotResult.output?.isNotEmpty ?? false)) {
@@ -3247,7 +3284,8 @@ class AgentEngine {
     String? rollbackHint;
     if (!result.success && snapshot != null) {
       rollbackHint = RollbackAdvisor.buildRollbackSuggestion(
-          snapshot.target, snapshot.snapshotOutput);
+          snapshot.target, snapshot.snapshotOutput,
+          backupPath: snapshot.backupPath);
       if (rollbackHint != null) {
         agentLogger.info('Rollback', '命令失败，已生成回滚建议: $rollbackHint');
       }
@@ -3546,6 +3584,25 @@ class AgentEngine {
         maxValueChars: maxValueChars,
       );
 
+  /// 多机工具的影响面：几台、哪几台（§8.2/E-2）。
+  ///
+  /// 只对"一次打多台"的工具返回非空。单台工具返回 null —— 每条确认都挂
+  /// "将在 1 台主机上执行"是纯噪音，会让真正需要警觉的那条沉底。
+  static String? _confirmHostContext(ToolArgs args) {
+    final many = args.getStringList('hostIds');
+    final ids = many.isNotEmpty
+        ? many
+        : [
+            args.getString('hostId'),
+          ];
+    // 名字解析只在这里做：hostId 是 UUID（host_edit_page 用 _uuid.v4() 生成），
+    // 直接把 id 列给用户读不出影响面。取不到名字时 hostContext 会退回 id。
+    return ToolDisplayFormatter.hostContext(
+      ids,
+      nameOf: (id) => HostsDao.getCachedById(id)?.name ?? '',
+    );
+  }
+
   /// 处理 tool 动作 — 调用非 shell 工具（如 SFTP 上传）
   /// ═══════════════════════════════════════════════════════
   /// 返回 true 表示继续循环，false 表示应退出
@@ -3766,19 +3823,39 @@ class AgentEngine {
       args,
       maxValueChars: toolName == 'local_exec' ? 8000 : 160,
     );
+    // 可逆性在**发出事件时**算好存进快照：UI 拿不到工具实例，
+    // 渲染时按工具名重推会变成第二份真源（且推不准）。§6.2 优先级：
+    // 工具声明的能力矩阵 > 它要执行的命令的剖析结论。
+    //
+    // notApplicable（只读/网络工具）存 **null** 而不是 "none"：这个字段的语义是
+    // "这条操作可不可回滚"，而无副作用工具压根没有"回滚"这回事。存成 none 会让
+    // 每次读文件都渲染一枚"不可回滚"红标 —— 狼来了喊多了，真不可逆时没人看。
+    final reversibilityVerdict = ReversibilityAssessor.forTool(
+      tool.capabilities,
+      command: args.getString('command'),
+    );
     final toolCommandEvent = AgentEvent.command(
       toolUiDisplay,
       id: 'evt_tool_${_uuid.v4().substring(0, 8)}',
       hostId: hostId,
       toolName: toolName,
+      reversibility:
+          reversibilityVerdict.applicable ? reversibilityVerdict.level.name : null,
+      // 批量类工具必须说清"打到几台机器"（§8.2/E-2）：只说"这条命令"会让
+      // 用户以为影响面是一台，实际是 N 台 —— 风险没有乘起来。
+      confirmContext: _confirmHostContext(args),
     );
     onEvent?.call(toolCommandEvent);
 
-    // 破坏性工具（如 local_file_delete）默认必须用户确认后才执行。
+    // 需要确认的工具（如 local_file_delete）默认必须用户确认后才执行。
     // 全自动档跳过确认；与危险命令共用 _confirmCompleter / 超时策略 / 取消路径，
     // 不另造一套等待机制。
-    if (tool.kind == ToolKind.destructive &&
-        destructiveToolNeedsConfirm(_permissionMode)) {
+    //
+    // 判据统一走 [toolNeedsConfirm]（优化方案 §5.3），它同时考虑能力矩阵
+    // 的 `requiresConfirm` 与 `reversibility`：
+    //   - 不再只看 `kind == destructive`（MCP 服务端自报 false 可绕开）
+    //   - auto 档只对"能完整回滚"的操作免确认，不可逆的仍要问
+    if (toolNeedsConfirm(tool.capabilities, _permissionMode)) {
       final approved = await _confirmToolExecution(toolName, toolUiDisplay);
       // R1: await 之后先做代际检查，再决定后续状态写入
       if (myGeneration != _currentTaskGeneration) return false;

@@ -491,6 +491,9 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
   ) {
     final config = runtime.config;
     final exposed = McpManager.instance.isToolExposed(config, tool);
+    // 未获用户授权时，三档标签全部来自服务端自报、且本地不采信。
+    // 加"自报"前缀，避免用户把"服务器自称只读"读成"已验证只读"。
+    final trusted = config.trustAnnotations;
     final color = tool.readOnly
         ? tc.ok
         : tool.destructive
@@ -535,6 +538,10 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
                       ),
                     ),
                     const SizedBox(width: 6),
+                    if (!trusted) ...[
+                      _pill(UiText.t('自报', 'claimed'), tc.textMuted, tc),
+                      const SizedBox(width: 4),
+                    ],
                     _pill(label, color, tc),
                   ],
                 ),
@@ -1010,6 +1017,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
   late bool _oauth;
   late bool _exposeResources;
   late bool _exposePrompts;
+  late bool _trustAnnotations;
   String? _error;
 
   @override
@@ -1039,6 +1047,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
     _oauth = c.oauth;
     _exposeResources = c.exposeResources;
     _exposePrompts = c.exposePrompts;
+    _trustAnnotations = c.trustAnnotations;
   }
 
   @override
@@ -1179,7 +1188,30 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                         if (value != null) setState(() => _exposure = value);
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    _switchRow(
+                      UiText.t('信任该服务器的工具注解', 'Trust tool annotations from this server'),
+                      _trustAnnotations,
+                      (v) => setState(() => _trustAnnotations = v),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 2, bottom: 6),
+                      child: Text(
+                        UiText.t(
+                          '开启后，该服务器自报为「只读」的工具可在只读模式下使用，'
+                          '自报为「非破坏性」的工具不再逐次确认。这些注解由服务器自己声明，'
+                          '本地无法验证——开启即表示你信任该服务器的提供方。'
+                          '自报为「破坏性」的工具仍然每次确认。',
+                          'When enabled, tools the server reports as read-only become usable in '
+                          'read-only mode, and tools it reports as non-destructive run without '
+                          'per-call confirmation. These annotations are declared by the server '
+                          'itself and cannot be verified locally — enabling means you trust its '
+                          'provider. Tools it reports as destructive are still confirmed.',
+                        ),
+                        style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     _switchRow(UiText.t('启用服务器', 'Enable server'), _enabled, (v) => setState(() => _enabled = v)),
                     _switchRow(UiText.t('应用启动时自动连接', 'Auto-connect on app start'), _autoConnect, (v) => setState(() => _autoConnect = v)),
                     _switchRow(UiText.t('允许 Agent 使用资源', 'Allow the Agent to use resources'), _exposeResources, (v) => setState(() => _exposeResources = v)),
@@ -1362,6 +1394,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
       maxTools: maxTools,
       exposeResources: _exposeResources,
       exposePrompts: _exposePrompts,
+      trustAnnotations: _trustAnnotations,
     );
     Navigator.pop(context, config);
   }

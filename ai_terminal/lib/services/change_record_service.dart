@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import '../core/command_profile.dart';
 import '../core/safety_guard.dart';
 import '../models/change_record.dart';
 import 'command_executor.dart';
@@ -82,6 +83,17 @@ class ChangeRecordService {
   }
 
   /// 根据 SafetyGuard 规则推断变更类型
+  ///
+  /// **两段式**（优化方案 §4.4）：
+  /// 1. 既有正则优先 —— 它们的输出被单测与 UI 分类依赖，改口径会漂移
+  /// 2. 正则没识别出来的，用 [CommandAnalyzer] 的结构化特征兜底
+  ///
+  /// 旧实现只有第 1 段，识别不出就直接归 `other`。于是下面这些真实变更
+  /// 全部被当成"其他"—— 既不进台账、也不出现在风险说明里：
+  ///   - `env rm -rf /`（`_stripSudo` 剥不掉 env）
+  ///   - `curl … | sh`
+  ///   - `find … -delete`
+  ///   - `grep … | xargs rm`
   static ChangeType inferType(String command) {
     final c = _stripSudo(command);
     if (_installRegex.hasMatch(c)) return ChangeType.install;
@@ -96,6 +108,13 @@ class ChangeRecordService {
     if (_fileOpRegex.hasMatch(c) || _redirectRegex.hasMatch(c)) {
       return ChangeType.fileOperation;
     }
+
+    // 兜底：结构化特征。注意 `changesService` 落到 other —— 已知它在改服务，
+    // 但不知道是 start 还是 stop，用 other 的"请确认影响范围"比猜一个准。
+    final profile = CommandAnalyzer.analyze(command);
+    if (profile.changesPackages) return ChangeType.install;
+    if (profile.changesPermission) return ChangeType.permission;
+    if (profile.writesFs || profile.bulkDeletes) return ChangeType.fileOperation;
     return ChangeType.other;
   }
 
@@ -205,6 +224,20 @@ class ChangeRecordService {
   static List<ChangeRecord> getAllHistory({int limit = 200}) {
     final all = ChangeRecordsDao.cachedAll;
     return all.take(limit).toList();
+  }
+
+  /// 取"一次任务"的全部变更，按**执行顺序**返回。
+  ///
+  /// 必须绕过界面的筛选条件：台账页可能正开着"只看可回滚"或"只看某主机"，
+  /// 用那张过滤后的列表分组会出两种错 —— 按钮上的步数偏小；按主机筛过之后
+  /// "回滚本任务"只回滚了那一台，用户却以为整个任务都撤干净了。
+  static List<ChangeRecord> getTaskSteps(String conversationId) {
+    if (conversationId.isEmpty) return const [];
+    final all = ChangeRecordsDao.cachedAll
+        .where((r) => r.conversationId == conversationId)
+        .toList();
+    // cachedAll 是时间倒序（新→旧），翻成执行顺序（旧→新）
+    return all.reversed.toList(growable: false);
   }
 
   /// 执行回滚

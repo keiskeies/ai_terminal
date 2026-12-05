@@ -33,8 +33,7 @@ Dio createSearchDio({
   return dio;
 }
 
-String? _parseProxy(String? raw) {
-  final trimmed = raw?.trim() ?? '';
+String? _parseProxy(String? raw) {  final trimmed = raw?.trim() ?? '';
   if (trimmed.isEmpty) return null;
   final withScheme =
       trimmed.contains('://') ? trimmed : 'http://$trimmed';
@@ -44,4 +43,18 @@ String? _parseProxy(String? raw) {
   if (uri.userInfo.isNotEmpty) return null;
   final port = uri.hasPort ? uri.port : 80;
   return '${uri.host}:$port';
+}
+
+/// 解析主机名的全部 IP，供 `fetch_url` 做 SSRF 网段校验。
+///
+/// 失败/超时返回空列表：调用方此时无法判断归属，交由请求本身失败，
+/// 不会因为解析失败而放行一个内网地址（内网地址多为字面量，已在字面校验拦截）。
+Future<List<String>> resolveHostIps(String host) async {
+  try {
+    final addresses =
+        await InternetAddress.lookup(host).timeout(const Duration(seconds: 3));
+    return addresses.map((a) => a.address).toList(growable: false);
+  } catch (_) {
+    return const <String>[];
+  }
 }

@@ -1,7 +1,10 @@
+import '../core/command_profile.dart';
 import '../core/safety_guard.dart';
 import '../core/ui_text.dart';
 import '../models/change_record.dart';
 import '../services/change_record_service.dart';
+import '../services/reversibility.dart';
+import '../services/tool_capabilities.dart';
 
 /// 面向用户的危险命令影响说明
 class RiskExplanation {
@@ -16,19 +19,46 @@ class RiskExplanation {
   /// [rollbackCommand] 会显示一条并不存在的 shell 命令。
   final String? restoreHint;
 
+  /// 可逆性判定（§6）。null 表示这条说明没有做判定（例如未登记的工具）。
+  ///
+  /// 与 [canRollback] 的区别：`canRollback` 只说"有没有一条回滚命令"，
+  /// 而这里回答"改完还能不能回到原样" —— 两件事，别混用。
+  final ReversibilityVerdict? reversibility;
+
   const RiskExplanation({
     required this.impact,
     this.reason,
     this.rollbackCommand,
     this.canRollback = false,
     this.restoreHint,
+    this.reversibility,
   });
 }
 
 class RiskExplainer {
   /// 是否属于会改变服务器状态的命令（不含纯查询）
+  ///
+  /// 不能用 `inferType(command) != ChangeType.other`：`inferType` 加了结构化
+  /// 兜底后，`changesService`（不知道是 start 还是 stop）会落到 `other` ——
+  /// 说"other = 不变更"就不再成立，`env rm -rf /` 会被误判为只读。
+  /// 改为直接读剖析层的 [CommandProfile.isMutating]。
   static bool isMutating(String command) =>
-      ChangeRecordService.inferType(command) != ChangeType.other;
+      CommandAnalyzer.analyze(command).isMutating;
+
+  /// 命令块是否需要在界面上展示影响说明。
+  ///
+  /// 加可逆性这一条的原因：`./deploy.sh --apply` 这类**未知程序**没有可见的
+  /// 变更特征（`isMutating == false`），但它的可逆性判不出来。只看 `isMutating`
+  /// 会让这种命令一块说明都没有 —— 用户看到一个"无害"的绿色块，实际是个黑盒。
+  /// 是否需要给这条命令渲染影响面板。
+  ///
+  /// **只接受 shell 命令**。工具调用的展示串（`local_file_read\n  path: …`）
+  /// 不是 shell 语法：交给剖析器只会得到"未知程序 → 不确定"，于是每次只读
+  /// 工具调用都挂一块风险面板。工具块该看自己的快照（见 `AgentCommandBlock`）。
+  static bool needsImpactPanel(String command) {
+    if (isMutating(command)) return true;
+    return ReversibilityAssessor.forCommand(command).applicable;
+  }
 
   static RiskExplanation explain(String command) {
     final level = SafetyGuard.check(command);
@@ -39,6 +69,9 @@ class RiskExplainer {
       reason: SafetyGuard.getReason(command) ?? SafetyGuard.getTip(level),
       rollbackCommand: rollback,
       canRollback: rollback != null && rollback.trim().isNotEmpty,
+      // 可逆性独立判定，不从 rollback 命令反推：有回滚命令 ≠ 能回到原样
+      // （`systemctl restart` 有 `systemctl stop`，但那不等于还原）。
+      reversibility: ReversibilityAssessor.forCommand(command),
     );
   }
 
@@ -50,7 +83,14 @@ class RiskExplainer {
   ///
   /// 影响与还原两句成对维护：只读工具说"无需回滚"、有台账的说"可还原"、
   /// 没备份的（sftp/file_sync）必须承认"不自动备份"——多报安全性比不报更糟。
-  static RiskExplanation explainTool(String toolName) {
+  ///
+  /// [caps] / [command] 由调用方（引擎、确认卡）传入：能力矩阵是工具类自己
+  /// 声明的，这里拿不到工具实例，也不该按名字再猜一遍（那会变成两份真源）。
+  static RiskExplanation explainTool(String toolName,
+      {ToolCapabilities? caps, String? command}) {
+    final verdict = caps == null
+        ? null
+        : ReversibilityAssessor.forTool(caps, command: command);
     final entry = _toolImpacts[toolName];
     if (entry == null) {
       // 兜底不给"服务器/本机"结论：说错机器比说得不具体更危险
@@ -58,6 +98,7 @@ class RiskExplainer {
         impact: UiText.t('执行工具调用，可能改动当前会话之外的状态',
             'Runs a tool call; may change state outside the current session'),
         canRollback: false,
+        reversibility: verdict,
       );
     }
     final isZh = UiText.zh;
@@ -65,6 +106,7 @@ class RiskExplainer {
       impact: entry.impactFor(isZh),
       canRollback: false,
       restoreHint: entry.restoreHintFor(isZh),
+      reversibility: verdict,
     );
   }
 

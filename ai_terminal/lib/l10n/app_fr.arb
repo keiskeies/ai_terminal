@@ -4207,7 +4207,7 @@
     }
   },
   "agentUiPermDescAsk": "Les modifications et les commandes à haut risque vous seront demandées en premier",
-  "agentUiPermDescAuto": "Les modifications ordinaires seront exécutées automatiquement, les commandes à haut risque vous demanderont toujours",
+  "agentUiPermDescAuto": "Les modifications ordinaires s'exécutent automatiquement, mais les écrasements, les actions par lots et les opérations risquées ou irréversibles demandent toujours confirmation",
   "agentUiPermDescFullAuto": "Les commandes à haut risque seront également exécutées automatiquement ; la période d'interdiction du réseau et les restrictions sur les fichiers sensibles sont toujours en vigueur",
   "agentUiPermDescReadOnly": "Seules les commandes en lecture seule sont autorisées, toute modification sera rejetée",
   "agentUiPermLabelAsk": "Demander",

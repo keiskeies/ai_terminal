@@ -261,6 +261,8 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         executed: false,
         riskLevel: e.riskLevel,
         permissionDecision: e.permissionDecision,
+        reversibility: e.reversibility,
+        confirmContext: e.confirmContext,
         onExecute: widget.onExecuteCommand,
         onConfirm: widget.onConfirmCommand,
         onReject: widget.onRejectCommand,

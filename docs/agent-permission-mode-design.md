@@ -20,16 +20,22 @@
 
 ## 2. 四档语义（用户已确认）
 
-| 模式 | safe | info | warn | blocked | 破坏性工具 |
+| 模式 | safe | info | warn | blocked | 工具类写操作 |
 |---|---|---|---|---|---|
 | 只读 readOnly | 执行 | 拒绝 | 拒绝 | 拒绝 | 拒绝 |
 | 询问 ask（默认） | 执行 | 执行 | 确认 | 确认 | 确认 |
-| 自动 auto | 执行 | 执行 | 自动执行 | 确认 | 确认 |
+| 自动 auto | 执行 | 执行 | 自动执行 | 确认 | 仅可完整还原的放行 |
 | 全自动 fullAuto | 执行 | 执行 | 自动执行 | 自动执行 | 自动执行 |
 
 - `blocked` 在询问/自动下进入与 `warn` 相同的确认通道（内联“确认执行 / 取消”），
   超时仍为 10 分钟自动拒绝。
-- 全自动是唯一跳过确认的档位，切换时弹一次警告；不提供“记住全自动”的默认。
+- **自动档的工具层判据（v1.6 起）**：命令走 `SafetyLevel`（`warn` 放行、`blocked`
+  询问），工具走可逆性（`Reversibility.full` 静默，其余询问）。因此 `sftp_upload`
+  （覆盖且不备份）、`exec_batch`（一次打 N 台）、MCP 外部工具在自动档下都会弹窗——
+  这两层判据不同，界面文案必须同时写"高危"和"不可还原"，只写一条就是虚假承诺
+  （14 种语言已在 `agentUiPermDescAuto` 同步）。实现见 `permission_policy.dart`
+  的 `toolNeedsConfirm`。
+- 全自动是唯一**对所有操作**跳过确认的档位，切换时弹一次警告；不提供“记住全自动”的默认。
 - **不改变**：封网期（`ChangeWindowService`）、路径安全（`SafetyGuard.checkPath`）、
   敏感文件读取限制。权限模式只决定“命令/工具是否执行、是否先问用户”。
 - 手动点击命令卡片上的播放按钮（`_executeLineDirectly`）仍是用户主动操作，不读权限模式；
@@ -99,7 +105,9 @@ System prompt 增加【执行权限】段，明确当前档位下哪些命令会
 纯函数测试（新增 `test/permission_mode_test.dart`）：
 
 - 4 档 × 4 风险级 = 16 个 `decideCommand` 断言；
-- 破坏性工具确认矩阵（只读/询问/自动=true，全自动=false）；
+- 工具确认矩阵：`destructiveToolNeedsConfirm`（旧判据，只读/询问/自动=true，全自动=false）
+  与 `toolNeedsConfirm`（现行判据，自动档按 `Reversibility.full` 放行）两组断言，
+  后者在 `test/tool_capabilities_test.dart`；
 - `/permission` 参数解析（中英文、大小写、未知值）；
 - `/plan` 还原规则：原模式非只读且未被用户改动才还原；原模式就是只读不重复设置；
   用户任务期间改成别的模块不覆盖。

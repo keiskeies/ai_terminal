@@ -7,6 +7,7 @@ import '../core/ssh_algorithms.dart';
 import '../core/ui_text.dart';
 import '../utils/exit_marker_scanner.dart';
 import '../utils/output_processor.dart';
+import '../utils/shell_quote.dart';
 import '../utils/tail_text_buffer.dart';
 import '../utils/terminal_charset.dart';
 import 'command_executor.dart';
@@ -695,9 +696,12 @@ class SSHService implements CommandExecutor {
     //    shell 会立即返回错误，**后续的文件内容会被 shell 当作命令执行**
     //    （如 `[base]` 被当数组语法、`name=foo bar` 被当变量赋值+命令）。
     //    因此必须先用 `test -w` 验证可写，无权限直接返回失败，不发任何内容。
-    final escapedPath = path.replaceAll("'", "'\\''");
+    // 引号规则统一走 ShellQuote：原来这里有手写的
+    // `path.replaceAll("'", "'\\''")`，与另外两处（local_terminal_service、
+    // agent_tool）各写一遍，规则一改就漏。输出与手写版逐字节相同。
+    final escapedPath = ShellQuote.singleQuote(path);
     final parentDir = _posixDirname(path);
-    final escapedParent = parentDir.replaceAll("'", "'\\''");
+    final escapedParent = ShellQuote.singleQuote(parentDir);
 
     if (useSudo) {
       // sudo 模式：验证 sudo 可用且不需要密码（NOPASSWD 或已缓存）

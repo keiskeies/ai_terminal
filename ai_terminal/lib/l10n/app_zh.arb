@@ -2715,7 +2715,7 @@
       }
     }
   },
-  "ut_21239ba62c": "🔒 只读模式已开启，此工具被拒绝执行: `{toolName}`",
+  "ut_21239ba62c": "🔒 只读模式已开启，`{toolName}` 未被执行。变更类、联网类与外部（MCP）工具都不在只读档放行；如需使用请切换权限档，外部服务器工具还需在设置中开启「信任该服务器的工具注解」。",
   "@ut_21239ba62c": {
     "placeholders": {
       "toolName": {
@@ -4245,9 +4245,9 @@
     }
   },
   "agentUiPermDescAsk": "修改类与高危命令都先询问你",
-  "agentUiPermDescAuto": "普通修改自动执行，高危命令仍会询问",
+  "agentUiPermDescAuto": "普通修改自动执行；覆盖、批量、高危与不可还原的操作仍会询问",
   "agentUiPermDescFullAuto": "高危命令也自动执行；封网期与敏感文件限制仍生效",
-  "agentUiPermDescReadOnly": "只允许只读命令，任何修改都会被拒绝",
+  "agentUiPermDescReadOnly": "只允许本地只读操作；联网、外部工具与变更操作都会被拒绝",
   "agentUiPermLabelAsk": "询问",
   "agentUiPermLabelAuto": "自动",
   "agentUiPermLabelFullAuto": "全自动",

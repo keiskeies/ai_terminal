@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'package:dio/dio.dart';
 import 'agent_tool.dart';
 import 'command_executor.dart';
@@ -6,6 +7,7 @@ import 'web_search_config.dart';
 import 'web_search_http.dart';
 import 'web_search_service.dart';
 import '../core/ui_text.dart';
+import '../core/url_guard.dart';
 import '../utils/tool_args_parser.dart';
 import '../core/l10n_holder.dart';
 
@@ -157,6 +159,17 @@ class FetchUrlTool extends AgentTool {
   /// 默认正文字符上限（R8：无界缓冲必须有 cap）
   static const int _defaultMaxChars = 20000;
 
+  /// 仅测试用：替换内部构建的 Dio，以便用 MockAdapter 驱动重定向 /
+  /// 超大响应 / 非文本响应等分支。生产代码不传（处处为 null）。
+  final Dio Function()? _dioFactoryOverride;
+
+  FetchUrlTool({Dio Function()? dioFactory})
+      : _dioFactoryOverride = dioFactory;
+
+  /// 响应体字节硬上限。字符 cap 只作用于解析后正文，
+  /// 无法阻止 `ResponseType.plain` 把整个响应读进内存，因此另设字节闸门。
+  static const int _maxDownloadBytes = 2 * 1024 * 1024;
+
   /// 单次请求超时下限（毫秒）
   /// 网页抓取通常比搜索 API 慢，取全局配置与 20s 的较大值
   static const int _minTimeoutMs = 20000;
@@ -207,8 +220,11 @@ class FetchUrlTool extends AgentTool {
     if (url.isEmpty) {
       return ToolResult.failure('参数缺失: url 为必填项');
     }
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      return ToolResult.failure('参数错误: url 必须以 http:// 或 https:// 开头');
+
+    // SSRF 防护（审查 P1）：协议、主机名黑名单、IP 字面量归属
+    final guard = UrlGuard.check(url);
+    if (!guard.allowed) {
+      return ToolResult.failure('参数错误: ${guard.reason}');
     }
 
     final cap = maxChars > 0 ? maxChars : _defaultMaxChars;
@@ -230,27 +246,122 @@ class FetchUrlTool extends AgentTool {
       });
     }
 
+    // DNS 解析后的实际 IP 也必须校验：`0x7f.1`、十进制 IP、内网 DNS 记录
+    // 都不是 IP 字面量，字面校验拦不住，只能看解析结果。
+    final resolvedIps = await resolveHostIps(guard.uri!.host);
+    final resolvedReason = UrlGuard.checkResolvedIps(resolvedIps);
+    if (resolvedReason != null) {
+      await sub?.cancel();
+      return ToolResult.failure(
+          '拒绝抓取: 主机 ${guard.uri!.host} 解析到受限地址（$resolvedReason）');
+    }
+
     // 超时：取全局配置与 _minTimeoutMs 的较大值；出站代理与搜索共用
-    final config = WebSearchConfig.load();
-    final timeoutMs =
-        config.backendTimeoutMs.clamp(_minTimeoutMs, 120000);
-    final dio = createSearchDio(
-      timeout: Duration(milliseconds: timeoutMs),
-      proxy: config.proxy,
-      headers: {
-        'User-Agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      },
-    );
+    //
+    // [_dioFactoryOverride] 仅测试用：重定向链、字节闸门、内容类型这些分支
+    // 必须靠可控的假响应才能覆盖，否则只能靠线上碰运气。
+    final Dio dio;
+    if (_dioFactoryOverride != null) {
+      dio = _dioFactoryOverride();
+    } else {
+      final config = WebSearchConfig.load();
+      final timeoutMs =
+          config.backendTimeoutMs.clamp(_minTimeoutMs, 120000);
+      dio = createSearchDio(
+        timeout: Duration(milliseconds: timeoutMs),
+        proxy: config.proxy,
+        headers: {
+          'User-Agent':
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+      );
+    }
 
     try {
-      final resp = await dio.get<String>(
-        url,
-        options: Options(responseType: ResponseType.plain),
-        cancelToken: dioCancel,
-      );
-      final html = resp.data ?? '';
+      // 逐跳跟随重定向：每一跳都重新做 URL 与 DNS 校验。
+      // Dio 默认自动跟 5 跳且不校验目标，首跳合法、跳转进内网即可绕过。
+      var target = guard.uri!;
+      Response<ResponseBody>? resp;
+      var tooManyRedirects = false;
+
+      for (var hop = 0; hop <= UrlGuard.maxRedirects; hop++) {
+        resp = await dio.get<ResponseBody>(
+          target.toString(),
+          options: Options(
+            responseType: ResponseType.stream,
+            followRedirects: false,
+            validateStatus: (_) => true,
+          ),
+          cancelToken: dioCancel,
+        );
+
+        final status = resp.statusCode ?? 0;
+        final location = resp.headers.value('Location');
+        final isRedirect = status >= 300 && status < 400 && location != null;
+        if (!isRedirect) break;
+
+        if (hop == UrlGuard.maxRedirects) {
+          tooManyRedirects = true;
+          break;
+        }
+
+        // 3xx 的响应体不再使用：立即取消订阅，避免流式连接悬空泄漏
+        try {
+          await resp.data?.stream
+              .listen((_) {}, cancelOnError: true)
+              .cancel();
+        } catch (_) {
+          // 取消失败不影响后续跳转
+        }
+
+        final next = target.resolve(location);
+        final nextGuard = UrlGuard.check(next.toString());
+        if (!nextGuard.allowed) {
+          return ToolResult.failure('拒绝跟随重定向: ${nextGuard.reason}');
+        }
+        final nextIps = await resolveHostIps(nextGuard.uri!.host);
+        final nextIpReason = UrlGuard.checkResolvedIps(nextIps);
+        if (nextIpReason != null) {
+          return ToolResult.failure(
+              '拒绝跟随重定向: 主机 ${nextGuard.uri!.host} 解析到受限地址（$nextIpReason）');
+        }
+        target = nextGuard.uri!;
+      }
+
+      if (resp == null) {
+        return ToolResult.failure('抓取失败: 未获得响应');
+      }
+      if (tooManyRedirects) {
+        return ToolResult.failure(
+            '重定向次数超过上限（${UrlGuard.maxRedirects} 次）：请直接提供最终地址');
+      }
+
+      final statusCode = resp.statusCode ?? 0;
+      if (statusCode == 404) {
+        return ToolResult.failure('URL 不存在 (HTTP 404)：请确认链接是否正确');
+      }
+      if (statusCode == 403) {
+        return ToolResult.failure('目标站点拒绝访问 (HTTP 403)：可能需要登录或有反爬机制');
+      }
+      if (statusCode >= 400) {
+        return ToolResult.failure('抓取失败: 目标返回 HTTP $statusCode');
+      }
+
+      final contentType =
+          (resp.headers.value('Content-Type') ?? '').toLowerCase();
+      if (!_isTextualContent(contentType)) {
+        return ToolResult.failure(
+            '拒绝抓取: 响应类型 "$contentType" 不是文本页面（仅支持 HTML/XML/JSON/纯文本）');
+      }
+
+      final body = resp.data;
+      if (body == null) {
+        return ToolResult.failure('抓取失败: 响应体为空');
+      }
+
+      // 字节级上限：字符 cap 只作用于解析后的正文，管不住超大响应体。
+      final html = await _readBodyCapped(body, _maxDownloadBytes);
       if (html.isEmpty) {
         return ToolResult.success(UiText.t('抓取成功，但页面内容为空。', 'Fetched successfully, but the page content is empty.'));
       }
@@ -265,7 +376,7 @@ class FetchUrlTool extends AgentTool {
         buffer.writeln(L10n.str.ut_571ec497a6(title));
         buffer.writeln();
       }
-      buffer.writeln('URL: $url');
+      buffer.writeln('URL: $target');
       buffer.writeln();
       buffer.writeln('正文:');
       // R8: 应用 cap；保留头部（已在类文档说明偏离原因）
@@ -300,6 +411,41 @@ class FetchUrlTool extends AgentTool {
       dio.close();
       await sub?.cancel();
     }
+  }
+
+  /// 只接受文本类响应；二进制/压缩包/媒体文件直接拒绝，
+  /// 避免把大块二进制读进内存再当成"正文"解析。
+  bool _isTextualContent(String contentType) {
+    if (contentType.isEmpty) return true; // 部分站点不返回，交给后续解析判断
+    return contentType.contains('text/') ||
+        contentType.contains('application/json') ||
+        contentType.contains('application/xml') ||
+        contentType.contains('application/xhtml') ||
+        contentType.contains('application/javascript');
+  }
+
+  /// 流式读取响应体，超过 [maxBytes] 立即截断并停止读取
+  Future<String> _readBodyCapped(ResponseBody body, int maxBytes) async {
+    final bytes = <int>[];
+    var truncated = false;
+
+    await for (final chunk in body.stream) {
+      final room = maxBytes - bytes.length;
+      if (room <= 0) {
+        truncated = true;
+        break;
+      }
+      if (chunk.length > room) {
+        bytes.addAll(chunk.take(room));
+        truncated = true;
+        break;
+      }
+      bytes.addAll(chunk);
+    }
+
+    final text = utf8.decode(bytes, allowMalformed: true);
+    if (!truncated) return text;
+    return '$text\n...(响应体超过 ${maxBytes ~/ 1024} KB 上限，已截断)';
   }
 
   /// 提取 `<title>` 内容

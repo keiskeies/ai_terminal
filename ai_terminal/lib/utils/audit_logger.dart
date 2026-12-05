@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../core/secret_redactor.dart';
 import '../services/daos.dart';
 
 class AuditLogEntry {
@@ -45,6 +46,10 @@ class AuditLogEntry {
 /// - 自动限制最大条数（1000 条），超过时删除最早的
 class AuditLogger {
   /// 记录命令执行（追加模式，O(1)）
+  ///
+  /// 脱敏统一在此收口（安全审查 P3）：本方法有 6 处调用点，逐点改必然漏，
+  /// 将来新增调用点也会漏。所有落盘内容一律经过 [SecretRedactor]，
+  /// 审计 UI 与 `/export` 从缓存读取，因此自动继承脱敏结果。
   static Future<void> log({
     required String hostId,
     required String command,
@@ -52,12 +57,17 @@ class AuditLogger {
     String? output,
     required bool executed,
   }) async {
+    // 注意：输出侧判定必须拿到原始 command（键名被替换后就判不出敏感命令）
+    final safeCommand = SecretRedactor.redact(command);
+    final safeOutput =
+        output == null ? null : SecretRedactor.redactOutput(command, output);
+
     try {
       await AuditLogsDao.add(
         hostId: hostId,
-        command: command,
+        command: safeCommand,
         safetyLevel: safetyLevel,
-        output: output,
+        output: safeOutput,
         executed: executed,
       );
     } catch (e) {

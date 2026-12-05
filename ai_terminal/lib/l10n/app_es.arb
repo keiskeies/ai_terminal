@@ -4207,7 +4207,7 @@
     }
   },
   "agentUiPermDescAsk": "Las modificaciones y los comandos de alto riesgo le preguntarán primero",
-  "agentUiPermDescAuto": "Las modificaciones ordinarias se ejecutarán automáticamente, los comandos de alto riesgo seguirán preguntando",
+  "agentUiPermDescAuto": "Las modificaciones ordinarias se ejecutan automáticamente, pero las sobrescrituras, las acciones por lotes y las operaciones de alto riesgo o irreversibles seguirán preguntando",
   "agentUiPermDescFullAuto": "Los comandos de alto riesgo también se ejecutarán automáticamente; el período de bloqueo de la red y las restricciones de archivos confidenciales aún están vigentes",
   "agentUiPermDescReadOnly": "Solo se permiten comandos de solo lectura, cualquier modificación será rechazada",
   "agentUiPermLabelAsk": "Preguntar",

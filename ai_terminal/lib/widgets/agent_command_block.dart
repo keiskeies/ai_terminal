@@ -7,6 +7,8 @@ import '../core/permission_policy.dart';
 import '../providers/terminal_provider.dart' as tp;
 import '../utils/agent_ui_text.dart';
 import '../utils/risk_explainer.dart';
+import '../services/tool_capabilities.dart';
+import '../core/ui_text.dart';
 import '../core/app_toast.dart';
 
 /// 统一命令块：左侧 3px 安全色条 + 命令文本 + 顶部状态标签与操作
@@ -42,6 +44,15 @@ class AgentCommandBlock extends StatelessWidget {
   /// 命令发出时的权限处置快照（execute/confirm/reject）
   final String? permissionDecision;
 
+  /// 确认上下文：「将在 N 台主机上执行 …」。null 表示单机/无影响面需要提醒。
+  final String? confirmContext;
+
+  /// 工具调用发出时的可逆性快照（full/partial/none/unknown）。
+  ///
+  /// 只有工具事件带这个值：能力矩阵在工具类里声明，渲染层拿不到工具实例。
+  /// shell 命令的可逆性由 [RiskExplainer.explain] 当场判定，不走这个字段。
+  final String? reversibility;
+
   /// 执行命令回调（点击执行按钮时触发）
   final void Function(String command, bool dangerous, tp.TerminalTab tab)?
       onExecute;
@@ -66,6 +77,8 @@ class AgentCommandBlock extends StatelessWidget {
     this.executed = false,
     this.riskLevel,
     this.permissionDecision,
+    this.reversibility,
+    this.confirmContext,
     this.onExecute,
     this.onConfirm,
     this.onReject,
@@ -301,7 +314,15 @@ class AgentCommandBlock extends StatelessWidget {
                     ),
                   ),
                 // 变更类命令的影响说明（远程场景下比命令本身更重要）
-                if (dangerous || RiskExplainer.isMutating(trimmed))
+                // 工具块的 trimmed 是展示串（`local_file_read\n  path: …`），
+                // 不是 shell 命令。把它交给命令剖析器只会得到"未知程序 →
+                // 不确定"，于是每次只读工具调用都挂一块风险面板 —— 正是
+                // 徽标注释里警告的"喊狼来了"。工具改由自己的快照决定：
+                // 要确认 / 有批量影响面 / 有可逆性结论时才显示。
+                if (dangerous ||
+                    (isTool
+                        ? _toolHasRiskContent
+                        : RiskExplainer.needsImpactPanel(trimmed)))
                   _buildRiskPanel(tc, ui, hardBlocked, trimmed,
                       requiresConfirm: requiresConfirm),
               ],
@@ -313,6 +334,14 @@ class AgentCommandBlock extends StatelessWidget {
 
     return block;
   }
+
+  /// 工具块是否有值得展示的风险内容
+  ///
+  /// 只看快照，不看命令文本：工具展示串不是 shell 语法，任何"按文本再判一次"
+  /// 的做法都会把 `local_file_read` 判成"未知程序，可能改状态"。
+  bool get _toolHasRiskContent =>
+      (confirmContext?.trim().isNotEmpty ?? false) ||
+      _parseReversibility(reversibility) != null;
 
   Widget _buildRiskPanel(
     ThemeColors tc,
@@ -326,6 +355,17 @@ class AgentCommandBlock extends StatelessWidget {
     final explanation = isTool
         ? RiskExplainer.explainTool(command.split('\n').first.trim())
         : RiskExplainer.explain(command);
+    // 可逆性徽标（§6.4）。两条来源不能混：
+    //   - 工具：事件里的快照（能力矩阵在工具类里，UI 拿不到）
+    //   - shell 命令：当场判定的结论
+    // 只读命令拿到的是 notApplicable，不能给它挂"不可回滚"——
+    // 在一屏 ls / cat 上刷红标，等真遇到不可逆时用户已经学会无视它了。
+    final Reversibility? badgeLevel = isTool
+        ? _parseReversibility(reversibility)
+        : (explanation.reversibility?.applicable == true
+            ? explanation.reversibility!.level
+            : null);
+    final manualHint = isTool ? null : explanation.reversibility?.manualHint;
     // 批准入口跟着影响说明走：两者必须在同一屏，用户是看着这段话按批准的
     final isWaitingConfirm = !executed && pendingConfirmCommand == command;
     final color = isBlocked ? tc.error : tc.warn;
@@ -341,6 +381,35 @@ class AgentCommandBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (badgeLevel != null) ...[
+            _buildReversibilityBadge(badgeLevel, tc),
+            const SizedBox(height: 5),
+          ],
+          // 影响面（§8.2/E-2）：批量工具必须把它放在影响说明**之前** ——
+          // 用户先看清"这一下会打到 5 台"，再决定要不要看下面的回滚说明。
+          if (confirmContext != null && confirmContext!.trim().isNotEmpty) ...[
+            Row(
+              children: [
+                Icon(Icons.dns_outlined, size: 11, color: color),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    confirmContext!,
+                    maxLines: isWaitingConfirm ? null : 2,
+                    overflow: isWaitingConfirm
+                        ? TextOverflow.visible
+                        : TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: fMicro,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
           Row(
             children: [
               Icon(isBlocked ? Icons.block : Icons.warning_amber,
@@ -381,13 +450,30 @@ class AgentCommandBlock extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 2),
+          if (badgeLevel == Reversibility.none && manualHint != null) ...[
+            // §6.4-3：确定不可逆时给出"至少先自己留个底"的可执行建议，
+            // 而不是只丢一句"不可回滚"就让用户自己想办法。
+            Text(
+              UiText.t('建议先手动快照：$manualHint', 'Snapshot manually first: $manualHint'),
+              maxLines: isWaitingConfirm ? null : 2,
+              overflow: isWaitingConfirm
+                  ? TextOverflow.visible
+                  : TextOverflow.ellipsis,
+              style: TextStyle(color: tc.textSub, fontSize: fMicro),
+            ),
+            const SizedBox(height: 2),
+          ],
           Text(
             explanation.restoreHint ??
                 (explanation.canRollback
                     ? ui.rollbackPrefix(explanation.rollbackCommand ?? '')
                     : ui.noRollbackSnapshot),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            // 等待确认时**不截断**：用户正在读这段话决定要不要批准，
+            // 把"回滚不了"截成省略号等于在最关键的决策点上隐藏信息。
+            // 非确认态（已执行的记录）仍截断，避免长命令撑高时间线。
+            maxLines: isWaitingConfirm ? null : 2,
+            overflow:
+                isWaitingConfirm ? TextOverflow.visible : TextOverflow.ellipsis,
             style: TextStyle(
               color:
                   explanation.canRollback || explanation.restoreHint != null
@@ -404,6 +490,66 @@ class AgentCommandBlock extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// 可逆性徽标：固定位置、固定四档文案（§6.4-1）
+  ///
+  /// `unknown` 必须和 `none` 长得不一样。把"我们不知道"渲染成"不可回滚"，
+  /// 用户会以为边界是清楚的；宁可写"无法判定"，也不给假确定性。
+  Widget _buildReversibilityBadge(Reversibility level, ThemeColors tc) {
+    late final String label;
+    late final IconData icon;
+    late final Color color;
+    switch (level) {
+      case Reversibility.full:
+        label = UiText.t('可完整回滚', 'Fully restorable');
+        icon = Icons.history;
+        color = tc.ok;
+      case Reversibility.partial:
+        label = UiText.t('可部分恢复', 'Partially restorable');
+        icon = Icons.help_outline;
+        color = tc.warn;
+      case Reversibility.none:
+        label = UiText.t('不可回滚', 'Not reversible');
+        icon = Icons.report_gmailerrorred;
+        color = tc.error;
+      case Reversibility.unknown:
+        label = UiText.t('无法判定', 'Restorability unknown');
+        icon = Icons.question_mark;
+        color = tc.textSub;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(rSmall),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: fMicro,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 解析事件里存的可逆性快照。无法识别时返回 null（宁可不显示，也不猜）。
+  static Reversibility? _parseReversibility(String? name) {
+    if (name == null) return null;
+    for (final level in Reversibility.values) {
+      if (level.name == name) return level;
+    }
+    return null;
   }
 
   /// 复制按钮

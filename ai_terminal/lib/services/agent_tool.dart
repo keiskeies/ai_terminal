@@ -9,12 +9,14 @@ import 'ssh_service.dart';
 import 'local_terminal_service.dart';
 import 'file_sync_service.dart';
 import 'multi_host_executor.dart';
+import 'tool_capabilities.dart';
 import 'agent_host_registry.dart';
 import '../core/l10n_holder.dart';
 import '../core/ui_text.dart';
 import '../models/host_execution_result.dart';
 import '../utils/line_diff.dart';
 import '../utils/local_file_ops.dart';
+import '../utils/shell_quote.dart';
 import '../utils/tool_args_parser.dart';
 import 'local_file_tools.dart';
 import 'local_exec_tool.dart';
@@ -179,12 +181,41 @@ abstract class AgentTool {
   /// 授权弹窗可能停留很久，期间任务被取消/暂停时不能继续产生本机副作用。
   bool Function()? isTaskActive;
 
-  /// 只读工具（kind == read）
-  bool get isReadOnly => kind == ToolKind.read;
+  /// 能力矩阵 —— 权限判定的**唯一事实来源**。
+  ///
+  /// 四个正交问题（只读档放行 / 是否确认 / 是否补记文件台账 / 可逆性）
+  /// 各自独立回答。默认值集中在 [ToolCapabilities.forKind]，工具按需覆写。
+  ///
+  /// 历史：这三个问题原先各由一个 getter 从 [kind] 推导，而推导公式按
+  /// "越来越危险"的单轴写成。`orchestration` 一加进来就掉进最宽松的分支
+  /// （不确认、不记台账），加之外部执行器不拦 blocked 命令，`exec_batch`
+  /// 成了完整绕过通道（优化方案 N1）。
+  ToolCapabilities get capabilities => ToolCapabilities.forKind(kind);
 
-  /// 会产生变更、需要进台账与回滚的工具
-  bool get recordsChanges =>
-      kind == ToolKind.write || kind == ToolKind.destructive;
+  /// 只读权限档下是否放行该工具。
+  ///
+  /// 由 [ToolCapabilities.blocksInReadOnly] 派生。外部（MCP）工具的 [kind]
+  /// 必须固定为非 read（否则 [mcpDescriptor] 派生的注解会对外谎报
+  /// `readOnlyHint`），但"用户在只读档放行某个自报只读的外部工具"又是真实
+  /// 需求，因此 [McpToolAdapter] 会覆写 [capabilities] 而不是改 [kind]。
+  bool get isReadOnly => !capabilities.blocksInReadOnly;
+
+  /// 只读权限档下是否放行（保留给旧调用点，与 [isReadOnly] 同义）
+  bool get readOnlyModeAllowed => isReadOnly;
+
+  /// 执行前是否必须先经用户确认（再由权限档位决定要不要真的问）。
+  ///
+  /// 注意：`write` 与 `orchestration` 由 false 变为 true（优化方案 N1/N2）。
+  /// 前者修"`broadcast_upload` 静默覆盖 N 台且不备份"，后者修"`exec_batch`
+  /// 在多台机静默执行任意命令"。
+  bool get requiresConfirmBeforeRun => capabilities.requiresConfirm;
+
+  /// 是否由引擎补记**文件类**变更台账。
+  ///
+  /// 语义是"这个工具是文件变更工具"，不是"这个工具会产生变更" ——
+  /// `orchestration` 因此保持 false（它的台账由 [MultiHostExecutor] 逐台写），
+  /// 否则 `exec_batch` 会被记成"在 local 上改了一个文件"。
+  bool get recordsChanges => capabilities.recordsChange;
 
   /// MCP tool 描述符。
   ///
@@ -338,6 +369,11 @@ class SftpUploadTool extends AgentTool {
   @override
   String get name => 'sftp_upload';
 
+  /// 上传会覆盖同名远程文件且不备份 —— 明确不可回滚，不能假装有兜底
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.none);
+
   @override
   ToolKind get kind => ToolKind.write;
 
@@ -473,6 +509,11 @@ class SftpUploadTool extends AgentTool {
 class SftpDownloadTool extends AgentTool {
   @override
   String get name => 'sftp_download';
+
+  /// 下载会覆盖同名本地文件且不备份
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.none);
 
   @override
   ToolKind get kind => ToolKind.write;
@@ -818,6 +859,11 @@ class FileSyncTool extends AgentTool {
   @override
   String get name => 'file_sync';
 
+  /// 持续同步：停掉同步后可以人工还原，但不是原样回滚
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.partial);
+
   @override
   ToolKind get kind => ToolKind.write;
 
@@ -1142,6 +1188,11 @@ class UploadToTool extends AgentTool {
   @override
   String get name => 'upload_to';
 
+  /// 上传会覆盖同名远程文件且不备份
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.none);
+
   @override
   ToolKind get kind => ToolKind.write;
 
@@ -1265,6 +1316,11 @@ class BroadcastUploadTool extends AgentTool {
 
   @override
   String get name => 'broadcast_upload';
+
+  /// 向多台主机广播上传，每台都可能被覆盖且不备份
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.none);
 
   @override
   ToolKind get kind => ToolKind.write;
@@ -1453,15 +1509,15 @@ class MultiGrepTool extends AgentTool {
     }
 
     // 构造 grep 命令：支持 tail + ignoreCase
-    final safePattern = pattern.replaceAll("'", "'\\''");
+    final safePattern = ShellQuote.singleQuote(pattern);
     final grepFlags = ignoreCase ? '-iE' : '-E';
     final fileList = files.split(',').map((f) => f.trim()).where((f) => f.isNotEmpty).join(' ');
     String cmd;
     if (tail.isNotEmpty) {
       final n = int.tryParse(tail) ?? 1000;
-      cmd = "tail -n $n $fileList | grep $grepFlags '$safePattern'";
+      cmd = "tail -n $n $fileList | grep $grepFlags $safePattern";
     } else {
-      cmd = "grep $grepFlags '$safePattern' $fileList";
+      cmd = "grep $grepFlags $safePattern $fileList";
     }
 
     final results = <String>[];
@@ -1797,6 +1853,11 @@ class CertMonitorTool extends AgentTool {
 class FileWriteTool extends AgentTool {
   @override
   String get name => 'file_write';
+
+  /// 覆盖前自动备份，可从变更台账放回原路径
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.full);
 
   @override
   ToolKind get kind => ToolKind.write;
@@ -2217,6 +2278,11 @@ class FileWriteTool extends AgentTool {
 class FilePatchTool extends AgentTool {
   @override
   String get name => 'file_patch';
+
+  /// 覆盖前自动备份，可从变更台账放回原路径
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.full);
 
   @override
   ToolKind get kind => ToolKind.write;
@@ -2643,13 +2709,22 @@ class ProvidePasswordTool extends AgentTool {
   @override
   String get name => 'provide_password';
 
+  /// 只在有用户确认的前提下写本机加密凭据库，可在主机设置里清除。
+  ///
+  /// `recordsChange: false` —— 特权密码是本机凭据，不是主机上的文件变更。
+  /// 进变更台账既没有回滚意义，又会在审计列表里多出一条敏感记录。
+  /// 注意：这是整体覆写而非只改 reversibility，否则矩阵会按 write 默认
+  /// 推出 recordsChange=true，与下面的语义冲突（双源不一致）。
+  @override
+  ToolCapabilities get capabilities => const ToolCapabilities(
+        blocksInReadOnly: true,
+        requiresConfirm: true,
+        recordsChange: false,
+        reversibility: Reversibility.full,
+      );
+
   @override
   ToolKind get kind => ToolKind.write;
-
-  /// 特权密码是本机凭据，不是主机上的文件变更。进变更台账既没有回滚意义，
-  /// 又会在审计列表里多出一条敏感记录。
-  @override
-  bool get recordsChanges => false;
 
   @override
   String get description =>
@@ -2716,6 +2791,18 @@ class AgentToolRegistry {
     _localFileRoots = provider;
   }
 
+  /// 当前任务 id 提供者（转交给 MultiHostExecutor 记台账用）
+  ///
+  /// 编排器可能是**之后**才 enable 的，所以这里要先把 provider 存下来，
+  /// enable 时再补注入；只写 `_multiHostExecutor?.xxx = ...` 会让
+  /// "先设 provider、后开编排"这条顺序静默失效。
+  void setOperationIdProvider(String? Function()? provider) {
+    _operationIdProvider = provider;
+    _multiHostExecutor?.operationIdProvider = provider;
+  }
+
+  String? Function()? _operationIdProvider;
+
   AgentToolRegistry() {
     // 注册默认工具
     register(SftpUploadTool());
@@ -2749,6 +2836,8 @@ class AgentToolRegistry {
   void enableOrchestrator(AgentHostRegistry registry) {
     if (_multiHostExecutor != null) return; // 已启用
     _multiHostExecutor = MultiHostExecutor(registry);
+    // 补注入：provider 可能在本方法之前就被设好了
+    _multiHostExecutor!.operationIdProvider = _operationIdProvider;
     register(ExecOnTool(_multiHostExecutor!), scope: ToolScope.orchestrator);
     register(ExecBatchTool(_multiHostExecutor!), scope: ToolScope.orchestrator);
     register(CheckConnectivityTool(_multiHostExecutor!), scope: ToolScope.orchestrator);

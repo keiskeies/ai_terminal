@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'agent_tool.dart';
+import 'tool_capabilities.dart';
 import 'command_executor.dart';
 import 'local_terminal_service.dart';
 import '../core/safety_guard.dart';
@@ -453,8 +454,16 @@ class BuildProjectTool extends AgentTool {
   ToolKind get kind => ToolKind.write;
 
   @override
-  // 构建/打包改的是产物目录，不是可逐文件回滚的配置变更；台账只收文件级变更
-  bool get recordsChanges => false;
+  // 构建/打包改的是产物目录，不是可逐文件回滚的配置变更；台账只收文件级变更。
+  // 因此 recordsChange 显式置 false —— 这是整体覆写而非改单个 getter，
+  // 保证"能力矩阵是唯一事实来源"（矩阵对 write 的默认值是 true）。
+  // 产物目录清空后可重新构建，属部分可逆。
+  ToolCapabilities get capabilities => const ToolCapabilities(
+        blocksInReadOnly: true,
+        requiresConfirm: true,
+        recordsChange: false,
+        reversibility: Reversibility.partial,
+      );
 
   @override
   String get description => '在本地执行项目构建命令（如 npm run build / flutter build web / cargo build --release）。'
@@ -648,8 +657,16 @@ class PackageProjectTool extends AgentTool {
   ToolKind get kind => ToolKind.write;
 
   @override
-  // 构建/打包改的是产物目录，不是可逐文件回滚的配置变更；台账只收文件级变更
-  bool get recordsChanges => false;
+  // 构建/打包改的是产物目录，不是可逐文件回滚的配置变更；台账只收文件级变更。
+  // 因此 recordsChange 显式置 false —— 这是整体覆写而非改单个 getter，
+  // 保证"能力矩阵是唯一事实来源"（矩阵对 write 的默认值是 true）。
+  // 产物目录清空后可重新构建，属部分可逆。
+  ToolCapabilities get capabilities => const ToolCapabilities(
+        blocksInReadOnly: true,
+        requiresConfirm: true,
+        recordsChange: false,
+        reversibility: Reversibility.partial,
+      );
 
   @override
   String get description => '将构建产物目录打包为 tar.gz 或 zip，便于上传到服务器部署。'

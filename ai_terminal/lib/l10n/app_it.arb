@@ -4207,7 +4207,7 @@
     }
   },
   "agentUiPermDescAsk": "Le modifiche e i comandi ad alto rischio verranno richiesti per primi",
-  "agentUiPermDescAuto": "Le modifiche ordinarie verranno eseguite automaticamente, i comandi ad alto rischio verranno comunque richiesti",
+  "agentUiPermDescAuto": "Le modifiche ordinarie vengono eseguite automaticamente, ma sovrascritture, azioni in blocco e operazioni rischiose o irreversibili chiedono ancora conferma",
   "agentUiPermDescFullAuto": "Anche i comandi ad alto rischio verranno eseguiti automaticamente; il periodo di blackout della rete e le restrizioni sui file sensibili sono ancora in vigore",
   "agentUiPermDescReadOnly": "Sono consentiti solo comandi di sola lettura, qualsiasi modifica verrà rifiutata",
   "agentUiPermLabelAsk": "Chiedi",

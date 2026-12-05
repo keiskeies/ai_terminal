@@ -8,6 +8,7 @@ import '../utils/audit_logger.dart';
 import '../utils/local_shell.dart';
 import '../utils/tool_args_parser.dart';
 import 'agent_tool.dart';
+import 'tool_capabilities.dart';
 import 'command_executor.dart';
 import 'local_file_policy.dart';
 import '../core/l10n_holder.dart';
@@ -37,8 +38,17 @@ class LocalExecTool extends AgentTool {
   ToolKind get kind => ToolKind.destructive;
 
   /// 本机 shell 无法逐文件回滚，不能记进远程变更台账（否则回滚会打到服务器）。
+  ///
+  /// 因此 recordsChange 显式置 false —— 整体覆写而非改单个 getter，
+  /// 保证能力矩阵是唯一事实来源（矩阵对 destructive 的默认值是 true）。
+  /// 可逆性 unknown：本机命令能改什么完全取决于命令本身，本地无法判定。
   @override
-  bool get recordsChanges => false;
+  ToolCapabilities get capabilities => const ToolCapabilities(
+        blocksInReadOnly: true,
+        requiresConfirm: true,
+        recordsChange: false,
+        reversibility: Reversibility.unknown,
+      );
 
   @override
   String get description => '在**运行 App 的这台电脑**上执行本地命令（不是当前 SSH 服务器）。'
@@ -98,6 +108,47 @@ class LocalExecTool extends AgentTool {
     if (command.isEmpty) {
       return ToolResult.failure('参数缺失: command 为必填项');
     }
+
+    // ── 0. 危险等级判定（最先执行）────────────────────────────
+    //
+    // 安全审查 P2：cwd 白名单只约束"在哪个目录跑"，command 仍是任意 shell。
+    // SafetyGuard 过去在这里只写审计、不参与拦截，全部安全性压在
+    // ToolKind.destructive 的用户确认上。本机命令没有远端隔离，因此补一道
+    // 独立门控：blocked 级命令直接拒绝，且必须放在目录授权/创建之前 ——
+    // 否则一条删根命令会先弹"是否授权该目录"再被拒绝。
+    //
+    // **与 SSH 门控的已知差异（有意为之）**：
+    // SSH 侧走 decideCommand 矩阵，blocked 在全自动档是"执行"；这里连
+    // 全自动档也拒绝。理由是远端最坏情况是重装/回滚，而本机被删根就是用户
+    // 自己的机器没了，且本工具是 destructive、ask/auto 档上游本来就会弹确认，
+    // 只有全自动档缺少这层兜底。代价是全自动档下 `pkill -9 x` 这类
+    // "有正当用途但被归为 blocked"的命令在本机也会被拒 —— 若产品上更需要
+    // "与 SSH 完全一致"，应改为复用 decideCommand 并把权限档位传进来，
+    // 而不是在这里放宽。
+    final safetyLevel = SafetyGuard.check(command);
+    if (safetyLevel == SafetyLevel.blocked) {
+      final reason =
+          SafetyGuard.getReasonZh(command) ?? SafetyGuard.getTipZh(safetyLevel);
+      await AuditLogger.log(
+        hostId: localHostId,
+        command: command,
+        safetyLevel: safetyLevel.name,
+        output: '本机命令被安全策略拦截: $reason',
+        executed: false,
+      );
+      return ToolResult.failure('本机命令被安全策略拦截（${safetyLevel.name}）: $reason\n'
+          '该等级的命令不会在本机执行（全自动档同样拒绝）。'
+          '请改用更精确、可逆的操作，或请用户自行在终端中执行。');
+    }
+
+    // 审计（执行前）：即使中途崩溃或用户拒绝目录授权，也能追溯"曾发起过"
+    await AuditLogger.log(
+      hostId: localHostId,
+      command: command,
+      safetyLevel: safetyLevel.name,
+      executed: false,
+    );
+
     final rawCwd = args.getString('cwd').trim();
     if (rawCwd.isEmpty) {
       return ToolResult.failure(
@@ -182,15 +233,9 @@ class LocalExecTool extends AgentTool {
     final timeoutSeconds =
         args.getInt('timeout', defaultValue: 120).clamp(1, 600).toInt();
 
-    // ── 3. 审计（执行前）──────────────────────────────────────
-    final safetyLevel = SafetyGuard.check(command);
-    await AuditLogger.log(
-      hostId: localHostId,
-      command: command,
-      safetyLevel: safetyLevel.name,
-      executed: false,
-    );
-
+    // ── 3. 执行前提示 ─────────────────────────────────────────
+    // 危险等级判定与"执行前"审计已前移到命令解析之后（见步骤 0）：
+    // blocked 命令不能先弹出目录授权框、更不能先建目录。
     onProgress?.call(L10n.str.ut_bb63c6672a(localShellLabel(shell), _clipForProgress(command)));
 
     // ── 4. 执行 ───────────────────────────────────────────────

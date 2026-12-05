@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart' as p;
 import '../core/db_init.dart';
+import '../core/secret_redactor.dart';
 import '../models/host_config.dart';
 import '../models/ai_model_config.dart';
 import '../models/ai_endpoint.dart';
@@ -652,6 +655,17 @@ class ConversationsDao {
     return m;
   }
 
+  /// 事件 ↔ JSON（公开给测试）。
+  ///
+  /// 存在的理由不是"方便测试"，而是让"字段漏序列化"这件事可被断言：
+  /// 内存里有、库里没有，重启后同一张命令卡会从"可完整回滚 + 5 台主机"
+  /// 退化成一句普通命令 —— 历史与当时看到的不是同一件事。
+  @visibleForTesting
+  static Map<String, dynamic> eventToJson(AgentEvent e) => _eventToJson(e);
+
+  @visibleForTesting
+  static AgentEvent eventFromJson(Map<String, dynamic> j) => _eventFromJson(j);
+
   static Map<String, dynamic> _eventToJson(AgentEvent e) => {
     'id': e.id, 'type': e.type.name,
     'timestamp': e.timestamp.toIso8601String(),
@@ -664,6 +678,12 @@ class ConversationsDao {
     'finishState': e.finishState?.name,
     'hostId': e.hostId, 'toolName': e.toolName, 'riskLevel': e.riskLevel,
     'permissionDecision': e.permissionDecision,
+    // 这三个必须在库里有一份：它们决定"历史记录怎么讲述当时发生的事"。
+    // 只放在内存里，重启后同一张命令卡会从"可完整回滚 + 5 台主机"退化成
+    // 一句普通命令 —— 历史与当时看到的不是同一件事。
+    'reversibility': e.reversibility,
+    'confirmContext': e.confirmContext,
+    'noticeKind': e.noticeKind,
     'durationMs': e.durationMs, 'exitCode': e.exitCode,
     'failureKind': e.failureKind,
     'outputTotalChars': e.outputTotalChars,
@@ -703,6 +723,9 @@ class ConversationsDao {
       ..toolName = j['toolName'] as String?
       ..riskLevel = j['riskLevel'] as String?
       ..permissionDecision = j['permissionDecision'] as String?
+      ..reversibility = j['reversibility'] as String?
+      ..confirmContext = j['confirmContext'] as String?
+      ..noticeKind = j['noticeKind'] as String?
       ..durationMs = (j['durationMs'] as num?)?.toInt()
       ..exitCode = (j['exitCode'] as num?)?.toInt()
       ..failureKind = j['failureKind'] as String?
@@ -1014,12 +1037,92 @@ class AuditLogsDao {
     for (final r in rows.reversed) {
       _cache.add(_rowToMap(r));
     }
-    // 旧版本可能留下超过上限的行；启动时一次性收敛，之后按溢出量增量清理
-    await DbInit.db.rawDelete(
-      'DELETE FROM audit_logs WHERE id NOT IN '
-      '(SELECT id FROM audit_logs ORDER BY timestamp DESC LIMIT ?)',
-      [_maxEntries],
-    );
+    // 旧版本可能留下超过上限的行；启动时收敛一次 —— 但不再"删到 1000 条为止"，
+    // 而是走保留期裁剪（先导出再删，见 trimByRetention）。
+    await trimByRetention();
+  }
+
+  /// 清洗存量审计日志中的明文凭据（安全审查 P3）
+  ///
+  /// 新写入已在 [AuditLogger.log] 收口脱敏，但历史行仍是明文。
+  ///
+  /// 脱敏本身幂等，但**扫描不是免费的**：每次启动全表读一遍再逐行跑正则，
+  /// 会把启动路径白白拖长，而且和 [loadCache] 重复读同一批行。因此加一次性
+  /// 标记，成功跑完就不再扫。标记带版本号 —— 将来脱敏规则扩充时改 key 即可
+  /// 重新触发清洗。
+  ///
+  /// 只扫会存活下来的行：超出 [_maxEntries] 的旧行随后会被 [loadCache] 整体
+  /// 删掉，清洗它们纯属浪费。首次升级时这一步的成本因此也被封顶在 1000 行。
+  ///
+  /// **必须在本 DAO 的 [loadCache] 之前调用** —— 否则内存缓存里仍是旧明文，
+  /// 审计 UI 与 `/export` 会继续把凭据吐出去。
+  static const String _purgeMarkerKey = 'audit_secrets_purged_v1';
+
+  static Future<void> purgeLegacySecrets() async {
+    if (!DbInit.isInitialized) return;
+    try {
+      final marked = await DbInit.db.query(
+        'migration_meta',
+        columns: ['key'],
+        where: 'key = ?',
+        whereArgs: [_purgeMarkerKey],
+        limit: 1,
+      );
+      if (marked.isNotEmpty) return;
+
+      final rows = await DbInit.db.query(
+        'audit_logs',
+        columns: ['id', 'command', 'output'],
+        orderBy: 'timestamp DESC',
+        limit: _maxEntries,
+      );
+      if (rows.isEmpty) {
+        await _markPurged();
+        return;
+      }
+
+      final batch = DbInit.db.batch();
+      var changed = 0;
+
+      for (final row in rows) {
+        final command = row['command'] as String? ?? '';
+        final output = row['output'] as String?;
+        final safeCommand = SecretRedactor.redact(command);
+        // 输出侧判定要用原始命令：键名被替换后就判不出敏感命令
+        final safeOutput =
+            output == null ? null : SecretRedactor.redactOutput(command, output);
+        if (safeCommand == command && safeOutput == output) continue;
+
+        batch.update(
+          'audit_logs',
+          {'command': safeCommand, 'output': safeOutput},
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
+        changed++;
+      }
+
+      if (changed > 0) {
+        await batch.commit(noResult: true);
+        debugPrint('[AuditLogsDao] 存量审计日志已脱敏: $changed 条');
+      }
+      await _markPurged();
+    } catch (e) {
+      // 清洗失败不应阻断启动；新写入路径已安全。
+      // 不写标记 —— 下次启动重试。
+      debugPrint('[AuditLogsDao] 存量脱敏失败: $e');
+    }
+  }
+
+  static Future<void> _markPurged() async {
+    try {
+      await DbInit.db.insert('migration_meta', {
+        'key': _purgeMarkerKey,
+        'value': DateTime.now().millisecondsSinceEpoch.toString(),
+      });
+    } catch (_) {
+      // 标记写失败只是下次多扫一遍，不影响正确性
+    }
   }
 
   /// 同步获取缓存中指定 host 的审计日志（正序：最早到最新）
@@ -1078,13 +1181,136 @@ class AuditLogsDao {
       'output': output,
       'executed': executed ? 1 : 0,
     });
-    // 容量控制：只按新增溢出量删除，避免每条命令都 COUNT(*) 全表
-    if (overflow > 0) {
-      await DbInit.db.rawDelete(
-        'DELETE FROM audit_logs WHERE id IN (SELECT id FROM audit_logs ORDER BY timestamp ASC LIMIT ?)',
-        [overflow],
-      );
+    // 容量控制（§9）：不再"超 1000 行就静默 DELETE"。
+    // 现在按保留期裁剪，且**裁剪前先导出**；导出失败则本轮不删。
+    // 裁剪有代价（一次查询 + 可能一次写文件），所以不每条命令都做，
+    // 攒够 _trimEvery 条再收敛一次。
+    _addsSinceTrim++;
+    if (_addsSinceTrim >= _trimEvery) {
+      _addsSinceTrim = 0;
+      await trimByRetention();
     }
+  }
+
+  // ── 保留期裁剪（§9）─────────────────────────────────────────
+
+  /// 审计保留期。默认 90 天；按**时间**裁剪，不按行数。
+  ///
+  /// 为什么换掉行数：1000 行在忙碌一天里就会被写满，等于用户昨天的操作
+  /// 记录今天就没了。而"可追溯"是这个功能的全部意义 —— 用行数裁剪等于
+  /// 一边承诺可追溯一边把证据删掉。
+  static Duration retention = const Duration(days: 90);
+
+  /// 磁盘保护上限（**不是**主策略）
+  ///
+  /// 保留期是策略，这个是兜底：某个高频会话在 90 天内写出几十万行会把盘吃满。
+  /// 命中时同样先导出再删，不会凭空消失。
+  static const int diskGuardEntries = 50000;
+
+  /// 单轮最多处理多少行（导出是 I/O，不能一口气把几万行全写盘）
+  static const int maxTrimPerRun = 2000;
+
+  /// 攒多少条 add 之后再收敛一次
+  static const int _trimEvery = 200;
+  static int _addsSinceTrim = 0;
+
+  /// 最近一次导出落盘的目录（供 UI 提示"历史审计已导出到 …"）
+  static String? lastExportPath;
+
+  /// 是否有尚未告知用户的导出（由审计页读取后清除）
+  static bool exportNoticePending = false;
+
+  /// 导出目录：与数据库同级的 `audit-export/`
+  static Future<Directory> exportDir() async {
+    final dir = Directory(p.join(p.dirname(DbInit.db.path), 'audit-export'));
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  /// 把审计行按月份分组，生成 NDJSON（每行一条记录）。
+  ///
+  /// 纯函数：不碰数据库、不碰磁盘，方便直接验"导出内容是不是原始记录"。
+  /// 文件名用 `audit-YYYY-MM.ndjson`：按月分文件，单文件不会无限增长，
+  /// 也便于用户按月取证。
+  static Map<String, String> exportBatches(List<Map<String, dynamic>> rows) {
+    final byMonth = <String, StringBuffer>{};
+    for (final row in rows) {
+      final ts = (row['timestamp'] ?? '').toString();
+      // timestamp 在缓存里是 ISO8601（_rowToMap 已转换），取前 7 位即 YYYY-MM。
+      // 必须校验形状：文件名是从数据里拼出来的，随便什么字符串都能变成
+      // `audit-garbage.ndjson` / `audit-../../x.ndjson` —— 数据不该决定路径。
+      final month = RegExp(r'^\d{4}-\d{2}').hasMatch(ts) ? ts.substring(0, 7) : 'unknown';
+      final buf = byMonth.putIfAbsent(month, StringBuffer.new);
+      buf.writeln(jsonEncode(row));
+    }
+    return {
+      for (final e in byMonth.entries) 'audit-${e.key}.ndjson': e.value.toString(),
+    };
+  }
+
+  /// 追加写入导出文件，返回落盘的文件路径
+  static Future<List<String>> appendExport(
+      Directory dir, Map<String, String> batches) async {
+    final written = <String>[];
+    for (final e in batches.entries) {
+      final file = File(p.join(dir.path, e.key));
+      await file.writeAsString(e.value, mode: FileMode.append, flush: true);
+      written.add(file.path);
+    }
+    return written;
+  }
+
+  /// 按保留期裁剪。**先导出，导出失败就不删**。
+  ///
+  /// 返回删掉的行数（0 表示没有需要裁剪的，或导出失败而放弃）。
+  static Future<int> trimByRetention() async {
+    if (!DbInit.isInitialized) return 0;
+
+    final cutoff = DateTime.now()
+        .subtract(retention)
+        .millisecondsSinceEpoch;
+    var victims = await DbInit.db.query(
+      'audit_logs',
+      where: 'timestamp < ?',
+      whereArgs: [cutoff],
+      orderBy: 'timestamp ASC',
+      limit: maxTrimPerRun,
+    );
+
+    if (victims.isEmpty) {
+      // 没超期也要看磁盘保护上限
+      final total = Sqflite.firstIntValue(
+              await DbInit.db.rawQuery('SELECT COUNT(*) FROM audit_logs')) ??
+          0;
+      final over = total - diskGuardEntries;
+      if (over > 0) {
+        victims = await DbInit.db.query(
+          'audit_logs',
+          orderBy: 'timestamp ASC',
+          limit: over > maxTrimPerRun ? maxTrimPerRun : over,
+        );
+      }
+    }
+    if (victims.isEmpty) return 0;
+
+    // 先导出：这一步失败就整轮放弃。宁可让盘慢慢变大，也不能删掉没留底的历史。
+    try {
+      final dir = await exportDir();
+      await appendExport(dir, exportBatches(victims.map(_rowToMap).toList()));
+      lastExportPath = dir.path;
+      exportNoticePending = true;
+    } catch (e) {
+      debugPrint('[AuditLogsDao] 导出失败，本轮不裁剪: $e');
+      return 0;
+    }
+
+    final ids = victims.map((r) => r['id']).toList();
+    final placeholders = List.filled(ids.length, '?').join(',');
+    return DbInit.db.delete(
+      'audit_logs',
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
   }
 
   static Future<List<Map<String, dynamic>>> getLogsForHost(String hostId, {int limit = 100}) async {

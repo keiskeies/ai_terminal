@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants.dart';
+import '../core/ui_text.dart';
 import '../core/theme_colors.dart';
 import '../l10n/app_localizations.dart';
 import '../models/change_record.dart';
 import '../providers/app_providers.dart';
 import '../services/change_record_service.dart';
+import '../services/task_rollback.dart';
 import '../services/command_executor.dart';
 import '../providers/terminal_provider.dart' as tp;
 import '../core/app_toast.dart';
@@ -279,6 +281,172 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     }
   }
 
+  /// 任务级回滚（§7）：把"一次任务"的所有变更逆序撤销。
+  ///
+  /// 为什么不复用 [_executeRollback] 循环调用：单条回滚只管"这一步能不能撤"，
+  /// 而任务回滚要保证**顺序**（逆序）、**前置校验**（用户手工改过的跳过）、
+  /// **失败即停**（不硬滚）—— 这些是流程约束，散在 UI 循环里必然漏。
+  Future<void> _executeTaskRollback(
+      List<ChangeRecord> inExecutionOrder, String taskId) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    final task = TaskRollback(
+      taskId: taskId,
+      changes: inExecutionOrder,
+      executorResolver: (hostId) async {
+        final tabs = ref.read(tp.terminalProvider).tabs;
+        for (final tab in tabs) {
+          if (tab.hostId == hostId && tab.isConnected && tab.service != null) {
+            return tab.service;
+          }
+        }
+        return null;
+      },
+      // 状态探测用默认实现：本机文件比 mtime，远端如实报 unknown
+    );
+
+    showTopSnackBar(context,
+      SnackBar(
+        content: Text(UiText.t('正在逆序回滚本任务的变更…', 'Rolling back this task in reverse order…')),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+    TaskRollbackReport report;
+    try {
+      report = await task.execute();
+    } catch (e) {
+      if (!mounted) return;
+      showTopSnackBar(context,
+        SnackBar(
+          content: Text(l10n.changeRecordRollbackError(e.toString())),
+          backgroundColor: cDanger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    _loadRecords();
+
+    // 报告必须分账：回滚了几步、跳过几步（为什么）、还剩几步。
+    // 把它们压成一句"回滚成功"会在"跳过 3 步"时变成假消息。
+    final parts = <String>[];
+    if (report.reverted > 0) {
+      parts.add(UiText.t('已回滚 ${report.reverted} 步',
+          '${report.reverted} step(s) reverted'));
+    }
+    if (report.skippedIrreversible > 0) {
+      parts.add(UiText.t('${report.skippedIrreversible} 步不可逆已跳过',
+          '${report.skippedIrreversible} irreversible step(s) skipped'));
+    }
+    if (report.skippedUserModified > 0) {
+      parts.add(UiText.t('${report.skippedUserModified} 步已被你手工改过，未覆盖',
+          '${report.skippedUserModified} step(s) edited by you; left untouched'));
+    }
+    if (report.skippedAlreadyRolledBack > 0) {
+      parts.add(UiText.t('${report.skippedAlreadyRolledBack} 步此前已回滚',
+          '${report.skippedAlreadyRolledBack} already rolled back'));
+    }
+    // 远端文件、已消失的目标都只能"按记录内容回滚"，没法先核验当前状态。
+    // 报告里算了这一笔就必须说出来 —— 否则等于替一个不确定的前提背书。
+    if (report.unverified > 0) {
+      parts.add(UiText.t(
+          '${report.unverified} 步未能核验当前状态（按记录直接回滚）',
+          '${report.unverified} step(s) rolled back without verifying current state'));
+    }
+    if (report.remaining > 0) {
+      parts.add(UiText.t('${report.remaining} 步未处理',
+          '${report.remaining} step(s) not processed'));
+    }
+    final summary = parts.isEmpty
+        ? UiText.t('没有可回滚的变更', 'Nothing to roll back')
+        : parts.join(UiText.zh ? '，' : ', ');
+
+    final failed = report.failures.isNotEmpty;
+    showTopSnackBar(context,
+      SnackBar(
+        content: Text(failed ? '$summary · ${report.failures.first}' : summary),
+        backgroundColor: failed ? cDanger : (report.reverted > 0 ? cSuccess : cWarning),
+        duration: Duration(seconds: failed ? 6 : 3),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _confirmTaskRollback(List<ChangeRecord> inExecutionOrder, String taskId) {
+    final tc = ThemeColors.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tc.cardElevated,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
+        title: Text(
+          UiText.t('回滚这次任务的全部变更？', 'Roll back every change of this task?'),
+          style: TextStyle(color: tc.textMain, fontSize: fBody, fontWeight: FontWeight.w600),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              UiText.t(
+                '将按逆序逐条撤销（先撤最后一步）。你在这之后手工改过的文件会被跳过，'
+                    '不可逆的步骤会跳过并单独列出 —— 不会假装全部回滚成功。',
+                'Changes are undone in reverse order (last step first). Files you edited '
+                    'afterwards are skipped, irreversible steps are skipped and listed — '
+                    'we never pretend everything was rolled back.',
+              ),
+              style: TextStyle(color: tc.textSub, fontSize: fSmall),
+            ),
+            const SizedBox(height: 8),
+            for (final r in inExecutionOrder.reversed.take(5))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  '· ${r.command.length > 70 ? '${r.command.substring(0, 70)}…' : r.command}',
+                  style: TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontFamilyFallback: kMonoFontFallback,
+                    fontSize: fMicro,
+                    color: r.isRollbackable ? tc.textMuted : tc.warn,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            if (inExecutionOrder.length > 5)
+              Text(
+                UiText.t('…等共 ${inExecutionOrder.length} 步',
+                    '…${inExecutionOrder.length} steps in total'),
+                style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.commonCancel, style: TextStyle(color: tc.textSub)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: cWarning,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _executeTaskRollback(inExecutionOrder, taskId);
+            },
+            child: Text(UiText.t('逆序回滚', 'Roll back')),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
@@ -341,12 +509,35 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     );
   }
 
+  /// 把台账按"一次任务"分组：同一 conversationId 的多条变更属于同一次任务。
+  ///
+  /// 两件事分两个来源，别混：
+  /// - **步骤**：该任务的全量变更（执行顺序）。必须来自未筛选的缓存 ——
+  ///   页面可能正开着"只看可回滚"或"只看某主机"，用过滤后的列表会让步数
+  ///   偏小，更糟的是"回滚本任务"只回滚了被筛出来的那几台。
+  /// - **入口位置**：只在**当前列表里**该任务最新那条上挂按钮，否则同一任务
+  ///   会冒出 N 个入口；也不能按全量最新那条判定，否则筛选把最新那条藏起来后
+  ///   按钮就彻底消失了。
+  ({List<ChangeRecord> steps, bool isTaskHead}) _taskGroupOf(ChangeRecord record) {
+    final convId = record.conversationId;
+    if (convId == null || convId.isEmpty) {
+      return (steps: [record], isTaskHead: false);
+    }
+    final steps = ChangeRecordService.getTaskSteps(convId);
+    final visible = _records.where((r) => r.conversationId == convId);
+    return (
+      steps: steps.isEmpty ? [record] : steps,
+      isTaskHead: visible.isNotEmpty && visible.first.id == record.id,
+    );
+  }
+
   Widget _buildRecordCard(ChangeRecord record) {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
     final host = ref.read(hostsProvider.notifier).getHostById(record.hostId);
     final hostName = host?.name ?? record.hostId;
     final typeColor = _typeColor(record.type);
+    final taskGroup = _taskGroupOf(record);
 
     return Card(
       color: tc.card,
@@ -442,6 +633,25 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                 const SizedBox(width: 4),
                 Text(hostName, style: TextStyle(fontSize: fMicro, color: tc.textMuted)),
                 const Spacer(),
+                // 任务级入口：只在同一次任务的最新一条上出现，且任务不止一步。
+                // 单步任务没必要多一个按钮 —— 下面的单条回滚就够了。
+                if (taskGroup.isTaskHead && taskGroup.steps.length > 1)
+                  TextButton.icon(
+                    onPressed: () => _confirmTaskRollback(
+                        taskGroup.steps, record.conversationId ?? record.id),
+                    icon: const Icon(Icons.history_toggle_off, size: 14),
+                    label: Text(
+                      UiText.t('回滚本任务 ${taskGroup.steps.length} 步',
+                          'Roll back this task (${taskGroup.steps.length})'),
+                      style: const TextStyle(fontSize: fMicro),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: cDanger,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
                 if (record.isRollbackable && !record.rolledBack && record.success)
                   TextButton.icon(
                     onPressed: () => _confirmRollback(record),

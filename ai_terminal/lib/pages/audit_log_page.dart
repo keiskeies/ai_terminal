@@ -4,6 +4,9 @@ import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/audit_logger.dart';
+import '../services/daos.dart';
+import '../core/ui_text.dart';
+import '../services/mcp_tool_adapter.dart';
 import '../providers/app_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_toast.dart';
@@ -139,6 +142,9 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
         return l10n.auditLogSafetyDanger;
       case 'blocked':
         return l10n.auditLogSafetyBlocked;
+      case 'info':
+        // MCP 外部工具调用记 info：既非本地命令危害，也不代表"已验证安全"
+        return UiText.t('信息', 'Info');
       default:
         return level;
     }
@@ -189,6 +195,41 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
           constraints: const BoxConstraints(maxWidth: 960),
           child: Column(
             children: [
+          // 裁剪前告知（§9.2）：保留期裁剪会先导出再删，但用户有权知道
+          // "旧记录已被导出到哪"。不提示等于换了地方悄悄搬走他的证据。
+          if (AuditLogsDao.exportNoticePending &&
+              (AuditLogsDao.lastExportPath?.isNotEmpty ?? false))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(pStandard, 8, pStandard, 0),
+              child: Row(
+                children: [
+                  Icon(Icons.archive_outlined, size: 13, color: tc.textSub),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      UiText.t(
+                        '超出保留期（${AuditLogsDao.retention.inDays} 天）的旧审计已导出到 '
+                            '${AuditLogsDao.lastExportPath}，原始记录未丢失。',
+                        'Audit records older than the retention period '
+                            '(${AuditLogsDao.retention.inDays} days) were exported to '
+                            '${AuditLogsDao.lastExportPath}.',
+                      ),
+                      style: TextStyle(color: tc.textSub, fontSize: fMicro),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      // 只清除提示标记，不动文件：导出物是用户的证据
+                      AuditLogsDao.exportNoticePending = false;
+                    }),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Icon(Icons.close, size: 14, color: tc.textSub),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           // 搜索框
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pStandard, vertical: 8),
@@ -273,7 +314,12 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
 
     // 获取主机名
     final host = ref.read(hostsProvider.notifier).getHostById(hostId);
-    final hostName = host?.name ?? hostId;
+    // MCP 外部工具不属于任何主机，但有自己固定的伪主机 id（见
+    // McpToolAdapter.auditHostId）。不翻译会直接显示成 "__mcp__"。
+    final hostName = host?.name ??
+        (hostId == McpToolAdapter.auditHostId
+            ? UiText.t('MCP 工具', 'MCP tool')
+            : hostId);
 
     String formattedTime = '';
     try {

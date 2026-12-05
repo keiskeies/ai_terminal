@@ -4207,7 +4207,7 @@
     }
   },
   "agentUiPermDescAsk": "수정 및 고위험 명령이 먼저 묻습니다.",
-  "agentUiPermDescAuto": "일반적인 수정은 자동으로 실행되지만 고위험 명령은 계속 묻습니다.",
+  "agentUiPermDescAuto": "일반적인 수정은 자동 실행하지만, 덮어쓰기·일괄 작업·고위험·되돌릴 수 없는 작업은 계속 확인합니다",
   "agentUiPermDescFullAuto": "고위험 명령도 자동으로 실행됩니다. 네트워크 블랙아웃 기간 및 민감한 파일 제한이 여전히 유효함",
   "agentUiPermDescReadOnly": "읽기 전용 명령만 허용되며 수정 사항은 거부됩니다.",
   "agentUiPermLabelAsk": "묻기",

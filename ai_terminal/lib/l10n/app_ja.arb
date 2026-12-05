@@ -4207,7 +4207,7 @@
     }
   },
   "agentUiPermDescAsk": "変更と高リスクのコマンドが最初に質問します",
-  "agentUiPermDescAuto": "通常の変更は自動的に実行され、高リスクのコマンドは引き続き質問します",
+  "agentUiPermDescAuto": "通常の変更は自動実行しますが、上書き・一括操作・高リスク・元に戻せない操作は引き続き確認します",
   "agentUiPermDescFullAuto": "高リスクのコマンドも自動的に実行されます。ネットワーク停電期間と機密ファイルの制限はまだ有効です",
   "agentUiPermDescReadOnly": "読み取り専用コマンドのみが許可され、変更は拒否されます。",
   "agentUiPermLabelAsk": "質問する",

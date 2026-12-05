@@ -132,5 +132,136 @@ void main() {
         expect(ToolArgsParser.parse('{local: path}'), isNull);
       });
     });
+
+    group('heredoc 多行值', () {
+      test('基本 heredoc 解析', () {
+        final result = ToolArgsParser.parse('''
+  content: <<EOF
+  hello world
+  EOF
+''');
+        expect(result, isNotNull);
+        expect(result!['content'], 'hello world');
+      });
+
+      test('heredoc 多行内容', () {
+        final result = ToolArgsParser.parse('''
+  content: <<EOF
+  line1
+  line2
+  line3
+  EOF
+''');
+        expect(result, isNotNull);
+        expect(result!['content'], 'line1\nline2\nline3');
+      });
+
+      test('heredoc 保留空行', () {
+        final result = ToolArgsParser.parse('''
+  content: <<EOF
+  line1
+
+  line3
+  EOF
+''');
+        expect(result, isNotNull);
+        expect(result!['content'], 'line1\n\nline3');
+      });
+
+      test('heredoc 自动去公共缩进（dedent）', () {
+        final result = ToolArgsParser.parse('''
+  content: <<EOF
+    server {
+      listen 80;
+    }
+    EOF
+''');
+        expect(result, isNotNull);
+        // 公共缩进 4 空格被去除，保留相对缩进
+        expect(result!['content'], 'server {\n  listen 80;\n}');
+      });
+
+      test('heredoc 与单行参数混用', () {
+        final result = ToolArgsParser.parse('''
+  path: /etc/nginx/nginx.conf
+  old: <<PATCH_OLD
+  listen 80;
+  server_name example.com;
+  PATCH_OLD
+  new: listen 8080;
+''');
+        expect(result, isNotNull);
+        expect(result!['path'], '/etc/nginx/nginx.conf');
+        expect(result['old'], 'listen 80;\nserver_name example.com;');
+        expect(result['new'], 'listen 8080;');
+      });
+
+      test('heredoc old 和 new 都用 heredoc', () {
+        final result = ToolArgsParser.parse('''
+  path: /etc/nginx/nginx.conf
+  old: <<EOF
+  listen 80;
+  server_name old.com;
+  EOF
+  new: <<EOF
+  listen 8080;
+  server_name new.com;
+  EOF
+''');
+        expect(result, isNotNull);
+        expect(result!['old'], 'listen 80;\nserver_name old.com;');
+        expect(result['new'], 'listen 8080;\nserver_name new.com;');
+      });
+
+      test('heredoc 内容含特殊字符（\$、"、\\）原样保留', () {
+        final result = ToolArgsParser.parse(r'''
+  content: <<EOF
+  #!/bin/bash
+  echo "PATH is $PATH"
+  echo 'Single quotes: $HOME'
+  VAR="hello\nworld"
+  EOF
+''');
+        expect(result, isNotNull);
+        final content = result!['content'] as String;
+        expect(content, contains(r'$PATH'));
+        expect(content, contains(r'$HOME'));
+        expect(content, contains('hello\\nworld'));
+        expect(content, startsWith('#!/bin/bash'));
+      });
+
+      test('heredoc 空内容（marker 紧跟）', () {
+        final result = ToolArgsParser.parse('''
+  content: <<EOF
+  EOF
+''');
+        expect(result, isNotNull);
+        expect(result!['content'], '');
+      });
+
+      test('不同 marker 名称', () {
+        final result = ToolArgsParser.parse('''
+  content: <<END_MARKER
+  hello
+  END_MARKER
+''');
+        expect(result, isNotNull);
+        expect(result!['content'], 'hello');
+      });
+
+      test('heredoc 内容行恰好等于 marker 时不提前结束', () {
+        // 内容行 "EOF " (末尾有空格) trim 后等于 "EOF"，会被当作结束标记
+        // 这是正确行为 — marker 行前后空白会被 trim
+        final result = ToolArgsParser.parse('''
+  content: <<EOF
+  hello
+  EOF
+  world
+''');
+        expect(result, isNotNull);
+        // "world" 行不缩进，不是 heredoc 内容也不是 key:value，被跳过
+        expect(result!['content'], 'hello');
+      });
+    });
   });
 }

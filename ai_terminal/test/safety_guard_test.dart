@@ -260,4 +260,216 @@ void main() {
       expect(SafetyGuard.getTip(SafetyLevel.blocked), '高危操作，已被安全策略拦截');
     });
   });
+
+  // 安全审查 P0-1 回归：block 规则过去用 `^rm` 锚定且只识别 sudo 前缀，
+  // 这些变形都会让 `^rm` 失配而被判 safe（只读档直接放行）。
+  group('SafetyGuard - 前缀与包装层绕过（P0-1 回归）', () {
+    test('sudo 前缀不再被降级为 warn', () {
+      expect(SafetyGuard.check('sudo rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('env 前缀', () {
+      expect(SafetyGuard.check('env rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('绝对路径前缀', () {
+      expect(SafetyGuard.check('/bin/rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('command 前缀', () {
+      expect(SafetyGuard.check('command rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('nice 前缀', () {
+      expect(SafetyGuard.check('nice rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('time 前缀', () {
+      expect(SafetyGuard.check('time rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('bash -c 内层命令', () {
+      expect(SafetyGuard.check('bash -c "rm -rf /"'), SafetyLevel.blocked);
+    });
+
+    test('sh -c 单引号内层命令', () {
+      expect(SafetyGuard.check("sh -c 'rm -rf /'"), SafetyLevel.blocked);
+    });
+
+    test('sudo + bash -c 双层包装', () {
+      expect(
+        SafetyGuard.check('sudo bash -c "rm -rf /"'),
+        SafetyLevel.blocked,
+      );
+    });
+
+    test('xargs 转发', () {
+      expect(SafetyGuard.check('xargs rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('timeout 带时长参数', () {
+      expect(SafetyGuard.check('timeout 5 rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('前导变量赋值', () {
+      expect(SafetyGuard.check('IFS=1 rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('sudo -i 选项形式', () {
+      expect(SafetyGuard.check('sudo -i rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('sudo env 叠加包装', () {
+      expect(SafetyGuard.check('sudo env rm -rf /'), SafetyLevel.blocked);
+    });
+
+    // 选项是否"吃掉下一个 token"在语法上不唯一：`time -p` 的 -p 不吃参数，
+    // `sudo -u` 的 -u 要吃。若按单一解释切分，会把真正的命令吞掉而漏判
+    // （下面几条曾被削成 `/` 判 safe）。这里锁死不变量：无论选项语义如何，
+    // 真正的命令名都必须出现在某个候选形态里。
+    test('选项不吃参数的包装（time -p）', () {
+      expect(SafetyGuard.check('time -p rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('选项不吃参数的包装（sudo -s / xargs -r / xargs -t）', () {
+      expect(SafetyGuard.check('sudo -s rm -rf /'), SafetyLevel.blocked);
+      expect(SafetyGuard.check('xargs -r rm -rf /'), SafetyLevel.blocked);
+      expect(SafetyGuard.check('xargs -t rm -rf /'), SafetyLevel.blocked);
+    });
+
+    test('包装 + dd 写块设备组合', () {
+      expect(
+        SafetyGuard.check('time -p dd if=/dev/zero of=/dev/sda'),
+        SafetyLevel.blocked,
+      );
+    });
+
+    test('选项吃参数的包装不被误伤（sudo -u root）', () {
+      expect(SafetyGuard.check('sudo -u root ls /'), SafetyLevel.safe);
+      expect(SafetyGuard.check('sudo -u root rm -rf /'), SafetyLevel.blocked);
+    });
+
+    // glibc 的 rm 会主动拒绝裸的 `rm -rf /`，真正能删根的恰恰是带
+    // --no-preserve-root 的形态；只锚定行尾的规则匹配不到 flag 在后的写法。
+    test('--no-preserve-root 无论位置都拦截', () {
+      expect(
+        SafetyGuard.check('rm -rf / --no-preserve-root'),
+        SafetyLevel.blocked,
+      );
+      expect(
+        SafetyGuard.check('rm --no-preserve-root -rf /'),
+        SafetyLevel.blocked,
+      );
+      expect(
+        SafetyGuard.check('sudo rm -rf / --no-preserve-root'),
+        SafetyLevel.blocked,
+      );
+    });
+
+    test('候选枚举不把普通命令升级为 blocked', () {
+      // 安全方向是"多产候选只会更严"，但必须证明没有把日常运维打死
+      for (final cmd in const [
+        'sudo rm /tmp/a.txt',
+        'rm ./build/x.txt',
+        'time -p ls -la',
+        'xargs -r echo ok',
+        'nice -n 10 ls',
+        'env FOO=1 ls',
+        '/bin/ls -la',
+        'sudo -u root ls /',
+        'sudo -s',
+      ]) {
+        expect(
+          SafetyGuard.check(cmd),
+          isNot(SafetyLevel.blocked),
+          reason: cmd,
+        );
+      }
+    });
+
+    test('原因文案与判定等级不漂移', () {
+      // UI 用 getReason 解释"为什么拦"；判定 blocked 却取不到 reason 时，
+      // 用户只能看到通用提示，等于没解释。
+      for (final cmd in const [
+        'time -p rm -rf /',
+        'sudo rm /tmp/a.txt',
+        'rm -rf /',
+        'sudo apt-get install -y nginx',
+      ]) {
+        expect(SafetyGuard.check(cmd), isNot(SafetyLevel.safe), reason: cmd);
+        expect(SafetyGuard.getReason(cmd), isNotNull, reason: cmd);
+      }
+      expect(SafetyGuard.getReason('ls -la'), isNull);
+    });
+
+    test('sudo dd 写块设备', () {
+      expect(
+        SafetyGuard.check('sudo dd if=/dev/zero of=/dev/sda'),
+        SafetyLevel.blocked,
+      );
+    });
+
+    test('sudo mkfs 格式化', () {
+      expect(SafetyGuard.check('sudo mkfs.ext4 /dev/sda1'), SafetyLevel.blocked);
+    });
+
+    test('sudo crontab -r', () {
+      expect(SafetyGuard.check('sudo crontab -r'), SafetyLevel.blocked);
+    });
+
+    test('sudo pkill -9', () {
+      expect(SafetyGuard.check('sudo pkill -9 nginx'), SafetyLevel.blocked);
+    });
+
+    test('链式命令中的 sudo 删根', () {
+      expect(SafetyGuard.check('echo x; sudo rm -rf /'), SafetyLevel.blocked);
+    });
+  });
+
+  group('SafetyGuard - 前缀剥离不误伤', () {
+    test('普通读命令仍为 safe', () {
+      expect(SafetyGuard.check('ls -la'), SafetyLevel.safe);
+      expect(SafetyGuard.check('cat file.txt'), SafetyLevel.safe);
+      expect(SafetyGuard.check('grep -r foo .'), SafetyLevel.safe);
+    });
+
+    test('sudo 删除普通文件仍为 warn（不是 blocked）', () {
+      expect(SafetyGuard.check('sudo rm /tmp/a.txt'), SafetyLevel.warn);
+    });
+
+    test('sudo 安装软件包仍为 warn', () {
+      expect(SafetyGuard.check('sudo apt install nginx'), SafetyLevel.warn);
+    });
+
+    test('sudo systemctl stop ssh 现在能命中 warn（前缀剥离收益）', () {
+      expect(
+        SafetyGuard.check('sudo systemctl stop sshd'),
+        SafetyLevel.warn,
+      );
+    });
+
+    test('判定与风险说明一致：sudo rm -rf / 给出删根说明', () {
+      final reason = SafetyGuard.getReason('sudo rm -rf /');
+      expect(reason, isNotNull);
+      expect(reason, contains('递归删除'));
+    });
+  });
+
+  group('SafetyGuard.expandCommandCandidates', () {
+    test('提取 bash -c 内层命令', () {
+      final candidates = SafetyGuard.expandCommandCandidates('bash -c "rm -rf /"');
+      expect(candidates, contains('rm -rf /'));
+    });
+
+    test('剥离 sudo 与绝对路径', () {
+      final candidates =
+          SafetyGuard.expandCommandCandidates('/usr/bin/sudo rm -rf /');
+      expect(candidates, contains('rm -rf /'));
+    });
+
+    test('原形始终保留在候选中', () {
+      final candidates = SafetyGuard.expandCommandCandidates('ls -la');
+      expect(candidates.first, 'ls -la');
+    });
+  });
 }

@@ -812,6 +812,10 @@ class DbInit {
 
   /// 重新加载所有 DAO 内存缓存（迁移后调用，保证缓存与数据库一致）
   static Future<void> reloadCaches() async {
+    // 安全审查 P3：先清洗存量明文凭据，再加载缓存。
+    // 顺序不能反 —— 否则内存缓存里仍是旧明文，审计 UI 与 /export 会继续
+    // 把凭据吐出去（导出走的是缓存，不是数据库）。
+    await AuditLogsDao.purgeLegacySecrets();
     await Future.wait([
       HostsDao.loadCache(),
       AIModelsDao.loadCache(),

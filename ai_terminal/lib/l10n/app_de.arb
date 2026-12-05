@@ -4207,7 +4207,7 @@
     }
   },
   "agentUiPermDescAsk": "Änderungen und Befehle mit hohem Risiko werden Sie zuerst fragen",
-  "agentUiPermDescAuto": "Gewöhnliche Änderungen werden automatisch ausgeführt, Befehle mit hohem Risiko werden weiterhin gefragt",
+  "agentUiPermDescAuto": "Gewöhnliche Änderungen laufen automatisch, Überschreiben, Stapelaktionen sowie riskante oder nicht rückgängig machbare Aktionen fragen weiterhin nach",
   "agentUiPermDescFullAuto": "Befehle mit hohem Risiko werden auch automatisch ausgeführt; Die Sperrfrist für das Netzwerk und Einschränkungen für vertrauliche Dateien sind weiterhin in Kraft.",
   "agentUiPermDescReadOnly": "Es sind nur schreibgeschützte Befehle zulässig, jegliche Änderungen werden abgelehnt",
   "agentUiPermLabelAsk": "Fragen Sie",

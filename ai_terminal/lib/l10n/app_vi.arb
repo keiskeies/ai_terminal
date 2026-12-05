@@ -4207,7 +4207,7 @@
     }
   },
   "agentUiPermDescAsk": "Các sửa đổi và lệnh có rủi ro cao sẽ hỏi bạn trước",
-  "agentUiPermDescAuto": "Các sửa đổi thông thường sẽ được thực thi tự động, các lệnh có rủi ro cao vẫn sẽ hỏi",
+  "agentUiPermDescAuto": "Các sửa đổi thông thường chạy tự động, nhưng ghi đè, thao tác hàng loạt và các thao tác rủi ro cao hoặc không thể hoàn tác vẫn sẽ hỏi",
   "agentUiPermDescFullAuto": "Các lệnh có rủi ro cao cũng sẽ được thực thi tự động; thời gian mất điện mạng và các hạn chế tệp nhạy cảm vẫn có hiệu lực",
   "agentUiPermDescReadOnly": "Chỉ cho phép các lệnh chỉ đọc, mọi sửa đổi sẽ bị từ chối",
   "agentUiPermLabelAsk": "Hỏi",

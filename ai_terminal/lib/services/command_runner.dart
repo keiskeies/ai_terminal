@@ -3,6 +3,7 @@ import 'dart:io';
 import '../core/l10n_holder.dart';
 import '../core/permission_policy.dart';
 import '../core/safety_guard.dart';
+import '../core/secret_redactor.dart';
 import '../core/ui_text.dart';
 import '../models/agent_event.dart';
 import '../models/agent_model.dart';
@@ -30,10 +31,14 @@ class CommandRunner {
   const CommandRunner._();
 
   /// 日志里只放命令首行并限长：整条命令可能是多行脚本，原样打会把日志撑爆
+  ///
+  /// 安全审查 P3：控制台日志同样是凭据泄漏面。先脱敏再截断 ——
+  /// 若先截断，可能把 `--password` 的键留下而值被截掉，让读者误以为无凭据。
   static String logCommand(String command) {
     final firstLine = command.split('\n').first.trim();
     if (firstLine.isEmpty) return '(空命令)';
-    return firstLine.length <= 80 ? firstLine : '${firstLine.substring(0, 80)}…';
+    final safe = SecretRedactor.redact(firstLine);
+    return safe.length <= 80 ? safe : '${safe.substring(0, 80)}…';
   }
 
   /// 审计日志输出截断（避免 MB 级日志膨胀审计 box）

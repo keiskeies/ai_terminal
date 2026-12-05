@@ -73,7 +73,11 @@ void main() {
   });
 
   group('破坏性工具确认', () {
-    test('只有全自动跳过确认', () {
+    // 这里测的是旧判据（已废弃，仍被部分老调用点按下标使用）。
+    // 现行判据是 `toolNeedsConfirm`：自动档只对 `Reversibility.full` 放行，
+    // 所以"只有全自动跳过确认"这句话对现行行为并不成立 —— 覆盖用例在
+    // `test/tool_capabilities_test.dart`。
+    test('旧判据：只有全自动跳过确认', () {
       expect(destructiveToolNeedsConfirm(AgentPermissionMode.readOnly), isTrue);
       expect(destructiveToolNeedsConfirm(AgentPermissionMode.ask), isTrue);
       expect(destructiveToolNeedsConfirm(AgentPermissionMode.auto), isTrue);

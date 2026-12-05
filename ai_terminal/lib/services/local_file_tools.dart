@@ -6,6 +6,7 @@ import '../utils/line_diff.dart';
 import '../utils/local_file_ops.dart';
 import '../utils/tool_args_parser.dart';
 import 'agent_tool.dart';
+import 'tool_capabilities.dart';
 import 'command_executor.dart';
 import 'local_file_policy.dart';
 import '../core/l10n_holder.dart';
@@ -466,6 +467,11 @@ class LocalFileWriteTool extends LocalFileTool {
   @override
   String get name => 'local_file_write';
 
+  /// 覆盖前自动备份（.bak），可从变更台账放回原路径
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.full);
+
   @override
   bool get isWriteOperation => true;
 
@@ -554,6 +560,11 @@ class LocalFilePatchTool extends LocalFileTool {
 
   @override
   String get name => 'local_file_patch';
+
+  /// 覆盖前自动备份，可从变更台账放回原路径
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.full);
 
   @override
   bool get isWriteOperation => true;
@@ -646,6 +657,11 @@ class LocalFileMoveTool extends LocalFileTool {
 
   @override
   String get name => 'local_file_move';
+
+  /// 保留备份，目标被占用时留 .displaced 副本，可放回原路径
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.full);
 
   @override
   bool get isWriteOperation => true;
@@ -741,6 +757,11 @@ class LocalFileDeleteTool extends LocalFileTool {
 
   @override
   String get name => 'local_file_delete';
+
+  /// 默认移入回收区而非直接抹掉，可从变更台账放回原路径
+  @override
+  ToolCapabilities get capabilities =>
+      super.capabilities.copyWith(reversibility: Reversibility.full);
 
   @override
   ToolKind get kind => ToolKind.destructive;
