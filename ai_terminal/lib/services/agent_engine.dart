@@ -5946,13 +5946,25 @@ class AgentEngine {
       buffer.writeln('---');
     }
 
+    // 整段 buffer 脱敏后再送模型。
+    //
+    // 压缩输入取自**会话原文**（`conv.messages`），不是脱敏后的
+    // `_historyForModel()`：会话落在加密本地库里，保留原文是为了让用户回看
+    // 自己执行过什么。但这段文本要发给模型，必须脱敏 —— 泄漏后果还比普通
+    // 对话更重：摘要会写回会话，凭据从此常驻上下文，每一轮都跟着走。
+    //
+    // 在出口处整体脱敏而不是逐字段处理：pinned 区、已有进展、命令块都可能
+    // 带凭据，逐字段写等于把"将来新增字段"留给下一个人漏（audit_logger 里
+    // 同样的教训已经写过一遍）。redact 幂等，重复调用无害。
+    final modelPrompt = SecretRedactor.redact(buffer.toString());
+
     try {
       final history = [
         ChatMessage.create(role: 'system', content: '你是对话压缩助手，只输出指定段落的纯文本，不要解释。')
       ];
       final stream = await _aiProvider.chatStream(
         history: history,
-        prompt: buffer.toString(),
+        prompt: modelPrompt,
         config: _modelConfig,
         systemPrompt: null,
         responseTimeout: aiResponseTimeout,

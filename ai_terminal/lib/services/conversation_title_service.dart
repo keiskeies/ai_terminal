@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/secret_redactor.dart';
 import '../models/ai_model_config.dart';
 import '../models/conversation.dart';
 import 'ai_service.dart';
@@ -135,7 +136,10 @@ class ConversationTitleService {
       reasoningEffort: '',
       reasoningLabel: '',
     );
-    final prompt = _buildPrompt(userText, assistantText);
+    // 取的是会话**原文**（用户第一条诉求 + AI 首轮结论），不是脱敏后的历史。
+    // 用户在第一句话里贴一条含密码的命令是很常见的（"帮我看看这条对不对：
+    // mysql -u root -pXXX"），所以送模型前必须过一遍脱敏。
+    final prompt = SecretRedactor.redact(_buildPrompt(userText, assistantText));
     const systemPrompt = '你是会话命名助手，只输出标题文本本身，不要解释、不要引号、不要换行。';
     try {
       final stream = await provider.chatStream(

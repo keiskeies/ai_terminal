@@ -155,4 +155,39 @@ void main() {
       expect(out, isNot(contains('topsecret')));
     });
   });
+
+  // 送模型的链路一共三条：主对话（_historyForModel）、上下文压缩（拼好的
+  // 整段 buffer）、会话自动命名（首轮诉求 + 首轮结论）。前两条读过原文却
+  // 忘了脱敏时，泄漏是静默的 —— 这里锁住"整段文本过一遍 redact"这个用法
+  // 在三种拼装形态上都成立。
+  group('整段文本脱敏（送模型前的出口检查）', () {
+    test('压缩 buffer：命令块里的口令被替换', () {
+      const buf = '用户: 连库\n'
+          '  [命令] mysql -u root --password=Sup3rS3cret -h db.local → 成功\n'
+          'AI: 连接成功\n---\n';
+      final out = SecretRedactor.redact(buf);
+      expect(out, isNot(contains('Sup3rS3cret')));
+      expect(out, contains('mysql -u root'), reason: '非凭据部分必须保留');
+      expect(SecretRedactor.redact(out), out, reason: '幂等');
+    });
+
+    test('压缩 buffer：pinned 区与已有进展同样被覆盖', () {
+      const buf = '=== 必须逐字保留 ===\n'
+          '数据库口令 AWS_SECRET_ACCESS_KEY=AKIAIOSFODNN7EXAMPLE\n'
+          '=== 已有对话进展 ===\n'
+          '上次用了 Bearer eyJhbGciOiJIUzI1NiJ9.abc.def\n';
+      final out = SecretRedactor.redact(buf);
+      expect(out, isNot(contains('AKIAIOSFODNN7EXAMPLE')));
+      expect(out, isNot(contains('eyJhbGciOiJIUzI1NiJ9')));
+    });
+
+    test('命名提示词：首轮诉求里的口令被替换', () {
+      const prompt = '用户诉求：帮我看看这条命令对不对\n'
+          'mysql -u root -pMyP@ssw0rd -h 10.0.0.1\n'
+          'AI 结论：连接成功\n';
+      final out = SecretRedactor.redact(prompt);
+      expect(out, isNot(contains('MyP@ssw0rd')));
+      expect(out, contains('帮我看看这条命令对不对'));
+    });
+  });
 }
