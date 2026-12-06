@@ -160,6 +160,8 @@ void main() {
         '/root/.ssh/authorized_keys',
         '/home/deploy/.ssh/authorized_keys2',
         '/home/deploy/.ssh/id_rsa',
+        '/root/.ssh/id_ed25519',
+        '/home/deploy/.ssh/id_rsa.bak', // 私钥改了名也是私钥
         '/etc/shadow',
         '/etc/crontab',
         '/etc/cron.d/backdoor',
@@ -186,6 +188,23 @@ void main() {
         final err = await remoteWriteError(path);
         expect(err, isNot(contains('拒绝')), reason: path);
         // 走到连接阶段说明路径校验已通过
+        expect(err, contains('SSH 连接未建立'), reason: path);
+      }
+    });
+
+    test('W-14b: 公钥与备份目录不得误伤（前缀必须根锚定）', () async {
+      // 公钥覆写没有安全后果；备份目录里的同名文件不是生效配置。
+      // 这两类误伤最伤防护效果 —— 用户被拦几次就会无脑放行。
+      for (final path in [
+        '/home/deploy/.ssh/id_rsa.pub',
+        '/home/deploy/.ssh/id_ed25519.pub',
+        '/opt/backup/etc/sudoers.d/old-agent',
+        '/opt/backup/etc/cron.d/legacy',
+        '/srv/archive/etc/systemd/system/old.service',
+        '/etc/profile.d.bak/notes', // 前缀相同的另一个目录
+      ]) {
+        final err = await remoteWriteError(path);
+        expect(err, isNot(contains('拒绝')), reason: path);
         expect(err, contains('SSH 连接未建立'), reason: path);
       }
     });

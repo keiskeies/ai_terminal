@@ -493,7 +493,10 @@ const List<String> _remoteWriteDeniedDirs = [
   '/var/spool/cron/',
 ];
 
-/// 私钥文件（`.ssh/id_rsa`、`.ssh/id_ed25519`…）：覆写等于换掉身份
+/// 私钥文件（`.ssh/id_rsa`、`.ssh/id_ed25519`…）：覆写等于换掉身份。
+///
+/// 只到 `.pub` 为止：公钥被覆写没有安全后果（最坏是登不上，重传一次即可），
+/// 拦它只会让"重新部署公钥"这种正常操作变成需要用户手动干预。
 final RegExp _remoteWriteDeniedPrivateKey = RegExp(r'(^|/)\.ssh/id_[^/]+$');
 
 /// 返回拒绝原因；`null` 表示放行。
@@ -504,21 +507,30 @@ String? _remoteWriteDenial(String normalizedPath,
     {bool isDirectory = false}) {
   final segments = p.posix
       .split(normalizedPath)
-      .where((s) => s.isNotEmpty)
+      .where((s) => s.isNotEmpty && s != '/')
       .toList(growable: false);
   final name = segments.isEmpty ? '' : segments.last;
-  final withSlash = '/${segments.join('/')}/';
+  // 直接用已 normalize 的路径加尾斜杠，而不是用 segments 拼回去：
+  // `p.split` 会把根 `/` 也放进结果，拼回来会变成 `///etc/...`，
+  // 于是 startsWith 永远不成立（这个 bug 让整组目录黑名单失效过）。
+  final withSlash =
+      normalizedPath.endsWith('/') ? normalizedPath : '$normalizedPath/';
 
   if (_remoteWriteDeniedNames.contains(name)) {
     return '拒绝写入敏感系统文件：$normalizedPath\n'
         '该文件被改一行即可获得登录权或提权，Agent 不代写。如需修改请在终端中自行操作。';
   }
-  if (_remoteWriteDeniedPrivateKey.hasMatch(normalizedPath)) {
+  // `.pub` 是公钥，覆写无害；`.pub.bak` 之类不在此列（可能是私钥改了名）。
+  if (!name.endsWith('.pub') &&
+      _remoteWriteDeniedPrivateKey.hasMatch(normalizedPath)) {
     return '拒绝覆写 SSH 私钥：$normalizedPath\n'
         '私钥被替换等于身份被替换。如需重新生成，请自行执行 ssh-keygen。';
   }
   for (final dir in _remoteWriteDeniedDirs) {
-    if (withSlash.contains(dir)) {
+    // 必须**根锚定**比较。用 `contains` 会把备份路径一起拦掉
+    // （`/opt/backup/etc/sudoers.d/old` 只是备份，不是生效配置），
+    // 而误伤会训练用户无脑放行，反而降低整体防护效果。
+    if (withSlash.startsWith(dir)) {
       return '拒绝写入敏感系统目录：$normalizedPath\n'
           '该目录下的文件会在重启后依然生效（计划任务/服务/登录脚本），Agent 不代写。';
     }

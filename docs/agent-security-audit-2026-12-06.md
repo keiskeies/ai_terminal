@@ -66,6 +66,8 @@ reader"判，把 `ls -la ~/.ssh`、`cd ~/.ssh`、`du -sh ~/.gnupg` 全判成 `bl
 | heredoc 未闭合时把剩余行全收成正文 | `mode: append` 被写进文件、`mode` 参数消失（追加退化成覆盖） | 未闭合 → 整块 `return null` |
 | "本块用过 heredoc"就放宽无冒号行 | `old` 用 heredoc、`new` 跨行时，`new` 后半段被静默丢弃，patch 写坏文件 | 去掉整块放宽；主循环的无冒号行一律报错 |
 | `_lastCommandFailureKind` 未随任务归零 | 上一轮用户取消了密码输入，新任务第一轮又能弹框 | `_resetTransientState` 里清空；多机 `hostResults` 的 `interactivePrompt` 补记（否则多机 sudo 被误拒） |
+| P4 拦了 `.ssh/id_*.pub` | 重新部署公钥要人工干预 | 只拦私钥，`.pub` 放行 |
+| P4 目录用 `contains` 匹配 | 备份目录 `/opt/backup/etc/sudoers.d/*` 被误拒 | 改根锚定 `startsWith` |
 
 另有一处**复核误判已更正**：曾认为观测的边界标记进了持久化，实际观测消息只存在于
 内存 `_conversationHistory`（引擎不写 `Conversation.messages`，UI 的观测卡片走
@@ -123,6 +125,16 @@ ls ~/.ssh | xargs cat                warn
 不拦：`/etc/nginx`、`/etc/hosts`、`.ssh/config`、`.bashrc` —— 拦了只会让用户
 学会无脑放行。上传类工具的 `remote` 是**目录**，额外拦 `.ssh`（文件名不可控，
 可能落成 `authorized_keys`）。
+
+两条误伤边界（收紧过一次）：
+
+- **`.pub` 放行**。公钥覆写没有安全后果（最坏是登不上，重传即可），
+  `.ssh/id_rsa.pub` 不该被当成私钥拦。`.pub.bak` 仍拦 —— 可能是私钥改了名。
+- **目录必须根锚定**。`/etc/sudoers.d/` 只能匹配以它开头的路径；
+  用 `contains` 会把 `/opt/backup/etc/sudoers.d/old` 一起拦掉，而那是备份不是
+  生效配置。实现上不能拿 `p.split` 的结果拼回路径 —— 它会把根 `/` 也算一段，
+  拼出 `///etc/...`，导致 `startsWith` 永远不成立（这版实现踩过，整组目录
+  黑名单静默失效，靠 W-13 抓到）。
 
 **P5 为什么不能复用现成字段**：
 
