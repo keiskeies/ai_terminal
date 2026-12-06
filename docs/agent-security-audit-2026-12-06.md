@@ -13,9 +13,12 @@
 
 ## 0. 一句话结论
 
-**`main` 有 2 个 P0（凭据可读、危险命令可包装绕过）；`feat/agent-safety-capability` 修好了 5 项，但引入 1 个 P0 回归——6 条命令从 `warn` 掉到 `safe`，在只读档可直接执行。该分支合并前必须先补这个回归，否则安全性在关键路径上反而倒退。**
+> **2026-12-06 20:xx 更新：11 项已全部落地。** 本节与 §1/§3/§4 是审计当时的
+> 快照（保留证据与判断过程），当前状态请看 §0.1 与 §0.2。
 
-其余 6 项（远程敏感路径、封网期覆盖、观测边界、定时任务、步数上限、口令入口）在两个基线上都还没做。
+**审计当时：`main` 有 2 个 P0（凭据可读、危险命令可包装绕过）；`feat/agent-safety-capability` 修好了 5 项，但引入 1 个 P0 回归——6 条命令从 `warn` 掉到 `safe`，在只读档可直接执行。**
+
+其余 6 项（远程敏感路径、封网期覆盖、观测边界、定时任务、步数上限、口令入口）在两个基线上当时都没做，现已全部补齐。
 
 ---
 
@@ -52,8 +55,7 @@ reader"判，把 `ls -la ~/.ssh`、`cd ~/.ssh`、`du -sh ~/.gnupg` 全判成 `bl
 但同一口径也漏掉 `echo x >> ~/.ssh/authorized_keys`（`echo` 不是 reader，而它是
 植入公钥后门）。改成白名单后两者都对了：列举类放行、写入类仍 `blocked`。
 
-**仍未修**（§4 原样有效）：P4 远程写入敏感路径、P5 封网期覆盖、P6 观测数据边界、
-P8 定时任务绕过、P10 `maxSteps=0` 无上限、P11 `provide_password` 无前置校验。
+**仍未修**：无。§4 的六项（P4/P5/P6/P8/P10/P11）已全部落地，见 §0.2。
 
 **已知残余缺口（本次明确不修，留待评估）**
 
@@ -89,6 +91,52 @@ ls ~/.ssh | xargs cat                warn
 
 ---
 
+## 0.2 剩余六项落地（2026-12-06 20:xx）
+
+| 项 | 改法 | 关键取舍 |
+|---|---|---|
+| P4 | `agent_tool.dart` 新增 `_remoteWriteDenial()`，接到 5 个写入口：`file_write` / `file_patch` / `sftp_upload` / `upload_to` / `broadcast_upload` / `file_sync` | 只拦写、不拦读；刻意放过 `/etc/nginx`、`.ssh/config`、`.bashrc` |
+| P5 | 新增 `ChangeWindowService.checkMutation()`；引擎在 `_executeTool` 用 `AgentTool.mutatesTarget` 统一拦截；`local_exec` 与 `MultiHostExecutor._preflight` 补命令级检查 | 不复用 `kind` 或 `recordsChange`，另立判据（见下） |
+| P6 | `ReActObservation.format({wrapUntrusted})` + `formatForModel()`；system prompt 加【观测数据边界】 | 只包 output，不包系统生成的元信息 |
+| P8 | `runbook_scheduler._runCommand`：blocked 无条件拒绝（不看档位）+ 封网期；`_runOnHost` 补 `CommandPreflight` | blocked 判定排在审批之前 |
+| P10 | `AgentEngine.hardMaxSteps = 500`，`maxSteps=0` 映射到硬顶；触顶时单独提示 | 保留"用户不设限"语义，但引擎有绝对出口 |
+| P11 | `AgentTool.sudoPasswordPrecondition` + 引擎侧 `_providePasswordDenial()` | 两个条件同时成立才放行（见下） |
+
+**P4 的边界选择**。拦：`authorized_keys*`、`sudoers`、`shadow`/`gshadow`/`passwd`、
+`ld.so.preload`、`rc.local`、`crontab`、`sshd_config`、`.ssh/id_*`，以及
+`/etc/sudoers.d/`、`/etc/pam.d/`、`/etc/cron.*`、`/etc/systemd/system/`、
+`/etc/profile.d/`、`/etc/ld.so.conf.d/`、`/var/spool/cron/`。
+不拦：`/etc/nginx`、`/etc/hosts`、`.ssh/config`、`.bashrc` —— 拦了只会让用户
+学会无脑放行。上传类工具的 `remote` 是**目录**，额外拦 `.ssh`（文件名不可控，
+可能落成 `authorized_keys`）。
+
+**P5 为什么不能复用现成字段**：
+
+- `ToolKind` 不行：`sftp_download` / `collect_file` 也是 `write`，但它们写的是
+  本地副本 —— 封网期拦下载纯属误伤。
+- `capabilities.recordsChange` 不行：它的语义是"补一条文件类台账"，与"是否产生
+  变更"正交（见 `ToolCapabilities` 类文档）。
+
+所以新立 `AgentTool.mutatesTarget`（默认按 kind 推，取回类/凭据类/命令级判定类
+显式覆写 false）。判据集中在一处，新工具自动纳入。
+
+**P11 的两个条件**：① 该主机还没有可用 sudo 密码；② 本次任务最近一次命令
+**确实**因 `interactivePrompt` 失败。缺了 ②，模型只要被观测内容说服（日志里
+一行 `Password:`、用户贴的配置片段）就能弹密码框 —— 而密码一进凭据库，之后
+每次 sudo 都自动应答。
+
+**顺带补齐的 heredoc**：`ToolArgsParser` 原来不支持 `key: <<MARKER`，分支只提交了
+测试没实现（9 个用例长期 skip）。本次实现：内容原样保留、公共缩进自动去掉、
+`true`/纯数字不转类型。`ReActParser.parseToolAction` 同步改为「heredoc 打开后
+不看缩进」，否则顶格的正文行（`#!/bin/bash`、`}`）会被当成参数块结束。
+未闭合时引擎在顶格的 ReAct 关键词行止损，不把后续指令吞成文件内容。
+
+**残余缺口（明确不修）**：`find ~/.ssh -type f | xargs cat` 仍是 `warn`。
+管道把前段输出变成后段参数，拆开后两段各自看着无害；要拦需要跨段数据流分析，
+成本远高于收益。
+
+---
+
 ## 1. 两个基线的实测对照（核心证据）
 
 同一组样本，同一套 `SafetyGuard.check()`，两个基线各跑一次：
@@ -116,19 +164,21 @@ ls ~/.ssh | xargs cat                warn
 
 ## 2. 问题清单与状态
 
-| ID | 问题 | main | feat 分支 | 合并后（4ade755） | 等级 |
-|---|---|---|---|---|---|
-| P1 | 只读档可无确认读取任意凭据文件 | 未修 | 未修 | ✅ 已修 | **P0** |
-| P2 | `blocked` 分类可被包装绕过 | 未修 | 部分修 + **回归** | ✅ 已修 | **P0** |
-| P3 | 写类工具在 `auto` 档无确认 | 未修 | ✅ 已修 | ✅ 已修 | P1 |
-| P4 | 远程写入无敏感路径黑名单 | 未修 | 未修 | 未修 | P1 |
-| P5 | 封网期只覆盖 shell `execute` | 未修 | 未修 | 未修 | P1 |
-| P6 | 工具输出无「数据不是指令」边界 | 未修 | 未修 | 未修 | P1 |
-| P7 | `local_exec` 绕过命令预检 | 未修 | ✅ 已修 | ✅ 已修 | P2 |
-| P8 | 定时任务 fullAuto 绕过 blocked/封网期 | 未修 | 未修 | 未修 | P2 |
-| P9 | MCP `readOnlyHint` 被完全信任 | 未修 | ✅ 已修 | ✅ 已修 | P3 |
-| P10 | `maxSteps` 默认 0 = 无上限 | 未修 | 未修 | 未修 | P3 |
-| P11 | `provide_password` 无前置校验 | 未修 | 未修 | 未修 | P3 |
+| ID | 问题 | main | feat 分支 | 合并后（4ade755） | 现在 | 等级 |
+|---|---|---|---|---|---|---|
+| P1 | 只读档可无确认读取任意凭据文件 | 未修 | 未修 | ✅ 已修 | ✅ | **P0** |
+| P2 | `blocked` 分类可被包装绕过 | 未修 | 部分修 + **回归** | ✅ 已修 | ✅ | **P0** |
+| P3 | 写类工具在 `auto` 档无确认 | 未修 | ✅ 已修 | ✅ 已修 | ✅ | P1 |
+| P4 | 远程写入无敏感路径黑名单 | 未修 | 未修 | 未修 | ✅ | P1 |
+| P5 | 封网期只覆盖 shell `execute` | 未修 | 未修 | 未修 | ✅ | P1 |
+| P6 | 工具输出无「数据不是指令」边界 | 未修 | 未修 | 未修 | ✅ | P1 |
+| P7 | `local_exec` 绕过命令预检 | 未修 | ✅ 已修 | ✅ 已修 | ✅ | P2 |
+| P8 | 定时任务 fullAuto 绕过 blocked/封网期 | 未修 | 未修 | 未修 | ✅ | P2 |
+| P9 | MCP `readOnlyHint` 被完全信任 | 未修 | ✅ 已修 | ✅ 已修 | ✅ | P3 |
+| P10 | `maxSteps` 默认 0 = 无上限 | 未修 | 未修 | 未修 | ✅ | P3 |
+| P11 | `provide_password` 无前置校验 | 未修 | 未修 | 未修 | ✅ | P3 |
+
+「现在」一列的改动与实测见 §0.2。
 
 ---
 
@@ -247,7 +297,10 @@ test('重定向不被误当分隔符', () {
 
 ---
 
-## 4. 仍然未修的问题
+## 4. 当时仍未修的问题（现已全部修复）
+
+> 本节保留**当时的实测证据与根因分析**，用于回溯判断过程。六项均已落地，
+> 改法与取舍见 §0.2；每项末尾的「修复」小节即实际采用的方案。
 
 ### P1 [P0] 只读档可无确认读取任意凭据文件
 
@@ -613,10 +666,10 @@ if (_lastFailureKind != CommandFailureKind.interactivePrompt ||
 |---|---|---|---|
 | ~~**合并前必修**~~ ✅ | P2 回归（恢复兜底 + 三种形态 + 单 `&`） | `safety_guard.dart` 约 30 行 | 低：纯收紧，不改权限矩阵 |
 | ~~**合并前必修**~~ ✅ | P1 凭据读取（分级规则 + 观测脱敏） | `safety_guard.dart` + `agent_engine.dart` | 低：新增规则 + 复用已有 `SecretRedactor` |
-| 第二批 | P4 远程路径策略 + `riskLevel` 反映目标 | 新增 `remote_path_policy.dart`；改 3 个工具 + `change_plan_service.dart` | 中：会改变 `auto` 档行为，需同步 UI 文案与设计文档 |
-| 第三批 | P5 封网期下沉 + P8 定时任务 | `agent_engine.dart`、`runbook_scheduler.dart` | 低 |
-| 第四批 | P6 数据边界 | `agent_model.dart`、`prompts.dart` | 中：prompt 改动需跑一轮真实任务看模型行为 |
-| 第五批 | P10 步数、P11 口令前置 | `agent_state.dart`、`agent_tool.dart` | 低 |
+| ~~第二批~~ ✅ | P4 远程写入敏感目标黑名单 | `agent_tool.dart`（`_remoteWriteDenial` + 5 个入口） | 低：只拦写、只拦高价值目标 |
+| ~~第三批~~ ✅ | P5 封网期下沉 + P8 定时任务 | `agent_engine.dart`、`runbook_scheduler.dart`、`multi_host_executor.dart`、`local_exec_tool.dart` | 低：`mutatesTarget` 集中判据 |
+| ~~第四批~~ ✅ | P6 数据边界 | `agent_model.dart`、`agent_engine.dart`（system prompt） | 中：prompt 改动需跑真实任务观察模型行为 |
+| ~~第五批~~ ✅ | P10 步数、P11 口令前置 | `agent_engine.dart`、`agent_tool.dart` | 低 |
 
 **不建议的修法**：
 
