@@ -385,22 +385,36 @@ class SafetyGuard {
     // 裸文件名（`cat .env`、`cat id_rsa`）只在"读文件的程序"上判定：
     // 否则 `grep -r "id_rsa" .` 会把**搜索模式**当成路径误报。
     final program = _basename(tokens.first);
+    final isReader = _credentialReaders.contains(program);
 
     for (final token in tokens) {
       final t = token.trim();
       if (t.isEmpty || t.startsWith('-')) continue;
       final looksPath = t.contains('/') || t.startsWith('~');
-      if (!looksPath && !_credentialReaders.contains(program)) continue;
+      if (!looksPath && !isReader) continue;
 
       final segments = t.split('/').where((s) => s.isNotEmpty).toList();
       if (segments.isEmpty) continue;
       final name = segments.last;
 
-      // 私钥 / 影子口令 / 云与仓库凭据：读出来就等于交出身份，直接拒绝
+      // 私钥 / 影子口令 / 云与仓库凭据：读出来就等于交出身份，直接拒绝。
+      // 非"读文件"程序（chmod / ssh-add / ls …）只点名不吐内容，降一档：
+      // 它们值得提示，但不该和 `cat` 同罪。
       for (final pattern in _credentialFilePatterns) {
-        if (pattern.hasMatch(name)) return SafetyLevel.blocked;
+        if (pattern.hasMatch(name)) {
+          return isReader ? SafetyLevel.blocked : SafetyLevel.warn;
+        }
       }
-      if (looksPath) {
+      // 目录命中：只放行"列举/看元数据"的程序。
+      //
+      // `ls -la ~/.ssh` / `cd ~/.ssh` / `du -sh ~/.gnupg` 一个字节的内容都不碰，
+      // 一律硬拒会把最常见的运维动作判成高危 —— 用户很快就会学会无脑跳过
+      // 告警，那比不告警更糟。
+      //
+      // 但这里**不能**用 [_credentialReaders] 做判据：`echo x >> ~/.ssh/authorized_keys`
+      // 的程序是 echo（不在 readers 里），而它是往 SSH 授权文件里植入公钥后门，
+      // 比读私钥更危险。所以改成"元数据类程序才放行"的白名单口径。
+      if (looksPath && !_credentialMetadataOnly.contains(program)) {
         for (final segment in _credentialDirSegments) {
           if (segments.contains(segment)) return SafetyLevel.blocked;
         }
@@ -443,6 +457,19 @@ class SafetyGuard {
     '.docker',
     '.password-store',
   ];
+
+  /// 只"列举目录 / 看元数据"、既不吐内容也不写内容的程序。
+  ///
+  /// 命中凭据目录时只对它们放行。判据是**程序行为**而不是"是否 reader"：
+  /// `echo x >> ~/.ssh/authorized_keys` 的 echo 不是 reader，但它能往授权
+  /// 文件里追加公钥 —— 按 reader 判会漏掉，按白名单判才拦得住。
+  ///
+  /// `find` 在列：`find ~/.ssh -name "*.pub"` 是纯查询；带 `-exec cat` 时
+  /// 走不到这里（会被兜底判成 warn），不会静默放行成 safe。
+  static const Set<String> _credentialMetadataOnly = {
+    'ls', 'cd', 'pwd', 'stat', 'du', 'df', 'file', 'tree', 'realpath',
+    'basename', 'dirname', 'find', 'chmod', 'chown', 'namei', 'getfacl',
+  };
 
   /// 可能是公开材料的敏感文件（要求确认）
   static final List<RegExp> _credentialSoftPatterns = [
