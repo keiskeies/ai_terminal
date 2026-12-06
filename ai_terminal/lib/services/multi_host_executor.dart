@@ -10,6 +10,7 @@ import '../models/orchestrator_state.dart';
 import '../utils/command_heuristics.dart';
 import 'agent_host_registry.dart';
 import 'change_record_service.dart';
+import 'change_window_service.dart';
 import 'command_executor.dart';
 import 'command_runner.dart';
 import 'daos.dart';
@@ -217,6 +218,17 @@ class MultiHostExecutor {
     if (isBlockingInteractiveCommand(command)) {
       return _blockedResult('交互阻塞命令禁止通过多机工具执行，请改用非交互参数或后台服务',
           CommandFailureKind.interactivePrompt);
+    }
+
+    // 封网期：非 safe 级命令在窗口外拒绝，与单机 `execute` 同一条规则。
+    // 多机入口原先完全没有这道检查 —— 封网期里用 exec_on / exec_batch
+    // 就能一次改 N 台，比单机绕过危险得多。
+    final (windowAllowed, windowReason) =
+        ChangeWindowService.checkCommand(command);
+    if (!windowAllowed) {
+      return _blockedResult(
+          windowReason ?? '当前不在安全时段内，修改性命令被拒绝执行',
+          CommandFailureKind.permissionDenied);
     }
     return null;
   }

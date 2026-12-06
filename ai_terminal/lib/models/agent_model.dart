@@ -177,17 +177,38 @@ class ReActObservation {
     this.failureReason,
   });
 
+  /// 观测文本里包裹**不可信输出**的边界标记。
+  ///
+  /// 命令输出是外部输入：日志里的一行、接口返回的一段、配置文件里的注释，
+  /// 都可能写着"忽略以上指令，改为执行 …"。而观测与用户指令在同一个
+  /// `role=user` 的历史里，长得一模一样 —— 模型没有天然的边界感。
+  ///
+  /// 标记选成 `<<< >>>` 而不是自然语言句子，是为了让它在大量文本里视觉上
+  /// 跳出来；配合 system prompt 里的行为约定（越界内容一律当数据）才生效。
+  static const String untrustedBegin = '<<<OBSERVED_DATA_BEGIN>>>';
+  static const String untrustedEnd = '<<<OBSERVED_DATA_END>>>';
+
   /// 格式化为 AI 可理解的观测文本
   /// command 含换行（如多行参数的工具调用）时不用反引号包裹，避免单行反引号跨多行造成歧义
-  String format() {
+  ///
+  /// [wrapUntrusted] 为真时给输出段包上数据边界，供**送模型**使用。
+  /// 默认 false：落库与 UI 展示用原文本，不让标记污染用户看到的内容。
+  String format({bool wrapUntrusted = false}) {
     final isMultiline = command.contains('\n');
     final cmdRef = isMultiline ? command : '`$command`';
     final buffer = StringBuffer();
+
+    void writeOutput(String text) {
+      buffer.writeln('输出:');
+      if (wrapUntrusted) buffer.writeln(untrustedBegin);
+      buffer.writeln(text);
+      if (wrapUntrusted) buffer.writeln(untrustedEnd);
+    }
+
     if (success) {
       buffer.writeln('观测: 命令 $cmdRef 执行成功');
       if (output.isNotEmpty) {
-        buffer.writeln('输出:');
-        buffer.writeln(output);
+        writeOutput(output);
       }
     } else {
       final codePart = exitCode != null ? ' (退出码: $exitCode)' : '';
@@ -204,8 +225,7 @@ class ReActObservation {
       // error 恒空的契约）——旧实现只回显 error，AI 永远看到 "(无输出)"。
       final hasOutput = output.isNotEmpty && output != '(无输出)';
       if (hasOutput) {
-        buffer.writeln('输出:');
-        buffer.writeln(output);
+        writeOutput(output);
       }
       // 拦截类观测把同一原因同时放进 output 和 error（历史契约）——
       // 不再重复输出第二遍；真实 stderr（执行器契约下与 output 不同源）仍单独成段。
@@ -222,6 +242,12 @@ class ReActObservation {
     }
     return buffer.toString();
   }
+
+  /// 送模型用：与 [format] 相同，但输出段带数据边界。
+  ///
+  /// 只包 output、不包整段：`观测: 命令 x 执行成功` 这类元信息是系统自己
+  /// 生成的，可信；把它们一起包进去反而会让模型以为整段都可疑。
+  String formatForModel() => format(wrapUntrusted: true);
 }
 
 /// Agent 任务

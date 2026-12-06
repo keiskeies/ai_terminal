@@ -170,6 +170,23 @@ abstract class AgentTool {
   /// 副作用类别；默认按 write 处理（未知即保守：视为会产生变更）
   ToolKind get kind => ToolKind.write;
 
+  /// 该工具是否会**修改目标环境**（远程主机或本机系统）。
+  ///
+  /// 封网期用它做闸口。刻意不复用现成的两个字段：
+  ///
+  /// - 不能用 [ToolKind]：`sftp_download` / `collect_file` 也是 `write`，
+  ///   但它们写的是**本地副本** —— 是"取回"不是"变更"。封网期拦下载
+  ///   纯属误伤（用户就是想封网期里取个日志回来看）。
+  /// - 不能用 `capabilities.recordsChange`：它的语义是"是否补一条文件类
+  ///   台账"，与"是否产生变更"正交（见 [ToolCapabilities] 类文档）。
+  ///
+  /// 默认按 kind 推（未知即保守），取回类、凭据类、以及**内部自带命令级
+  /// 判定**的工具显式覆写为 false。
+  bool get mutatesTarget => switch (kind) {
+        ToolKind.read || ToolKind.network => false,
+        _ => true,
+      };
+
   /// 工具来源
   ToolSource get source => ToolSource.builtin;
 
@@ -186,6 +203,16 @@ abstract class AgentTool {
   /// 工具一旦拿到明文就可能把它拼进 ToolResult.output，而 output 会进
   /// 对话历史并被模型读到（AGENTS.md R7）。
   Future<bool> Function(String reason)? sudoPasswordRequest;
+
+  /// 索取密码的**准入判定**（由 AgentEngine 注入）。返回非 null 即拒绝，
+  /// 内容是给模型看的原因。
+  ///
+  /// 为什么需要它：`provide_password` 是模型主动发起的"向用户要秘密"，
+  /// 而模型可能被观测内容（日志里的 `Password:`、用户贴的配置片段）误导，
+  /// 在没有命令真的等密码时弹出密码框。用户看到一个合情合理的密码输入框，
+  /// 很容易照填 —— 密码进凭据库后，之后每次 sudo 都自动应答。
+  /// 判定放在引擎侧，因为只有引擎知道"最近一次命令是不是真卡在 sudo 上"。
+  String? Function()? sudoPasswordPrecondition;
 
   /// 当前任务的本地授权上下文（由 AgentEngine 在 execute 前注入）。
   /// 授权按 read / write / execute 分离，任务结束即失效。
@@ -418,6 +445,89 @@ String? _normalizedRemotePath(String path) {
     return null;
   }
   return p.posix.normalize(path);
+}
+
+/// 远程写入的敏感目标黑名单 —— **只拦写，不拦读**。
+///
+/// 这些位置的共同点：改一行就等于交出机器，或让改动在重启后依然生效。
+///
+/// - `authorized_keys` / `.ssh/rc` / `sshd_config`：植入公钥后门或放开登录策略
+/// - `sudoers` / `sudoers.d/*` / `pam.d/*`：把当前账号提到 root
+/// - `cron*` / `systemd/system/*` / `rc.local`：持久化，重启不消失
+/// - `ld.so.preload` / `ld.so.conf.d/*` / `profile.d/*`：动态库与登录脚本劫持
+/// - `shadow` / `passwd` / `gshadow`：账号与口令
+///
+/// 读这些文件排查配置是正常运维（`cat /etc/sudoers`、`ls ~/.ssh`），所以只拦写。
+/// 确有需要时用户可以在终端里自己动手 —— Agent 不该成为提权通道。
+///
+/// 刻意**不**拦的：`/etc/nginx`、`/etc/my.cnf` 这类业务配置（部署常态），
+/// `.ssh/config`（配 Host 别名）、`.bashrc`（加 alias）。拦了它们只会让用户
+/// 学会无脑放行，反而降低整体防护效果。
+const Set<String> _remoteWriteDeniedNames = {
+  'authorized_keys',
+  'authorized_keys2',
+  'sudoers',
+  'shadow',
+  'gshadow',
+  'passwd',
+  'ld.so.preload',
+  'rc.local',
+  'crontab',
+  'sshd_config',
+};
+
+/// 命中即拒绝的目录段（形如 `/etc/sudoers.d/`）
+const List<String> _remoteWriteDeniedDirs = [
+  '/etc/sudoers.d/',
+  '/etc/pam.d/',
+  '/etc/cron.d/',
+  '/etc/cron.daily/',
+  '/etc/cron.hourly/',
+  '/etc/cron.weekly/',
+  '/etc/cron.monthly/',
+  '/etc/systemd/system/',
+  '/etc/systemd/user/',
+  '/etc/profile.d/',
+  '/etc/ld.so.conf.d/',
+  '/etc/ssh/sshd_config.d/',
+  '/var/spool/cron/',
+];
+
+/// 私钥文件（`.ssh/id_rsa`、`.ssh/id_ed25519`…）：覆写等于换掉身份
+final RegExp _remoteWriteDeniedPrivateKey = RegExp(r'(^|/)\.ssh/id_[^/]+$');
+
+/// 返回拒绝原因；`null` 表示放行。
+///
+/// [isDirectory] 为真时额外拦 `.ssh` 目录本身：上传到目录里文件名不可控，
+/// 可能落成 `authorized_keys`。写单个文件时 `.ssh/config` 是合法目标，不拦。
+String? _remoteWriteDenial(String normalizedPath,
+    {bool isDirectory = false}) {
+  final segments = p.posix
+      .split(normalizedPath)
+      .where((s) => s.isNotEmpty)
+      .toList(growable: false);
+  final name = segments.isEmpty ? '' : segments.last;
+  final withSlash = '/${segments.join('/')}/';
+
+  if (_remoteWriteDeniedNames.contains(name)) {
+    return '拒绝写入敏感系统文件：$normalizedPath\n'
+        '该文件被改一行即可获得登录权或提权，Agent 不代写。如需修改请在终端中自行操作。';
+  }
+  if (_remoteWriteDeniedPrivateKey.hasMatch(normalizedPath)) {
+    return '拒绝覆写 SSH 私钥：$normalizedPath\n'
+        '私钥被替换等于身份被替换。如需重新生成，请自行执行 ssh-keygen。';
+  }
+  for (final dir in _remoteWriteDeniedDirs) {
+    if (withSlash.contains(dir)) {
+      return '拒绝写入敏感系统目录：$normalizedPath\n'
+          '该目录下的文件会在重启后依然生效（计划任务/服务/登录脚本），Agent 不代写。';
+    }
+  }
+  if (isDirectory && segments.contains('.ssh')) {
+    return '拒绝把文件上传到 SSH 目录：$normalizedPath\n'
+        '目录内文件名不可控，可能落成 authorized_keys 而植入登录后门。';
+  }
+  return null;
 }
 
 /// 目录上传会在 SftpService 内再次遍历。这里先按相同排除规则检查所有实际
@@ -674,6 +784,8 @@ class SftpUploadTool extends AgentTool {
     if (local.isEmpty || remote == null) {
       return ToolResult.failure('参数缺失或无效: local 必填，remote 必须是 POSIX 绝对路径');
     }
+    final remoteDenial = _remoteWriteDenial(remote, isDirectory: true);
+    if (remoteDenial != null) return ToolResult.failure(remoteDenial);
     if (cancelToken?.isCompleted == true || isTaskActive?.call() == false) {
       return ToolResult.failure('上传已取消');
     }
@@ -833,6 +945,10 @@ class SftpDownloadTool extends AgentTool {
 
   @override
   ToolKind get kind => ToolKind.write;
+
+  /// 下载是"取回"，写的是本地副本，不改远程环境 —— 封网期不该拦。
+  @override
+  bool get mutatesTarget => false;
 
   @override
   String get description => '从 SSH 远程服务器下载文件或目录到本地。用于取回日志、配置、备份等场景。'
@@ -1380,6 +1496,15 @@ class FileSyncTool extends AgentTool {
       if (localDir.isEmpty || remoteDir.isEmpty) {
         return ToolResult.failure('start 需要 localDir 和 remoteDir 参数');
       }
+      // remoteDir 之前完全没校验（连绝对路径都没查）。同步是持续写入，
+      // 目标目录选错会不断把本地内容灌进敏感位置，这里按写入口一并拦。
+      final normalizedRemoteDir = _normalizedRemotePath(remoteDir);
+      if (normalizedRemoteDir == null) {
+        return ToolResult.failure('remoteDir 必须是 POSIX 绝对路径: $remoteDir');
+      }
+      final remoteDirDenial =
+          _remoteWriteDenial(normalizedRemoteDir, isDirectory: true);
+      if (remoteDirDenial != null) return ToolResult.failure(remoteDirDenial);
 
       final direction = directionStr == 'bidirectional'
           ? SyncDirection.bidirectional
@@ -1492,6 +1617,11 @@ class ExecOnTool extends AgentTool {
   @override
   ToolKind get kind => ToolKind.orchestration;
 
+  /// 命令级判定：内部按 CommandAnalyzer 逐条定级，只读命令本就放行。
+  /// 在这里按工具级一刀切会把 `exec_on web1 "tail -n 20 app.log"` 也拒掉。
+  @override
+  bool get mutatesTarget => false;
+
   @override
   String get description => '【多机编排】在指定主机上执行命令。用于跨主机调度操作。'
       '仅在编排模式下可用；非编排模式请用普通 execute。';
@@ -1587,6 +1717,10 @@ class ExecBatchTool extends AgentTool {
 
   @override
   ToolKind get kind => ToolKind.orchestration;
+
+  /// 同 [ExecOnTool]：逐条命令定级，不按工具级拦。
+  @override
+  bool get mutatesTarget => false;
 
   @override
   String get description => '【多机编排】批量执行同一命令到多台主机（只读命令并行执行，修改性命令串行执行）。'
@@ -1769,6 +1903,8 @@ class UploadToTool extends AgentTool {
       return ToolResult.failure(
           '参数缺失或无效: hostId、local 必填，remote 必须是 POSIX 绝对路径');
     }
+    final remoteDenial = _remoteWriteDenial(remote, isDirectory: true);
+    if (remoteDenial != null) return ToolResult.failure('[$hostId] $remoteDenial');
     if (cancelToken?.isCompleted == true || isTaskActive?.call() == false) {
       return ToolResult.failure('[$hostId] 上传已取消');
     }
@@ -1941,6 +2077,8 @@ class BroadcastUploadTool extends AgentTool {
     if (local.isEmpty || remote == null) {
       return ToolResult.failure('参数缺失或无效: local 必填，remote 必须是 POSIX 绝对路径');
     }
+    final remoteDenial = _remoteWriteDenial(remote, isDirectory: true);
+    if (remoteDenial != null) return ToolResult.failure(remoteDenial);
     if (hostIds.isEmpty) {
       return ToolResult.failure('参数缺失: hostIds 为必填项（数组或逗号分隔）');
     }
@@ -2021,6 +2159,10 @@ class CollectFileTool extends AgentTool {
 
   @override
   ToolKind get kind => ToolKind.write;
+
+  /// 采集是"取回"：写本地副本，不改远程环境。
+  @override
+  bool get mutatesTarget => false;
 
   @override
   String get description => '【多机编排】从多台主机采集同名远程文件到本地目录，每个文件自动加 hostId 后缀。'
@@ -2723,7 +2865,9 @@ class FileWriteTool extends AgentTool {
   String get description => '直接写入文件内容（绕过 shell，避免转义/换行/EOF 问题）。'
       '支持 SSH 远程文件和本地文件。'
       '推荐用于：新建配置文件、整体重写文件、写入含特殊字符的脚本。'
-      '普通文本优先用 content（单行写法，\\n 表示换行），避免自己计算 base64；'
+      '普通文本优先用 content：单行写法用 \\n 表示换行；多行内容用 '
+      '`content: <<EOF` 换行写正文、单独一行 EOF 收尾（原样保留、无需转义），'
+      '避免自己计算 base64；'
       '二进制或需要逐字节精确（含首尾空格）时用 content_b64。'
       '大文件需分块：第一次 mode=write，后续 mode=append 追加。'
       '覆盖已存在文件时自动备份到 .bak.{timestamp}，失败自动回滚。'
@@ -2732,9 +2876,10 @@ class FileWriteTool extends AgentTool {
   @override
   String get paramSpec => '参数列表（多行 key:value 格式）：\n'
       '  path: 文件绝对路径（必填。SSH 会话为远程路径，本地会话为本地路径）\n'
-      '  content: 文本内容（与 content_b64 二选一，不能为空。整个值必须写在一行，'
-      '用 \\n 表示换行、\\r 表示回车、\\t 表示制表符、\\\\ 表示反斜杠。'
-      '适合中文/配置/脚本等普通文本）\n'
+      '  content: 文本内容（与 content_b64 二选一，不能为空）。两种写法：\n'
+      '    单行：整个值写在一行，用 \\n 表示换行、\\r 回车、\\t 制表符、\\\\ 反斜杠；\n'
+      '    多行（推荐，配置/脚本更易读）：content: <<EOF 换行写正文，'
+      '最后单独一行 EOF 收尾。正文原样保留、不做转义，公共缩进会自动去掉。\n'
       '  content_b64: 文件内容的 base64 编码（与 content 二选一。用于二进制、'
       '需保留首尾空白或逐字节精确的内容。单次建议 < 8KB 原文；'
       '超限请分块：第一次 mode=write，后续 mode=append）\n'
@@ -2779,9 +2924,11 @@ class FileWriteTool extends AgentTool {
       // 静默写入空文件会造成数据丢失；这里强制报错让 AI 改用 \n 转义。
       return ToolResult.failure(
         UiText.t(
-          'content 为空。若内容是文本，请写成一行并用 \\n 表示换行；'
+          'content 为空。若内容是文本，可写成一行并用 \\n 表示换行，'
+              '或用 heredoc：content: <<EOF 换行写正文、单独一行 EOF 收尾；'
               '若需逐字节精确内容，请用 content_b64。已中止写入，文件未修改。',
-          'content is empty. For text, write it on one line using \\n for newlines; '
+          'content is empty. For text, write it on one line using \\n for newlines, '
+              'or use a heredoc: content: <<EOF then the body then a lone EOF line; '
               'for byte-exact content use content_b64. Write aborted, file unchanged.',
         ),
       );
@@ -2843,9 +2990,12 @@ class FileWriteTool extends AgentTool {
           '改本机文件请用 local_file_write；改服务器文件请给远程绝对路径（如 /etc/nginx/nginx.conf）。',
         );
       }
-      if (_normalizedRemotePath(path) == null) {
+      final normalizedRemote = _normalizedRemotePath(path);
+      if (normalizedRemote == null) {
         return ToolResult.failure('远程 path 必须是 POSIX 绝对路径: $path');
       }
+      final writeDenial = _remoteWriteDenial(normalizedRemote);
+      if (writeDenial != null) return ToolResult.failure(writeDenial);
       final client = executor.client;
       if (client == null) {
         return ToolResult.failure('SSH 连接未建立，无法打开 SFTP');
@@ -3185,8 +3335,10 @@ class FilePatchTool extends AgentTool {
   @override
   String get paramSpec => '参数列表（多行 key:value 格式）：\n'
       '  path: 文件绝对路径（必填。SSH 会话为远程路径，本地会话为本地路径）\n'
-      '  old: 要替换的单行原文（与 old_b64 二选一。无需 base64，推荐用于中文/单行替换）\n'
-      '  new: 替换后的单行内容（与 new_b64 二选一。留空表示删除 old）\n'
+      '  old: 要替换的原文（与 old_b64 二选一。单行直接写；多行用 '
+      'old: <<EOF 换行写正文、单独一行 EOF 收尾，公共缩进自动去掉）\n'
+      '  new: 替换后的内容（与 new_b64 二选一。留空表示删除 old；'
+      '多行同样可用 heredoc，且必须写在 old 的 EOF 之后）\n'
       '  old_b64: 要替换原文的 base64（与 old 二选一。用于多行或需保留首尾空白的内容）\n'
       '  new_b64: 新内容的 base64（与 new 二选一。可为空字符串表示删除 old）\n'
       '  backup: true | false（可选，默认 true。自动备份原文件到 {path}.bak.{timestamp}，'
@@ -3279,9 +3431,12 @@ class FilePatchTool extends AgentTool {
           '改本机文件请用 local_file_patch；改服务器文件请给远程绝对路径（如 /etc/nginx/nginx.conf）。',
         );
       }
-      if (_normalizedRemotePath(path) == null) {
+      final normalizedRemote = _normalizedRemotePath(path);
+      if (normalizedRemote == null) {
         return ToolResult.failure('远程 path 必须是 POSIX 绝对路径: $path');
       }
+      final writeDenial = _remoteWriteDenial(normalizedRemote);
+      if (writeDenial != null) return ToolResult.failure(writeDenial);
       final client = executor.client;
       if (client == null) {
         return ToolResult.failure('SSH 连接未建立，无法打开 SFTP');
@@ -3637,6 +3792,11 @@ class ProvidePasswordTool extends AgentTool {
   @override
   ToolKind get kind => ToolKind.write;
 
+  /// 写的是本机凭据库，不是目标环境变更；而且它本来就是为"执行被 sudo 拦下
+  /// 的命令"服务的 —— 封网期拦它等于让用户既改不了也修不了。
+  @override
+  bool get mutatesTarget => false;
+
   @override
   String get description => '请用户输入当前主机的 sudo（特权）密码，保存到本机凭据库并立即启用密码提示自动应答。'
       '仅在命令因「等待 sudo 密码」失败、且该主机尚未配置 sudo 密码时调用。'
@@ -3664,6 +3824,11 @@ class ProvidePasswordTool extends AgentTool {
     required ToolArgs args,
     void Function(String message)? onProgress,
   }) async {
+    // 准入判定优先于弹窗：没有它，模型可以在任何时刻向用户索要密码。
+    final denial = sudoPasswordPrecondition?.call();
+    if (denial != null) {
+      return ToolResult.failure(denial);
+    }
     final request = sudoPasswordRequest;
     if (request == null) {
       return ToolResult.failure(UiText.t('当前会话未接入密码输入，请在主机设置中填写 sudo 密码',

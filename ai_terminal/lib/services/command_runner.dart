@@ -196,7 +196,7 @@ class CommandPreflight {
           output: '命令无法可靠执行: $syntaxReason',
           success: false,
           error: unclosedReason ?? syntaxReason,
-        ).format(),
+        ).formatForModel(),
       );
     }
 
@@ -219,7 +219,7 @@ class CommandPreflight {
           output: reason,
           success: false,
           error: reason,
-        ).format(),
+        ).formatForModel(),
         // 与权限拦截分支一致：blocked 级追加一条带原因的审计记录
         auditOutput: safetyLevel == SafetyLevel.blocked ? reason : null,
         auditTag: '链式拦截分支',
@@ -242,7 +242,7 @@ class CommandPreflight {
           output: reason,
           success: false,
           error: reason,
-        ).format(),
+        ).formatForModel(),
       );
     }
 
@@ -268,7 +268,7 @@ class CommandPreflight {
               '如果目标确实是远程服务器，请改用服务器支持的 shell 语法。',
           success: false,
           error: '本机命令误发到远程',
-        ).format(),
+        ).formatForModel(),
       );
     }
 
@@ -285,7 +285,7 @@ class CommandPreflight {
           output: '封网期内禁止执行修改性命令（仅允许只读命令）',
           success: false,
           error: windowReason ?? '封网期拦截',
-        ).format(),
+        ).formatForModel(),
       );
     }
 
@@ -310,7 +310,7 @@ class CommandPreflight {
               : '当前权限模式禁止执行该命令（当前等级: $safetyLevel）\n原因: $reasonZh',
           success: false,
           error: readOnly ? '只读模式拦截' : reasonZh,
-        ).format(),
+        ).formatForModel(),
         // 审计日志：被拦截的 blocked 命令追加记录（执行前已写一条 executed=false）
         auditOutput: safetyLevel == SafetyLevel.blocked ? reasonZh : null,
         auditTag: '拦截分支',

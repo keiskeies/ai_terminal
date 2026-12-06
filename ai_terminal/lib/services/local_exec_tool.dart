@@ -10,6 +10,7 @@ import '../utils/tool_args_parser.dart';
 import 'agent_tool.dart';
 import 'tool_capabilities.dart';
 import 'command_executor.dart';
+import 'change_window_service.dart';
 import 'local_access.dart';
 import 'local_file_policy.dart';
 import '../core/l10n_holder.dart';
@@ -37,6 +38,11 @@ class LocalExecTool extends AgentTool {
 
   @override
   ToolKind get kind => ToolKind.destructive;
+
+  /// 命令级判定：本工具内部已按 SafetyGuard 给命令定级并做封网期检查，
+  /// 引擎不能按工具级一刀切 —— 否则 `local_exec ls` 在封网期也会被拒。
+  @override
+  bool get mutatesTarget => false;
 
   /// 本机 shell 无法逐文件回滚，不能记进远程变更台账（否则回滚会打到服务器）。
   ///
@@ -145,6 +151,27 @@ class LocalExecTool extends AgentTool {
       return ToolResult.failure('本机命令被安全策略拦截（${safetyLevel.name}）: $reason\n'
           '该等级的命令不会在本机执行（全自动档同样拒绝）。'
           '请改用更精确、可逆的操作，或请用户自行在终端中执行。');
+    }
+
+    // ── 0.5 封网期 ──────────────────────────────────────────
+    //
+    // 与 SSH 的 `execute` 同一条规则：非 safe 级命令在窗口外拒绝。
+    // 这道检查原先只在 `command_runner` 里，于是封网期里换成本工具就能改
+    // 本机 —— 用户以为"封网期内不会有变更"，实际只是没走那条路。
+    final (windowAllowed, windowReason) =
+        ChangeWindowService.checkCommand(command);
+    if (!windowAllowed) {
+      await AuditLogger.log(
+        hostId: localHostId,
+        command: command,
+        safetyLevel: safetyLevel.name,
+        output: '封网期拦截: ${windowReason ?? ''}',
+        executed: false,
+        metadata: auditMetadata,
+      );
+      return ToolResult.failure(
+          '封网期拦截：${windowReason ?? '当前不在安全时段内'}\n'
+          '只读命令仍可执行；如需变更请在安全时段内操作。');
     }
 
     // 审计（执行前）：即使中途崩溃或用户拒绝目录授权，也能追溯"曾发起过"

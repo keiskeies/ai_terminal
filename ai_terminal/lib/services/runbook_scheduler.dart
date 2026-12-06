@@ -4,11 +4,14 @@ import 'dart:io';
 import 'package:uuid/uuid.dart';
 
 import '../core/safety_guard.dart';
+import '../core/permission_policy.dart';
 import '../models/agent_permission_mode.dart';
 import '../models/runbook.dart';
 import '../models/runbook_schedule.dart';
 import 'agent_logger.dart' show agentLogger;
 import 'command_executor.dart';
+import 'command_runner.dart' show CommandPreflight;
+import 'change_window_service.dart';
 import 'daos.dart';
 import 'notification_service.dart';
 
@@ -296,6 +299,35 @@ class RunbookScheduler {
       );
     }
     final level = SafetyGuard.check(command);
+
+    // blocked 级命令一律拒绝，**不看 permissionMode**。
+    //
+    // 原来只有一句 `level != safe && mode != fullAuto && !approved`，
+    // 于是 fullAuto 档下 `rm -rf /` 会直接派发 —— 而定时任务是无人值守的，
+    // 没有人在旁边能拦住它。口径与 local_exec、多机入口保持一致：
+    // 用户"事先选了全自动"不能成为放行删根命令的理由。
+    if (level == SafetyLevel.blocked) {
+      final reason =
+          SafetyGuard.getReasonZh(command) ?? SafetyGuard.getTipZh(level);
+      return ScheduledRunOutcome(
+        status: RunbookRunStatus.failed,
+        error: '高危命令被安全策略拒绝（blocked）: $reason',
+        summary: '命令: ${_tail(command, 400)}',
+      );
+    }
+
+    // 封网期：非 safe 级命令在窗口外拒绝。定时任务最需要这道检查 ——
+    // 它恰恰会在凌晨按计划自己跑起来，人不在场。
+    final (windowAllowed, windowReason) =
+        ChangeWindowService.checkCommand(command);
+    if (!windowAllowed) {
+      return ScheduledRunOutcome(
+        status: RunbookRunStatus.failed,
+        error: '封网期拦截: ${windowReason ?? '当前不在安全时段内'}',
+        summary: '命令: ${_tail(command, 400)}',
+      );
+    }
+
     if (level != SafetyLevel.safe &&
         schedule.permissionMode != AgentPermissionMode.fullAuto &&
         !approved) {
@@ -324,7 +356,8 @@ class RunbookScheduler {
         continue;
       }
       try {
-        final result = await _runOnHost(hostId, executor, command);
+        final result = await _runOnHost(hostId, executor, command,
+            permissionMode: schedule.permissionMode);
         if (!result.success) {
           allOk = false;
           firstError ??= '主机 $hostId 执行失败'
@@ -350,8 +383,29 @@ class RunbookScheduler {
   Future<ScheduledCommandResult> _runOnHost(
     String hostId,
     CommandExecutor executor,
-    String command,
-  ) async {
+    String command, {
+    required AgentPermissionMode permissionMode,
+  }) async {
+    // 语法与链式预检：定时任务原先完全没有这一层，于是「未闭合引号」会被
+    // 包进 `(\n$command\n)` 里直接送进 shell —— 报一个跟真实原因无关的
+    // 语法错，运维看到的是"计划任务失败了"而不是"这条命令少了个引号"。
+    final level = SafetyGuard.check(command);
+    final block = CommandPreflight.evaluate(
+      command: command,
+      safetyLevel: level,
+      executor: executor,
+      permissionMode: permissionMode,
+      decision: decideCommand(level, permissionMode),
+      emitInfo: (_) {},
+    );
+    if (block != null) {
+      return ScheduledCommandResult(
+        success: false,
+        output: block.errorText ?? block.observation,
+        exitCode: null,
+      );
+    }
+
     final windows = hostId == 'local'
         ? Platform.isWindows
         : HostProfilesDao.getCached(hostId)?.initSystem == 'windows';

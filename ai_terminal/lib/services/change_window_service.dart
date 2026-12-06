@@ -152,6 +152,22 @@ class ChangeWindowService {
     return (false, reason);
   }
 
+  /// 检查一次**非命令类**修改性操作（文件写入、上传、补丁、启动作业…）
+  /// 是否允许在当前窗口执行。
+  ///
+  /// [checkCommand] 靠 [SafetyGuard] 给命令定级，而"写这个文件"没有命令文本
+  /// 可定级 —— 它本身就是修改，不需要定级。封网期的语义就是"这段时间不许改
+  /// 生产环境"，与"改的是命令还是文件"无关。
+  static (bool, String?) checkMutation(String what) {
+    final cfg = config;
+    if (!cfg.enabled) return (true, null);
+    if (isWithinWindow(DateTime.now())) return (true, null);
+    return (false, '当前不在安全时段内（允许时段: '
+        '${_fmtHour(cfg.startHour)}:00 - ${_fmtHour(cfg.endHour)}:00'
+        '${cfg.allowedWeekdays.isNotEmpty ? ', 仅 ${_fmtWeekdays(cfg.allowedWeekdays)}' : ''}'
+        '），$what 属于修改性操作，已拒绝执行。');
+  }
+
   static String _fmtHour(int h) => h.toString().padLeft(2, '0');
 
   static String _fmtWeekdays(List<int> days) {

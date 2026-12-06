@@ -134,6 +134,62 @@ void main() {
       expect(result.error, contains('不能同时提供'));
     });
 
+    /// 用未连接的 SSHService 触发"远程"分支：敏感路径判定排在连接之前，
+    /// 所以不需要真实服务器就能验证。返回错误文案供断言。
+    Future<String> remoteWriteError(String path) async {
+      final ssh = SSHService(HostConfig.create(
+        id: 'path-test',
+        name: 'path-test',
+        host: '127.0.0.1',
+        username: 'tester',
+        authType: 'password',
+      ));
+      final result = await tool.execute(
+        executor: ssh,
+        args: ToolArgs({'path': path, 'content_b64': 'eA=='}),
+      );
+      ssh.dispose();
+      return result.error ?? '';
+    }
+
+    test('W-13: 敏感系统文件与凭据目标写入必须拒绝', () async {
+      // 这几处改一行就能拿到登录权或 root，Agent 不该成为提权通道
+      for (final path in [
+        '/etc/sudoers',
+        '/etc/sudoers.d/agent',
+        '/root/.ssh/authorized_keys',
+        '/home/deploy/.ssh/authorized_keys2',
+        '/home/deploy/.ssh/id_rsa',
+        '/etc/shadow',
+        '/etc/crontab',
+        '/etc/cron.d/backdoor',
+        '/etc/systemd/system/evil.service',
+        '/etc/profile.d/inject.sh',
+        '/etc/ld.so.preload',
+        '/etc/ssh/sshd_config',
+        '/var/spool/cron/root',
+      ]) {
+        final err = await remoteWriteError(path);
+        expect(err, contains('拒绝'), reason: path);
+      }
+    });
+
+    test('W-14: 普通业务配置与 .ssh/config 不得误伤', () async {
+      // 部署常态。拦了它们只会让用户学会无脑放行。
+      for (final path in [
+        '/etc/nginx/nginx.conf',
+        '/etc/nginx/conf.d/app.conf',
+        '/home/deploy/.ssh/config',
+        '/opt/app/config.yaml',
+        '/etc/hosts',
+      ]) {
+        final err = await remoteWriteError(path);
+        expect(err, isNot(contains('拒绝')), reason: path);
+        // 走到连接阶段说明路径校验已通过
+        expect(err, contains('SSH 连接未建立'), reason: path);
+      }
+    });
+
     test('W-12: 远程相对路径必须拒绝', () async {
       final ssh = SSHService(HostConfig.create(
         id: 'path-test',

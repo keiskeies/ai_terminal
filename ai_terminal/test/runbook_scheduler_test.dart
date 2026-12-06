@@ -6,6 +6,7 @@ import 'package:ai_terminal/models/agent_permission_mode.dart';
 import 'package:ai_terminal/models/runbook.dart';
 import 'package:ai_terminal/models/runbook_schedule.dart';
 import 'package:ai_terminal/services/command_executor.dart';
+import 'package:ai_terminal/services/change_window_service.dart';
 import 'package:ai_terminal/services/daos.dart';
 import 'package:ai_terminal/services/runbook_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -533,6 +534,54 @@ void main() {
 
       record = await sc.runNow(s, approved: true);
       expect(record.status, RunbookRunStatus.success);
+      expect(executor.commands, hasLength(1));
+    });
+
+    test('全自动档也不执行 blocked 级命令', () async {
+      // 定时任务是无人值守的：用户"事先选了全自动"不能成为放行删根命令的
+      // 理由 —— 没有人在旁边能拦住它。口径与 local_exec、多机入口一致。
+      final s = _schedule(
+        createdAt: now,
+        intervalSeconds: 3600,
+        nextRunAt: now.add(const Duration(hours: 1)),
+        mode: AgentPermissionMode.fullAuto,
+      );
+      await RunbookSchedulesDao.upsert(s);
+      final sc = scheduler(runbook: _runbook(content: 'rm -rf /'));
+
+      final record = await sc.runNow(s, approved: true);
+      expect(record.status, RunbookRunStatus.failed);
+      expect(record.error, contains('blocked'));
+      expect(executor.commands, isEmpty, reason: 'blocked 命令不得派发到任何主机');
+    });
+
+    test('封网期内修改性命令被拒绝，只读命令仍放行', () async {
+      // 构造一个"当前小时不在窗口内"的配置：窗口 = 下一小时起 1 小时
+      final h = DateTime.now().hour;
+      await ChangeWindowService.save(ChangeWindowConfig(
+        enabled: true,
+        startHour: (h + 1) % 24,
+        endHour: (h + 2) % 24,
+      ));
+      addTearDown(() => ChangeWindowService.save(const ChangeWindowConfig()));
+
+      final s = _schedule(
+        createdAt: now,
+        intervalSeconds: 3600,
+        nextRunAt: now.add(const Duration(hours: 1)),
+      );
+      await RunbookSchedulesDao.upsert(s);
+
+      final writeSc = scheduler(runbook: _runbook(content: 'touch /tmp/a'));
+      final writeRecord = await writeSc.runNow(s, approved: true);
+      expect(writeRecord.status, RunbookRunStatus.failed);
+      expect(writeRecord.error, contains('封网期'));
+      expect(executor.commands, isEmpty);
+
+      // 只读命令不受封网期影响 —— 否则封网期里连排查都做不了
+      final readSc = scheduler(runbook: _runbook(content: 'ls /tmp'));
+      final readRecord = await readSc.runNow(s, approved: true);
+      expect(readRecord.status, RunbookRunStatus.success);
       expect(executor.commands, hasLength(1));
     });
   });

@@ -392,6 +392,38 @@ void main() {
       }
     });
 
+    test('封网期内修改性命令不派发，只读命令放行', () async {
+      // 多机入口原先完全没有封网期检查 —— 封网期里用 exec_on / exec_batch
+      // 就能一次改 N 台，比单机绕过危险得多。
+      final h = DateTime.now().hour;
+      await ChangeWindowService.save(ChangeWindowConfig(
+        enabled: true,
+        startHour: (h + 1) % 24,
+        endHour: (h + 2) % 24,
+      ));
+      addTearDown(
+          () => ChangeWindowService.save(const ChangeWindowConfig(enabled: false)));
+
+      final writeExecutor = _RecordingSsh('touch /tmp/a');
+      registry.setExecutor('h', writeExecutor);
+      final writeResult = await multi.executeOn('h', 'touch /tmp/a',
+          permissionMode: AgentPermissionMode.fullAuto);
+      expect(writeResult, isNotNull);
+      expect(writeResult!.success, isFalse);
+      expect(writeResult.failureKind, CommandFailureKind.permissionDenied);
+      expect(writeExecutor.commands, isEmpty, reason: '封网期不得派发修改性命令');
+      writeExecutor.dispose();
+
+      final readExecutor = _RecordingSsh('ls /tmp');
+      registry.setExecutor('h', readExecutor);
+      final readResult = await multi.executeOn('h', 'ls /tmp',
+          permissionMode: AgentPermissionMode.fullAuto);
+      expect(readResult, isNotNull);
+      expect(readExecutor.commands, hasLength(1),
+          reason: '只读命令不受封网期影响，否则封网期里连排查都做不了');
+      readExecutor.dispose();
+    });
+
     test('权限档位绑定归属 tab，不随活跃 tab 漂移', () async {
       final executor = _RecordingSsh('h1');
       registry.setScopeHost('task-tab', 'h1');
