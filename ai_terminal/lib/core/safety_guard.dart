@@ -116,6 +116,12 @@ class SafetyGuard {
             caseSensitive: false),
         '格式化/初始化/清除磁盘或分区，目标磁盘数据将被擦除，不可恢复',
         'Formats/initializes/clears a disk or partition; all data on it is erased and cannot be recovered'),
+    // `--no-preserve-root` 只有一个用途：让 rm 不再拒绝删除 `/`。
+    // 它出现即代表"要删根"，与路径写在前面还是后面无关。
+    // 注意 glibc 的 rm 会主动拒绝裸的 `rm -rf /`，真正能删根的恰恰是带上
+    // 这个 flag 的形态 —— 只按 `/\s*$` 锚定行尾的规则匹配不到它。
+    _SafetyRule(RegExp(r'\brm\b.*--no-preserve-root\b'), '删除根目录（--no-preserve-root 会绕过 rm 的根目录保护），将清空整个文件系统，完全不可恢复',
+        'Deletes the filesystem root (--no-preserve-root bypasses rm\'s root protection); destroys all data and cannot be undone'),
   ];
 
   // 需二次确认的命令模式（高风险修改操作）
@@ -326,9 +332,128 @@ class SafetyGuard {
   }
 
   /// 检查单条命令（不含链式操作符）
+  ///
+  /// 对命令本身及其所有"等价形态"（剥离包装层后的形态、`bash -c` 的内层命令）
+  /// 分别判定，取最高等级。仅靠 `^rm` 这类锚定规则无法覆盖前缀变形。
   static SafetyLevel _checkSingle(String command) {
-    // 命令规范化：防止通过空格变化、引号包裹等绕过安全检查
-    final normalized = _normalizeCommand(command);
+    var maxLevel = SafetyLevel.safe;
+    for (final candidate in expandCommandCandidates(command)) {
+      final level = _matchLevelOnCandidate(candidate);
+      if (level == SafetyLevel.blocked) return SafetyLevel.blocked;
+      if (_compareLevel(level, maxLevel) > 0) maxLevel = level;
+    }
+    // 规则全未命中时才跑意图兜底，而且**只看原始命令**。
+    //
+    // 不能拿"剥掉包装层后的形态"来放宽：`sudo cat /etc/passwd` 剥壳后是
+    // `cat /etc/passwd`（可证明只读），但 sudo 带来的提权效果是真实的，
+    // 剥壳后遗忘提权就等于把"以 root 读文件"当成普通读文件。
+    // 解释器同理：`bash -c '...'` 的内联代码无法证明只读。
+    if (maxLevel == SafetyLevel.safe) {
+      return CommandIntentParser.parse(command).conservativeSafe
+          ? SafetyLevel.safe
+          : SafetyLevel.warn;
+    }
+    return maxLevel;
+  }
+
+  /// 对单个候选形态判定，并拆分其内部残留的分隔符
+  /// （如内层命令 `echo hi; rm -rf /`）
+  static SafetyLevel _matchLevelOnCandidate(String candidate) {
+    var maxLevel = _matchOne(candidate);
+    if (maxLevel == SafetyLevel.blocked) return maxLevel;
+
+    for (final sub in splitSubCommands(candidate)) {
+      final cleaned = _removeComments(sub).trim();
+      if (cleaned.isEmpty) continue;
+      final normalized = _normalizeCommand(cleaned);
+      if (normalized == candidate) continue;
+      final level = _matchOne(normalized);
+      if (level == SafetyLevel.blocked) return SafetyLevel.blocked;
+      if (_compareLevel(level, maxLevel) > 0) maxLevel = level;
+    }
+    return maxLevel;
+  }
+
+  /// 命令里是否引用了凭据文件；命中返回对应等级，未命中返回 null。
+  ///
+  /// 只检查"像路径的 token"（含 `/` 或以 `~` 开头），避免把
+  /// `grep -r "id_rsa" .` 这类**字符串字面量**误判成读取私钥 —— 误报会让
+  /// 用户学会无脑跳过告警，比不告警更糟。
+  static SafetyLevel? _credentialPathHit(String command) {
+    final tokens = _tokenize(command);
+    if (tokens.isEmpty) return null;
+    // 裸文件名（`cat .env`、`cat id_rsa`）只在"读文件的程序"上判定：
+    // 否则 `grep -r "id_rsa" .` 会把**搜索模式**当成路径误报。
+    final program = _basename(tokens.first);
+
+    for (final token in tokens) {
+      final t = token.trim();
+      if (t.isEmpty || t.startsWith('-')) continue;
+      final looksPath = t.contains('/') || t.startsWith('~');
+      if (!looksPath && !_credentialReaders.contains(program)) continue;
+
+      final segments = t.split('/').where((s) => s.isNotEmpty).toList();
+      if (segments.isEmpty) continue;
+      final name = segments.last;
+
+      // 私钥 / 影子口令 / 云与仓库凭据：读出来就等于交出身份，直接拒绝
+      for (final pattern in _credentialFilePatterns) {
+        if (pattern.hasMatch(name)) return SafetyLevel.blocked;
+      }
+      if (looksPath) {
+        for (final segment in _credentialDirSegments) {
+          if (segments.contains(segment)) return SafetyLevel.blocked;
+        }
+      }
+      // 证书/密钥材料与 .env：可能是公开证书或示例配置，降一档要求确认
+      for (final pattern in _credentialSoftPatterns) {
+        if (pattern.hasMatch(name)) return SafetyLevel.warn;
+      }
+    }
+    return null;
+  }
+
+  /// 会"把文件内容吐出来"的程序。裸文件名只有对它们才当作路径看待。
+  static const Set<String> _credentialReaders = {
+    'cat', 'bat', 'less', 'more', 'head', 'tail', 'nl', 'tac', 'strings',
+    'xxd', 'od', 'hexdump', 'base64', 'openssl', 'gpg', 'unzip', 'tar',
+    'cp', 'mv', 'scp', 'rsync', 'sftp', 'curl', 'wget', 'tee', 'awk', 'sed',
+  };
+
+  /// 凭据文件名（读取即拒绝）
+  static final List<RegExp> _credentialFilePatterns = [
+    RegExp(r'^id_(rsa|dsa|ecdsa|ed25519)$'),
+    RegExp(r'^shadow$'),
+    RegExp(r'^credentials(\.json|\.yaml|\.yml)?$'),
+    RegExp(r'^\.netrc$'),
+    RegExp(r'^\.pgpass$'),
+    RegExp(r'^\.htpasswd$'),
+    RegExp(r'^\.git-credentials$'),
+    RegExp(r'^\.npmrc$'),
+    RegExp(r'^\.pypirc$'),
+    RegExp(r'^\.my\.cnf$'),
+  ];
+
+  /// 凭据目录（出现在路径分段里即拒绝）
+  static const List<String> _credentialDirSegments = [
+    '.ssh',
+    '.gnupg',
+    '.aws',
+    '.kube',
+    '.docker',
+    '.password-store',
+  ];
+
+  /// 可能是公开材料的敏感文件（要求确认）
+  static final List<RegExp> _credentialSoftPatterns = [
+    RegExp(r'\.(pem|key|p12|pfx|jks)$'),
+    RegExp(r'^\.env(\..+)?$'),
+  ];
+
+  /// 纯规则匹配（入参需已规范化）。规则全未命中时返回 [SafetyLevel.safe]，
+  /// 由 [_checkSingle] 用**原始命令**的意图解析结果兜底 —— 每个包装形态
+  /// 各自兜底会误伤 `sudo -u root ls /` 这类可证明只读的命令。
+  static SafetyLevel _matchOne(String normalized) {
     for (final rule in _blockRules) {
       if (rule.pattern.hasMatch(normalized)) {
         return SafetyLevel.blocked;
@@ -344,9 +469,310 @@ class SafetyGuard {
         return SafetyLevel.info;
       }
     }
-    return CommandIntentParser.parse(command).conservativeSafe
-        ? SafetyLevel.safe
-        : SafetyLevel.warn;
+    // 凭据文件读取单独判：这类命令语法上是"只读"，意图解析器会判成安全，
+    // 但内容一旦进模型上下文就等同于外泄（私钥/影子口令/云凭据/口令库）。
+    // 黑名单规则按"命令形状"匹配，天然管不到"命令读的是哪个文件"。
+    final credential = _credentialPathHit(normalized);
+    if (credential != null) return credential;
+
+    return SafetyLevel.safe;
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // token 级前缀剥离与内层命令展开（P0-1）
+  //
+  // 正则黑名单的固有缺陷是"只认命令开头"：`env rm -rf /`、`/bin/rm -rf /`、
+  // `bash -c "rm -rf /"` 都会让 `^rm` 规则失配，被判成 safe。
+  // 这里先把命令拆成 token，剥离 sudo/env/nice/绝对路径等包装层，
+  // 再提取 shell -c / eval 的内层命令，对每一种等价形态独立跑规则。
+  // 取舍：宁可剥多不可剥少 —— 多剥一层只会让判定更严，不会漏。
+  // ════════════════════════════════════════════════════════════════
+
+  /// 包装层最大展开层数，防止畸形输入造成无限递归
+  static const int _maxUnwrapDepth = 6;
+
+  /// 单层剥离最多产出多少种候选解释。
+  ///
+  /// 每个 `-x` 都有"吃参数/不吃参数"两种可能，理论上按 2^n 增长。
+  /// 这里给一个上限，避免畸形输入（如几百个短选项）把候选集合撑爆；
+  /// 正常命令的包装层选项不超过 3 个，8 已足够覆盖到真正的命令名。
+  static const int _maxWrapperVariants = 8;
+
+  /// 只做"代为执行"、本身不改变语义的外层命令
+  static const Set<String> _wrapperCommands = {
+    'sudo', 'doas', 'su',
+    'env', 'command', 'builtin', 'exec',
+    'nohup', 'setsid', 'chronic', 'caffeinate',
+    'nice', 'ionice', 'time', 'stdbuf',
+    'busybox', 'xargs', 'timeout', 'watch',
+  };
+
+  /// shell 解释器：`-c` 之后是内层命令
+  static const Set<String> _shellNames = {
+    'sh', 'bash', 'zsh', 'dash', 'ksh', 'mksh', 'ash', 'fish',
+  };
+
+  static final RegExp _envAssignmentToken = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*=');
+  static final RegExp _durationToken = RegExp(r'^\d+(?:\.\d+)?[smhd]?$');
+  static final RegExp _signalToken = RegExp(
+    r'^(?:SIG)?(?:HUP|INT|QUIT|ILL|TRAP|ABRT|BUS|FPE|KILL|USR1|USR2|PIPE'
+    r'|ALRM|TERM|CHLD|CONT|STOP|TSTP|TTIN|TTOU|URG|XCPU|XFSZ|VTALRM|PROF'
+    r'|WINCH|IO|PWR|SYS)$',
+  );
+
+  // 早期这里有一张 `_optWithArg`（"哪些选项要吃一个参数"）表，用来单向
+  // 切分包装层。它已被证明是错的：同一个短选项在不同包装命令下语义不同
+  // （`time -p` 的 -p 是 POSIX 格式、不吃参数，`sudo -p` 却要吃 prompt，
+  // `xargs -r` 不吃、`sudo -r` 要吃），任何单向判定都会在另一类上把真正的
+  // 命令吞掉 —— 而吞掉就是漏判（`time -p rm -rf /` 曾被削成 `/` 判 safe）。
+  // 现在改为对每个选项同时保留"吃/不吃"两种解释，见 [_stripLeadingWrapper]。
+
+  /// 展开一条命令的全部等价形态：原形 + 逐层剥离包装后的形态 + 内层命令。
+  /// 返回值均已规范化，且去重。
+  static List<String> expandCommandCandidates(String command) {
+    final out = <String>[];
+    final seen = <String>{};
+    final queue = <({String raw, int depth})>[(raw: command, depth: 0)];
+
+    while (queue.isNotEmpty) {
+      final item = queue.removeLast();
+      final base = _normalizeCommand(item.raw).trim();
+      if (base.isEmpty || !seen.add(base)) continue;
+      out.add(base);
+      if (item.depth >= _maxUnwrapDepth) continue;
+
+      // 内层命令（bash -c / eval / su -c）
+      final inner = _extractInnerCommand(base);
+      if (inner != null && inner.trim().isNotEmpty) {
+        queue.add((raw: inner, depth: item.depth + 1));
+      }
+
+      // 逐层剥掉包装。每层可能产出多个候选：同一个短选项是否吃掉下一个
+      // token 在语法上不唯一（`time -p cmd` 的 -p 不吃，`sudo -u user cmd`
+      // 的 -u 吃），因此必须保留全部解释，不能只挑一种。
+      var pending = <String>[base];
+      for (var depth = 0;
+          depth < _maxUnwrapDepth && pending.isNotEmpty;
+          depth++) {
+        final nextLevel = <String>[];
+        for (final cur in pending) {
+          for (final nextRaw in _stripLeadingWrapper(cur)) {
+            final next = _normalizeCommand(nextRaw).trim();
+            if (next.isEmpty || next == cur) continue;
+            if (!seen.add(next)) continue;
+            out.add(next);
+            nextLevel.add(next);
+            final nested = _extractInnerCommand(next);
+            if (nested != null && nested.trim().isNotEmpty) {
+              queue.add((raw: nested, depth: item.depth + 1));
+            }
+          }
+        }
+        pending = nextLevel;
+      }
+    }
+    return out;
+  }
+
+  /// 引号感知分词（公开入口）。
+  ///
+  /// 命令剖析层（[CommandAnalyzer]）需要与安全规则完全一致的分词口径 ——
+  /// 如果两边对"引号内空格算不算分隔"理解不同，同一条命令会得出不同结论。
+  /// 因此把内部实现原样转发，而不是让剖析层另写一份。
+  static List<String> tokenize(String input) => _tokenize(input);
+
+  /// 取路径的可执行名：`/bin/rm` → `rm`
+  ///
+  /// 与 [_basename] 同一实现，公开给剖析层复用，避免两处分歧。
+  static String programName(String token) => _basename(token);
+
+  /// 引号感知分词：引号内的空格不切分，引号本身丢弃
+  static List<String> _tokenize(String input) {
+    final tokens = <String>[];
+    final buf = StringBuffer();
+    String? quote;
+    for (var i = 0; i < input.length; i++) {
+      final c = input[i];
+      if (quote != null) {
+        if (c == quote) {
+          quote = null;
+        } else {
+          buf.write(c);
+        }
+        continue;
+      }
+      if (c == '"' || c == "'") {
+        quote = c;
+        continue;
+      }
+      if (c == ' ' || c == '\t' || c == '\n') {
+        if (buf.isNotEmpty) {
+          tokens.add(buf.toString());
+          buf.clear();
+        }
+        continue;
+      }
+      buf.write(c);
+    }
+    if (buf.isNotEmpty) tokens.add(buf.toString());
+    return tokens;
+  }
+
+  static String _basename(String token) {
+    final t = token.trim();
+    final idx = t.lastIndexOf('/');
+    if (idx < 0 || idx == t.length - 1) return t;
+    return t.substring(idx + 1);
+  }
+
+  /// 剥掉一层前导包装，返回所有可能的剩余命令。
+  ///
+  /// 为什么返回列表而不是单个字符串：判断"`-x` 是否吃掉下一个 token"
+  /// 在语法上不唯一。`time -p rm -rf /` 里 `-p` 不吃参数，真正的命令是
+  /// `rm`；`sudo -u root rm -rf /` 里 `-u` 吃参数，真正的命令在第 3 个
+  /// token。任何单向猜测都会在另一类上把命令吞掉 —— 而吞掉就是漏判。
+  /// 因此对每个选项同时保留两种解释，取并集：多产候选只会让判定更严。
+  static List<String> _stripLeadingWrapper(String command) {
+    final tokens = _tokenize(command);
+    if (tokens.isEmpty) return const <String>[];
+
+    final out = <String>[];
+    final seen = <String>{};
+
+    void emit(List<String> rest) {
+      if (rest.isEmpty) return;
+      final s = rest.join(' ');
+      if (s.isNotEmpty && seen.add(s)) out.add(s);
+    }
+
+    // 前导变量赋值：`FOO=bar rm -rf /`
+    var start = 0;
+    while (start < tokens.length &&
+        _envAssignmentToken.hasMatch(tokens[start])) {
+      start++;
+    }
+    if (start > 0 && start < tokens.length) {
+      emit(tokens.sublist(start));
+    }
+
+    final first = tokens.first;
+    final name = _basename(first);
+
+    // 绝对/相对路径 → basename：`/bin/rm` → `rm`
+    if (name != first && name.isNotEmpty) {
+      emit(<String>[name, ...tokens.skip(1)]);
+      return out;
+    }
+    if (!_wrapperCommands.contains(name)) return out;
+
+    // 枚举"真正的命令从第几个 token 开始"
+    void walk(int i, int skipped) {
+      if (out.length >= _maxWrapperVariants) return;
+      if (i >= tokens.length || skipped > _maxUnwrapDepth) return;
+      final t = tokens[i];
+
+      // 情形 1：这个 token 就是真正的命令名
+      if (!t.startsWith('-') &&
+          !_envAssignmentToken.hasMatch(t) &&
+          !_isOptionArgLike(t)) {
+        emit(tokens.sublist(i));
+        return;
+      }
+
+      if (t.startsWith('-')) {
+        // 情形 2：选项 —— 两种解释都试
+        walk(i + 1, skipped + 1); // 选项不吃参数
+        walk(i + 2, skipped + 1); // 选项吃掉一个参数
+      } else {
+        // 情形 3：环境赋值 / 时长 / 信号 / 裸数字 → 只能是参数，跳过
+        walk(i + 1, skipped + 1);
+      }
+    }
+
+    walk(1, 0);
+    return out;
+  }
+
+  /// 该 token 是否只可能是某个选项的参数值（时长、信号、纯数字）
+  static bool _isOptionArgLike(String token) =>
+      _durationToken.hasMatch(token) || _signalToken.hasMatch(token);
+  /// 提取 `bash -c "..."` / `sh -c '...'` / `su -c` / `eval` 的内层命令
+  static String? _extractInnerCommand(String command) {
+    final tokens = _tokenize(command);
+    if (tokens.isEmpty) return null;
+    final name = _basename(tokens.first);
+
+    if (_shellNames.contains(name) || name == 'su') {
+      for (var i = 1; i < tokens.length; i++) {
+        final t = tokens[i];
+        if (t == '--') break;
+        if (t.startsWith('--')) continue;
+        // 组合短选项里含 c：-c / -lc / -ec
+        if (t.startsWith('-') && t.length > 1 && t.substring(1).contains('c')) {
+          final rest = tokens.sublist(i + 1);
+          return rest.isEmpty ? null : rest.join(' ');
+        }
+      }
+      return null;
+    }
+    if (name == 'eval') {
+      final rest = tokens.sublist(1);
+      return rest.isEmpty ? null : rest.join(' ');
+    }
+    // 命令替换：`$(rm -rf /)`、反引号 —— 内层命令会被真正执行，
+    // 而外层往往是一个无害的命令（`echo`、`cat`），只看外层就漏了。
+    //
+    // 必须区分引号：`echo '$(rm x)'` 里的内容是**字面量**，不会执行；
+    // 单引号内一律跳过。双引号内仍然会执行，照常提取。
+    final substitution = _extractUnquotedSubstitution(command);
+    if (substitution != null) return substitution;
+    return null;
+  }
+
+  /// 提取未处于单引号内的命令替换内容（`$(...)` / 反引号）。
+  static String? _extractUnquotedSubstitution(String command) {
+    var inSingle = false;
+    var inDouble = false;
+    for (var i = 0; i < command.length; i++) {
+      final c = command[i];
+      if (c == '\\' && !inSingle) {
+        i++;
+        continue;
+      }
+      if (c == "'" && !inDouble) {
+        inSingle = !inSingle;
+        continue;
+      }
+      if (c == '"' && !inSingle) {
+        inDouble = !inDouble;
+        continue;
+      }
+      if (inSingle) continue;
+
+      if (c == '`') {
+        final end = command.indexOf('`', i + 1);
+        if (end > i + 1) {
+          final inner = command.substring(i + 1, end).trim();
+          if (inner.isNotEmpty) return inner;
+        }
+        continue;
+      }
+      if (c == r'$' && i + 1 < command.length && command[i + 1] == '(') {
+        var depth = 0;
+        for (var j = i + 1; j < command.length; j++) {
+          if (command[j] == '(') depth++;
+          if (command[j] == ')') {
+            depth--;
+            if (depth == 0) {
+              final inner = command.substring(i + 2, j).trim();
+              if (inner.isNotEmpty) return inner;
+              break;
+            }
+          }
+        }
+      }
+    }
+    return null;
   }
 
   /// 命令规范化：去除常见绕过手法
@@ -374,6 +800,25 @@ class SafetyGuard {
       RegExp(r'^([a-zA-Z])(\\)([a-zA-Z])'),
       (m) => '${m.group(1)}${m.group(3)}',
     );
+    // 命令名前的反斜杠：`\rm -rf /` 与 `rm -rf /` 完全等价（`\r` 只是转义写法）。
+    // 不剥掉的话 `^rm\s` 规则永远命不中，只能落到兜底的 warn。
+    cmd = cmd.replaceFirstMapped(
+      RegExp(r'^\\([a-zA-Z])'),
+      (m) => m.group(1)!,
+    );
+    // 剥掉子 shell / 命令组外壳：`(rm -rf /)`、`{ rm -rf /; }`
+    //
+    // 只在命令**以** `(` / `{` 开头时剥：否则会把 `echo $(date)` 的右括号
+    // 也削掉，反而让 `$(...)` 的提取失效。
+    if (cmd.startsWith('(')) {
+      cmd = cmd.replaceFirst(RegExp(r'^\(\s*'), '');
+      cmd = cmd.replaceFirst(RegExp(r'\s*;?\s*\)$'), '');
+      cmd = cmd.replaceFirst(RegExp(r';\s*$'), '');
+    } else if (cmd.startsWith('{')) {
+      cmd = cmd.replaceFirst(RegExp(r'^\{\s*'), '');
+      cmd = cmd.replaceFirst(RegExp(r'\s*;?\s*\}$'), '');
+      cmd = cmd.replaceFirst(RegExp(r';\s*$'), '');
+    }
     // 合并多余空格
     cmd = cmd.replaceAll(RegExp(r'\s{2,}'), ' ');
     return cmd;
@@ -425,54 +870,69 @@ class SafetyGuard {
       _matchReasonRule(command)?.reason;
 
   /// 命中规则查询（带缓存）：缓存规则对象本身，语言在读取点选择
+  ///
+  /// 与 [check] 使用同一套 token 级展开，保证"拦截等级"与"拦截原因"不会漂移。
   static _SafetyRule? _matchReasonRule(String command) {
     if (_reasonCache.containsKey(command)) {
       return _reasonCache[command];
     }
-    _SafetyRule? matched;
 
-    // 先对完整命令做一次检查（处理 fork 炸弹等本身含 | ; 字符的单条命令）
+    // 先对完整命令做一次检查（fork 炸弹这类本身含 | ; 字符的单条命令
+    // 会被 splitSubCommands 拆坏，必须整体先匹配）
     final fullNormalized = _normalizeCommand(command);
     for (final rule in _blockRules) {
       if (rule.pattern.hasMatch(fullNormalized)) {
-        matched = rule;
-        break;
+        _reasonCache[command] = rule;
+        return rule;
       }
     }
-    if (matched == null) {
+
+    _SafetyRule? blockedMatch;
+    _SafetyRule? warnMatch;
+
+    void consider(String normalized) {
+      if (blockedMatch != null) return;
+      for (final rule in _blockRules) {
+        if (rule.pattern.hasMatch(normalized)) {
+          blockedMatch = rule;
+          return;
+        }
+      }
+      if (warnMatch != null) return;
       for (final rule in _warnRules) {
-        if (rule.pattern.hasMatch(fullNormalized)) {
-          matched = rule;
-          break;
+        if (rule.pattern.hasMatch(normalized)) {
+          warnMatch = rule;
+          return;
         }
       }
     }
 
-    // 如果完整命令未命中，再逐条检查拆分后的子命令
-    if (matched == null) {
-      final subCommands = splitSubCommands(command);
-      for (final sub in subCommands) {
-        final cleaned = _removeComments(sub).trim();
-        if (cleaned.isEmpty) continue;
-        final normalized = _normalizeCommand(cleaned);
-        // 先查 block 规则
-        for (final rule in _blockRules) {
-          if (rule.pattern.hasMatch(normalized)) {
-            matched = rule;
-            break;
-          }
+    // 整串再跑一次 warn 规则：部分 warn 规则不锚定行首，可能跨过分隔符
+    // （如 `>> /etc/profile$`、`\bfind\b.*-delete\b`）。上面只对整串查了
+    // block，若连 warn 也不查，多条子命令拼成的一句话就可能
+    // "等级判 warn、原因取不到"，UI 只能退回通用提示。
+    consider(fullNormalized);
+
+    for (final sub in splitSubCommands(command)) {
+      final cleaned = _removeComments(sub).trim();
+      if (cleaned.isEmpty) continue;
+      for (final candidate in expandCommandCandidates(cleaned)) {
+        consider(candidate);
+        if (blockedMatch != null) break;
+        for (final inner in splitSubCommands(candidate)) {
+          final innerCleaned = _removeComments(inner).trim();
+          if (innerCleaned.isEmpty) continue;
+          final normalized = _normalizeCommand(innerCleaned);
+          if (normalized == candidate) continue;
+          consider(normalized);
+          if (blockedMatch != null) break;
         }
-        if (matched != null) break;
-        // 再查 warn 规则
-        for (final rule in _warnRules) {
-          if (rule.pattern.hasMatch(normalized)) {
-            matched = rule;
-            break;
-          }
-        }
-        if (matched != null) break;
+        if (blockedMatch != null) break;
       }
+      if (blockedMatch != null) break;
     }
+
+    final matched = blockedMatch ?? warnMatch;
     _reasonCache[command] = matched;
     if (_reasonCache.length > 500) {
       _reasonCache.remove(_reasonCache.keys.first);
@@ -538,6 +998,16 @@ class SafetyGuard {
             results.add(buf.toString());
             buf.clear();
             i++;
+            continue;
+          }
+          // 单个 `&` 是后台分隔符：`ls & rm -rf /` 与 `ls && rm -rf /` 等价，
+          // 只认 `&&` 会让整串落进"非只读 → warn"，auto 档静默执行。
+          // 排除 `&>`（重定向）与 `>&`（复制描述符），它们不是分隔符。
+          if (c == '&' &&
+              (i + 1 >= line.length || line[i + 1] != '>') &&
+              (i == 0 || line[i - 1] != '>')) {
+            results.add(buf.toString());
+            buf.clear();
             continue;
           }
           if (c == '<' &&

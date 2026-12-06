@@ -12,3 +12,6 @@ Dio createSearchDio({
     headers: headers,
   ));
 }
+
+/// Web 平台无法做 DNS 解析，返回空列表（调用方按"无法校验"处理）
+Future<List<String>> resolveHostIps(String host) async => const <String>[];

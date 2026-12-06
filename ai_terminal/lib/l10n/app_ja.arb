@@ -174,27 +174,9 @@
   "commonUnlimited": "無制限",
   "compactFailed": "会話の圧縮に失敗しました",
   "compacting": "会話を圧縮しています...",
-  "compactNotice": "{absorbed} 件のメッセージを圧縮：読み取り専用 {pinnedLines} 行、進捗要約 {progressKb} kB（{mode}）。原文は会話ログに残っています。",
-  "@compactNotice": {
-    "placeholders": {
-      "absorbed": {
-        "type": "int"
-      },
-      "pinnedLines": {
-        "type": "int"
-      },
-      "progressKb": {
-        "type": "String"
-      },
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
   "confirm": "確認",
   "connErrAuth": "認証に失敗しました。ユーザー名とパスワード/鍵を確認してください",
   "connErrGeneric": "ネットワーク接続とサーバーの状態を確認してください",
-  "connErrHostKey": "ホスト鍵の検証に失敗しました（拒否したか、保存済みの鍵と一致しません）",
   "connErrNoRoute": "ホストへの経路がありません。サーバーアドレスを確認してください",
   "connErrRefused": "サーバーが接続を拒否しました。SSHポートを確認してください",
   "connErrTimeout": "接続がタイムアウトしました。ネットワークまたはサーバーの可用性を確認してください",
@@ -548,13 +530,6 @@
   "thinkingNextStep": "🤔 次のステップを考えています...",
   "toolRetryExhausted": "ツールの再試行回数が上限を超えました。タスクを終了しました",
   "username": "ユーザー名",
-  "@aiBaseUrlReplacedByPreset": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "@aiModelDeleteConfirm": {
     "placeholders": {
       "name": {
@@ -984,7 +959,6 @@
   "monitorDiskColPercent": "使用率",
   "monitorCpuDetail": "CPU詳細",
   "monitorCpuTotalUsage": "総使用率",
-  "monitorCpuScopeProcess": "このアプリのみ",
   "monitorCpuUser": "ユーザー",
   "monitorCpuSystem": "システム",
   "monitorCpuIdle": "アイドル",
@@ -1311,7 +1285,6 @@
   "aiModelValidationModelId": "モデルIDを入力してください",
   "aiModelValidationBaseUrl": "APIアドレスを入力してください",
   "aiModelValidationModels": "少なくとも 1 つのモデルを追加します",
-  "aiBaseUrlReplacedByPreset": "Base URL をプリセットのアドレスに置き換えました。以前の値: {url}",
   "terminalConfigureModel": "モデルの構成",
   "terminalModelAndReasoning": "模型与思考",
   "terminalReasoning": "思考の程度",
@@ -1321,563 +1294,30 @@
   "aiModelFunctionCallingHint": "ネイティブ ツール呼び出し (OpenAI ツール API)、このプロトコルをサポートするモデルのみが有効になります",
   "terminalModelLockedRunning": "エージェントが実行中です。終了後にモデルまたは思考装置を切り替えます。",
   "changeRecordRestoreLocalFile": "次のファイルは、サーバーを経由せずにローカルに復元されます。",
-  "agentUiTaskRecord": "タスク記録",
-  "agentUiCompleted": "完了",
-  "agentUiFailed": "失敗",
-  "agentUiCancelled": "キャンセル",
-  "agentUiInterrupted": "中断",
-  "agentUiPlanTitle": "実行リスト",
-  "agentUiPlanByAi": "AI 計画",
-  "agentUiPlanWarning": "計画には未完了のステップがまだあります。すべて完了したかどうかを確認してください",
-  "agentUiConclusion": "結論",
-  "agentUiVerifiedEvidence": "検証証拠があります",
-  "agentUiAiConclusion": "AI の結論",
-  "agentUiContinueTask": "タスクを続行",
-  "agentUiOperationCopied": "操作命令がコピーされました",
-  "agentUiCopyAnswer": "回答をコピーしました",
-  "agentUiCopied": "コピーされました",
-  "agentUiAnswerCopied": "回答はクリップボードにコピーされました",
-  "agentUiChangesAndRollback": "変更とロールバック",
-  "agentUiAuditLog": "監査記録",
-  "agentUiProcessAndEvidence": "プロセスと証拠",
-  "agentUiFullSummary": "完全な概要",
-  "agentUiNoEvidence": "展開可能な実行記録はありません",
-  "agentUiContextHint": "コンテキストが占有されています。 70% を超えると、エンジンは最も古いメッセージの破棄を開始します。",
-  "agentUiGoalRunning": "進行中の目標",
-  "agentUiGoalPaused": "目標が一時停止されました",
-  "agentUiGoalFinished": "目標が終了しました",
-  "agentUiGoalEditAction": "目標を編集します",
-  "agentUiGoalFinishAction": "目標を終了します",
-  "agentUiGoalClearAction": "記録をクリアします",
-  "agentUiGoalEditTitle": "目標を編集します",
-  "agentUiGoalFinishTitle": "この目標を終了しますか?",
-  "agentUiGoalFinishBody": "ターゲットは完了としてマークされ、実行中のタスクは影響を受けません。",
-  "agentUiGoalBudgetExhausted": "ラウンド数は消耗",
-  "agentUiThinkingAndExecution": "思考と実行の記録",
-  "agentUiLessThanOneSecond": "1秒未満",
-  "agentUiAgentTask": "エージェントタスク",
-  "agentUiOpenInTerminal": "端末で表示",
-  "agentUiResume": "再開",
-  "agentUiPause": "一時停止",
-  "agentUiStop": "停止",
-  "agentUiThinking": "考え中",
-  "agentUiExecuting": "実行中",
-  "agentUiWaitingConfirm": "確認待ち",
-  "agentUiPaused": "一時停止",
-  "agentUiIdle": "準備完了",
-  "agentUiToolCall": "ツール呼び出し",
-  "agentUiBlocked": "インターセプト",
-  "agentUiNeedsConfirm": "確認が必要",
-  "agentUiExecutedLabel": "実行中",
-  "agentUiExecutable": "実行可能",
-  "agentUiRiskBlocked": "コマンドは保護されている ポリシーインターセプト",
-  "agentUiChangeImpact": "変更の影響",
-  "agentUiConfirmImpact": "実行前に影響を確認してください",
-  "agentUiNoRollbackSnapshot": "ロールバック: 自動ロールバックはありません。最初にスナップショットを作成することをお勧めします",
-  "agentUiCancel": "キャンセル",
-  "agentUiConfirmExecute": "実行を確認します",
-  "agentUiConfirmedLabel": "確認済み",
-  "agentUiConfirmedRecord": "実行前に確認されました",
-  "agentUiResultSuccess": "実行が成功しました",
-  "agentUiLocalFileSection": "ローカル ファイル アクセス",
-  "agentUiLocalFileEnable": "エージェントによるローカル ファイルの読み取りと書き込みが許可されました",
-  "agentUiLocalFileDirs": "ディレクトリの承認",
-  "agentUiLocalFileAddDir": "ディレクトリの追加",
-  "agentUiLocalFileRemoveDir": "ディレクトリの削除",
-  "agentUiLocalFilePickTitle": "エージェントが保存するディレクトリを選択へのアクセスが許可されています",
-  "agentUiLocalFileNoDirs": "許可されたディレクトリがまだありません",
-  "agentUiLocalFileBlacklistHint": "キーおよび認証情報ファイル (~/.ssh、*.key、*.pem、.env) は常にアクセスできません",
-  "agentUiLocalFileTrashEmpty": "リサイクル領域が空です",
-  "agentUiLocalFileTrashClear": "リサイクル領域を空にします",
-  "agentUiLocalFileTrashClearRefused": "リサイクル領域に存在せず、スキップされ、削除されていないパスがあります",
-  "agentUiLocalExecAuthTitle": "ローカル ディレクトリへのアクセスを許可しますか?",
-  "agentUiLocalExecAuthNote": "機密性の高いパス (~/.ssh、.env、キーなど) は立ち入り禁止のままです。",
-  "agentUiLocalExecAuthAllow": "許可して続行",
-  "agentUiCommandLabel": "ターミナルコマンド",
-  "agentUiPendingLabel": "保留中",
-  "agentUiToolDoneLabel": "呼び出されました",
-  "agentUiFailedLabel": "失敗しました",
-  "agentUiProcessFolded": "プロセスが折りたたまれました",
-  "agentUiCollapseProcess": "プロセスを展開しました",
-  "agentUiExpandProcess": "展開しました",
-  "agentUiCollapse": "折りたたまれました",
-  "agentUiExpandText": "展開しました",
-  "agentUiViewFullOutput": "完全な出力を表示",
-  "agentUiExpandEach": "項目ごとに表示",
-  "agentUiPermissionModeTitle": "実行権限",
-  "agentUiPermissionAllowed": "解放されました",
-  "agentUiPermissionNotExecuted": "実行されません",
-  "agentUiPermFullAutoWarningTitle": "全自動モードは有効ですか?",
-  "agentUiPermFullAutoWarningBody": "エージェントは、システム構成の削除やディスクのフォーマットを含むすべてのコマンドを 1 つずつ確認して直接実行することはなくなります。一部の操作は回復できません。ネットワークのブラックアウト期間と機密ファイルの制限は引き続き有効です。影響範囲をご理解の上ご利用ください。",
-  "agentUiPermissionEnable": "有効にする",
-  "agentUiPermissionModeUsage": "使用法: /permission <読み取り専用|ask|自動|全自動>",
-  "agentUiCacheHit": "キャッシュ・ヒット {percent}%",
-  "@agentUiCacheHit": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiChangesCount": "{n} 変更",
-  "@agentUiChangesCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCallsCount": "{n} コマンド",
-  "@agentUiCommandCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCount": "{n} コマンド",
-  "@agentUiCommandCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCountOne": "1 コマンド",
-  "agentUiContextUsed": "コンテキスト {percent}%",
-  "@agentUiContextUsed": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExitCode": "終了コード {n}",
-  "@agentUiExitCode": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExpandAll": "すべての {n} アイテム展開",
-  "@agentUiExpandAll": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailedCommands": "{n} コマンドが失敗しました",
-  "@agentUiFailedCommands": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureCount": "{n} 失敗",
-  "@agentUiFailureCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureHintCancelled": "実行がキャンセルされました。このステップを再開できます。",
-  "agentUiFailureHintDisconnected": "接続が切断されました。まずサーバーに再接続してから、この手順を再試行することをお勧めします。",
-  "agentUiFailureHintInteractivePrompt": "コマンドは入力を待っています。非対話型パラメーター (-y / --batch など) を使用して再試行することをお勧めします。",
-  "agentUiFailureHintPermissionDenied": "権限が不十分です。 sudo を使用して再試行するか、権限のあるユーザーを変更することをお勧めします。",
-  "agentUiFailureHintSyntaxError": "コマンド構文エラーのため実行されません。コマンドを修正して再試行することをお勧めします。",
-  "agentUiFailureHintTimeout": "実行タイムアウト。タイムアウトを延長するか、コマンドをより小さな部分に分割して再試行することをお勧めします。",
-  "agentUiFailureHintUnknown": "実行に失敗しました。出力を確認し、修正して再試行することをお勧めします。",
-  "agentUiFailureLabelCancelled": "キャンセル",
-  "agentUiFailureLabelDisconnected": "接続切断",
-  "agentUiFailureLabelInteractivePrompt": "入力待ち",
-  "agentUiFailureLabelPermissionDenied": "権限が不十分です",
-  "agentUiFailureLabelSyntaxError": "コマンド構文エラー",
-  "agentUiFailureLabelTimeout": "実行タイムアウト",
-  "agentUiGoalRounds": "round {used}/{max}",
-  "@agentUiGoalRounds": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiGoalRoundsLeft": "{n} ラウンド",
-  "@agentUiGoalRoundsLeft": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiItemsCount": "{n} 項目",
-  "@agentUiItemsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalExecAuthCreateLine": "ディレクトリが存在しません。許可を得て作成させていただきます。\n",
-  "agentUiLocalExecAuthGrant": "許可すると、ローカル ファイル アクセスが有効になり、ディレクトリが承認されます。",
-  "agentUiLocalExecAuthHead": "エージェントはローカル ディレクトリでコマンドを実行する必要があります:\n{path}\n\n",
-  "@agentUiLocalExecAuthHead": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthReason": "理由: {reason}\n\n",
-  "@agentUiLocalExecAuthReason": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthorized": "承認されたローカル ディレクトリ: {path}",
-  "@agentUiLocalExecAuthorized": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearBody": "クリアすると、これらの {count} アイテム (約 {size}) のコピーが完全に削除されます。その後、{records} 変更レコードは復元されなくなります (レコード自体は保持されますが、ファイルは取得できません)。",
-  "@agentUiLocalFileTrashClearBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      },
-      "records": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearFailed": "{n} アイテムの削除に失敗しました (他のプログラムによって占有されている可能性があります)",
-  "@agentUiLocalFileTrashClearFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashCleared": "リサイクル領域が空になりました: {count} アイテムを削除し、{size} について解放してください",
-  "@agentUiLocalFileTrashCleared": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashLabel": "リサイクルエリア: {count} アイテム · 約 {size}",
-  "@agentUiLocalFileTrashLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLogCount": "{n} システム ログ",
-  "@agentUiLogCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLogCountOne": "1 システム ログ",
-  "agentUiMoreActions": "および {n}",
-  "@agentUiMoreActions": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreChanges": "および {n} 変更、詳細は監査記録",
-  "@agentUiMoreChanges": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreOutputLines": "および {n} 行",
-  "@agentUiMoreOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreSteps": "以前の {n} ステップ",
-  "@agentUiMoreSteps": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiOutputLines": "{n} 行",
-  "@agentUiOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPermDescAsk": "変更と高リスクのコマンドが最初に質問します",
-  "agentUiPermDescAuto": "通常の変更は自動的に実行され、高リスクのコマンドは引き続き質問します",
-  "agentUiPermDescFullAuto": "高リスクのコマンドも自動的に実行されます。ネットワーク停電期間と機密ファイルの制限はまだ有効です",
-  "agentUiPermDescReadOnly": "読み取り専用コマンドのみが許可され、変更は拒否されます。",
-  "agentUiPermLabelAsk": "質問する",
-  "agentUiPermLabelAuto": "自動的に",
-  "agentUiPermLabelFullAuto": "完全に自動",
-  "agentUiPermLabelReadOnly": "読み取り専用",
-  "agentUiPermissionModeCurrent": "現在の権限モード: {mode}",
-  "@agentUiPermissionModeCurrent": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPermissionModeSwitched": "\"{mode}\" に切り替え: {desc}",
-  "@agentUiPermissionModeSwitched": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      },
-      "desc": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPhaseCancel": "キャンセル",
-  "agentUiPhaseExec": "コマンド実行",
-  "agentUiPhaseFail": "実行失敗",
-  "agentUiPhasePause": "一時停止",
-  "agentUiPhaseResume": "実行継続",
-  "agentUiPhaseSummarize": "結論の整理",
-  "agentUiPhaseThink": "思考",
-  "agentUiPhaseTool": "ツール実行",
-  "agentUiPhaseUnderstand": "要件の理解",
-  "agentUiPhaseVerify": "検証結果",
-  "agentUiPhaseWaitChoice": "選択待ち",
-  "agentUiPhaseWaitConfirm": "確認待ち",
-  "agentUiPlanDone": "{n} 完了",
-  "@agentUiPlanDone": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanFailed": "{n} 失敗",
-  "@agentUiPlanFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanInProgress": "{n} 進行中",
-  "@agentUiPlanInProgress": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanItems": "{n} アイテム",
-  "@agentUiPlanItems": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanPending": "{n} 保留中",
-  "@agentUiPlanPending": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanProgress": "計画 {done}/{total}",
-  "@agentUiPlanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanSkipped": "{n} スキップ",
-  "@agentUiPlanSkipped": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiProgressLines": "{n} 項目",
-  "@agentUiProgressLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiRiskPrefix": "リスク: {reason}",
-  "@agentUiRiskPrefix": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRollbackPrefix": "ロールバック: {command}",
-  "@agentUiRollbackPrefix": {
-    "placeholders": {
-      "command": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRoundsCount": "{n} ラウンド",
-  "@agentUiRoundsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStep": "を参照 {n} ステップ",
-  "@agentUiStep": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStepsCount": "{n} ステップ",
-  "@agentUiStepsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiSuccessCount": "{n} 成功",
-  "@agentUiSuccessCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCount": "{n} 推論",
-  "@agentUiThoughtCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCountOne": "1 推論",
-  "agentUiTokPerSec": "{n} tok/s",
-  "@agentUiTokPerSec": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTokensCount": "{estimated}{value} tok",
-  "@agentUiTokensCount": {
-    "placeholders": {
-      "estimated": {
-        "type": "String"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiToolCallsCount": "ツールが {n} 回呼び出されました",
-  "@agentUiToolCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTruncated": "切り捨て",
-  "agentUiTruncatedChars": "{n} 文字の切り詰め",
-  "@agentUiTruncatedChars": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTurnLabel": "番目の {n} ラウンド",
-  "@agentUiTurnLabel": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "ut_9dd16b4310": "キャンセル",
-  "ut_2439c9088c": "閉じる",
-  "ut_12b4ff78f0": "削除",
-  "ut_375761b903": "編集",
   "ut_929f88c953": "保存する",
-  "ut_fe22bfe107": " 更新 ",
+  "ut_375761b903": "編集",
+  "ut_12b4ff78f0": "削除",
+  "ut_2439c9088c": "閉じる",
   "ut_8d8a263df0": "名前",
-  "ut_c96baaaa38": "コマンド",
   "ut_dd3bec10ce": "OK",
   "ut_2bbaf6e153": "コピーされました",
-  "ut_fda3f94089": "実行する",
   "ut_7713abebb3": "コマンド履歴",
+  "ut_c96baaaa38": "コマンド",
   "ut_bed1bc3d9f": "ショートカットコマンド",
   "ut_4064dc0579": "全体的な状況",
   "ut_8b97bab772": "ホストグループ",
   "ut_c53688e21a": "ホスト",
   "ut_b996bd3d08": "カスタマイズ",
   "ut_400ef8d1c1": "すべてのツール",
-  "ut_aa56ccc31c": "読み取り専用",
   "ut_5ea95f868c": "新しい MCP サーバー",
   "ut_fb999767e8": "ポートフォワーディング",
-  "ut_6ea2ce2fe7": "ロールバックの確認",
   "ut_ee627300a6": "エージェントが実行中です。後でもう一度お試しください。",
   "ut_8fa7ec1798": "考える",
+  "ut_19a5b5ad85": "クリア",
   "ut_5dc39ef856": "選択してください",
-  "ut_8bcebbb092": "ロールバック",
   "ut_c4b7d3a09f": "閉じる (Esc)",
-  "ut_c31fd08687": "コピー",
+  "ut_fda3f94089": "実行する",
   "ut_6e269868a4": "1,000行",
   "ut_60a303a337": "50,000行",
   "ut_386ffb419a": "100,000行",
@@ -1885,12 +1325,8 @@
   "ut_cf99c7c571": "運用保守ワークフロー",
   "ut_422db29f9c": "監査ログ",
   "ut_b671baec90": "台帳の変更",
-  "ut_71894cd635": "Host profiles",
-  "ut_f3bf0272eb": "Managed jobs",
-  "ut_df58feb710": "Scheduled runbooks",
+  "ut_abcdfedd3e": "確認プロンプトの自動応答",
   "ut_760a393290": "SSH構成をインポートする",
-  "ut_f1f92af8d5": "Reload",
-  "ut_884a375253": "services",
   "ut_cce7c556ba": "編集ガイドライン",
   "ut_1982929432": "新仕様",
   "ut_f996de5ff9": "タイトル",
@@ -1904,9 +1340,8 @@
   "ut_56c43b3c1f": "厳密に従う",
   "ut_223ebc733a": "AI はそのまま実行する必要があり、自動的に調整されない可能性があります",
   "ut_4ba4d0c89f": "AIが契約に違反することなくパラメータを調整できるようにする",
-  "ut_33f20843ef": "Host is not connected: open its terminal first",
-  "ut_66197bd48d": "戻る",
   "ut_4c7c042a46": "サーバーの追加",
+  "ut_aa56ccc31c": "読み取り専用",
   "ut_2c94b3027b": "接続済み",
   "ut_e5e228e9d3": "MCPサーバーの追加",
   "ut_e7c0c60a9b": "MCPサーバーの編集",
@@ -1914,7 +1349,6 @@
   "ut_3062040662": "開始コマンド",
   "ut_635c6ac2e8": "パラメータ (1 行に 1 つ)",
   "ut_86e6b6dae2": "サーバーURL",
-  "ut_4ad1ca4105": "送信プロキシ (オプション)",
   "ut_7c1909ae8d": "タイムアウト (ミリ秒)",
   "ut_f3f63f65a0": "ツールキャップ",
   "ut_78a04cd0e0": "エージェントが利用できるツール",
@@ -1932,31 +1366,28 @@
   "ut_765400571f": "ツールキャップは1～40の間である必要があります",
   "ut_e43ff18e6b": "HTTP + SSE (レガシー)",
   "ut_6c1dbbd423": "stdio (ローカルプロセス)",
-  "ut_78a0d3a24e": "New schedule",
-  "ut_9f881921f9": "hosts",
   "ut_1ce1d6c086": "について",
-  "ut_6582d682ca": "コマンドパレット (Ctrl+K)",
-  "ut_422f8e1f4e": "端子の色と文字サイズ",
   "ut_451a175be9": "ホスト管理",
   "ut_42d62d0f0e": "設定",
-  "ut_02fc9755f6": "SFTPファイルパネル",
   "ut_85c1206607": "フォーカスモード",
   "ut_20d2782c72": "地元の",
-  "ut_ae7f0253b5": "ホスト接続が切断され、ロールバックは実行されませんでした。",
+  "ut_6ea2ce2fe7": "ロールバックの確認",
   "ut_78d92a1509": "タスクを続行する前に、まずホストに接続してください",
+  "ut_9f7bc31ffe": "独立したインデックス",
   "ut_ac8a126fc3": "実行に失敗しました",
+  "ut_e56e69b4b9": "キャンセルされました",
   "ut_278fcd681d": "書き込み完了",
   "ut_ae9a95fec3": "ユーザーがタスクをキャンセルし、PTY 書き込みが中止されました",
   "ut_0bb0be16b3": "交換完了",
+  "ut_1aa59da0cf": "書き込みに失敗しました。ロールバックします...",
   "ut_b79b73a254": "パラメータがありません: パスが必要です",
-  "ut_7e1cc53dfe": "未実行",
   "ut_b48a9bcd4c": "確認する",
   "ut_fa7ae42a25": "サービス",
-  "ut_b31e90861f": "(出力なし)",
   "ut_f71cf695fe": "タスクがキャンセルされました",
   "ut_dec92d98dd": "タスクが中断されました",
   "ut_a8046742ba": "生の出力テール",
   "ut_fc6ff4c8fb": "すべてのタグ",
+  "ut_c31fd08687": "コピー",
   "ut_68caa1b369": "たった今",
   "ut_de0e9433a3": "説明",
   "ut_a53a6efe91": "表示名を空にすることはできません",
@@ -1964,7 +1395,6 @@
   "ut_d4387b2009": "サービスプロバイダー",
   "ut_7a9886373c": "APIキー",
   "ut_1bd24257e4": "追加する",
-  "ut_a1490afb10": "プロキシは http://host:port のみをサポートします",
   "ut_5f7dd28505": "ホストの編集",
   "ut_cad33d6032": "ホストの追加",
   "ut_4b91f1393e": "新しいショートカット コマンドを作成する",
@@ -1972,23 +1402,13 @@
   "ut_35448c521f": "すでにオンになっています",
   "ut_dbddf26277": "最大実行ステップ数",
   "ut_a18400490f": "アプリロック",
-  "ut_4e9cdbd7a8": "ロールバックされました",
-  "ut_209a3ee99a": "ロールバック",
   "ut_f9aea8cf2e": "もう一度試してください",
-  "ut_3779abda15": "はい",
-  "ut_e812fd5dbb": "いいえ",
-  "ut_19a5b5ad85": "クリア",
   "ut_ec5739654b": "リンクを開けませんでした。クリップボードにコピーされました",
   "ut_72cb33e8c2": "ターミナルのショートカットキー",
   "ut_dc29b2f27f": "閉じる",
   "ut_9a7f4df03a": "カスタムのプロンプト単語",
-  "ut_1698ffade9": "SSH host trust",
-  "ut_28bd2b7489": "今すぐテストしてください",
-  "ut_fd7c3540b7": "保存して有効にする",
   "ut_df02f06fa2": "名前の変更",
   "ut_035134b18f": "新しいディレクトリを作成する",
-  "ut_8411943202": " インポートに失敗しました ",
-  "ut_93c9f56b25": "Revoke",
   "ut_7025e8166d": "ペースト",
   "ut_e45556d8c1": "セキュリティコマンド",
   "ut_7a4c7fc5d7": "この操作にはシステム構成またはネットワーク ダウンロードが含まれます。操作を確認してください。",
@@ -2014,27 +1434,14 @@
   "ut_2d8f504c07": "複数ステップのチェックリスト",
   "ut_f53531d72c": "各コマンドのソースと結果",
   "ut_5aa2535411": "誰がいつ何を変えたのですか？",
-  "ut_7fb0a253e3": "OS/services/ports/cron baseline",
-  "ut_5e4d438ef3": "Status and logs of long-running jobs",
-  "ut_64ac809ab1": "Scheduled inspections and backups",
   "ut_49efe264bb": "コマンドタイムアウト倍数",
   "ut_b1eedc7da7": "遅いネットワークの場合は速度を上げ、スタックした接続のトラブルシューティングを行う場合は速度を下げます。",
-  "ut_2d488b187f": "Command pre-check",
-  "ut_1c175d2f4a": "Task",
   "ut_0ef39843c1": "コンテンツを貼り付けます",
   "ut_cfae7855b2": "ファイルから選択",
   "ut_f77e687e7f": "有効・記入する住所",
   "ut_bb68aeb526": "設定済・AI自動注入",
   "ut_1f46b82540": "接続タイムアウト",
   "ut_beac562f56": "保存された秘密キーがロードされました",
-  "ut_b46cab599a": "No host profiles yet",
-  "ut_134973ebfd": "Stale",
-  "ut_563cd7ec20": "ports",
-  "ut_074b0931a5": "listening",
-  "ut_ebda8c9900": "Collected",
-  "ut_47cc9a8705": "Details",
-  "ut_a9f7a5149e": "Change history",
-  "ut_9245848a82": "No change records yet",
   "ut_8b9d8a0293": "エクスポートする正規エントリがありません",
   "ut_9e0a441f63": "内部仕様のエクスポート",
   "ut_393f76846d": "内部仕様のインポート",
@@ -2047,15 +1454,6 @@
   "ut_e35e26caf1": "提案",
   "ut_321c7d5cbd": "例: nginx は conf.d のみを変更します",
   "ut_c841026fad": "制約を自然言語で明確に記述すると、AI はその制約に正確に従います。",
-  "ut_661edfd81c": "Job status refreshed",
-  "ut_0a64bf2d38": "Job logs",
-  "ut_87becba0af": "(no output yet)",
-  "ut_8562ef3a1e": "Cancel job",
-  "ut_c2e5670156": "Terminate",
-  "ut_390df88cee": "Host is not connected: cannot cancel",
-  "ut_2a31fb16a8": "Job cancelled",
-  "ut_9a40928475": "No managed jobs yet",
-  "ut_965708927c": "Logs",
   "ut_cbf092e19a": "MCPサーバー",
   "ut_3ee244446d": "MCPサーバー",
   "ut_76aba21781": "簡単な追加:",
@@ -2093,53 +1491,12 @@
   "ut_8e8300886d": "たとえばnpx",
   "ut_9e643633f7": "作業ディレクトリ (オプション)",
   "ut_4c8483a194": "環境変数 (1 行あたり KEY=VALUE)",
+  "ut_4ad1ca4105": "送信プロキシ (オプション)",
   "ut_c9270e6a1d": "ヘッダー (キー: 行ごとの値)",
   "ut_e249b99577": "カスタマイズ済み (接続後にカードのチェックボックスをオンにします)",
   "ut_3665baf413": "OAuth スコープ (スペース/カンマ区切り、オプション)",
   "ut_92dbcbd641": "OAuth clientId (DCR を使用する場合は空白のままにします)",
   "ut_87fceccd93": "OAuth clientSecret (オプション)",
-  "ut_fc6d2f3a29": "Delete schedule",
-  "ut_f4c19e9815": "Runbook was deleted; cannot run",
-  "ut_1bd346b26b": "Confirm write operation",
-  "ut_1c249f4c9a": "Run history",
-  "ut_ff16b4c33b": "No runs yet",
-  "ut_d78131edbd": "Notified",
-  "ut_cb1f75f59a": "Not notified",
-  "ut_d0034f4258": "New",
-  "ut_838ef59d56": "No schedules yet",
-  "ut_26040b5c96": "Schedule inspection/backup/certificate runbooks; results are stored and can be pushed via webhook.",
-  "ut_ba0956d20c": "(runbook deleted)",
-  "ut_ab2711367a": "mode",
-  "ut_fd0988901c": "notify",
-  "ut_3312043df3": "catch-up",
-  "ut_36f88774b3": "next",
-  "ut_3a3a4d592f": "last",
-  "ut_f40b2430ab": "Run now",
-  "ut_cbd826d163": "History",
-  "ut_6952f6e5a4": "Select a runbook",
-  "ut_9ab42e2529": "Select at least one host",
-  "ut_b2fe6f7a9e": "Invalid cron",
-  "ut_3f5a93607f": "Interval must be a positive number of minutes",
-  "ut_9d4f6fdfb0": "Missing variables",
-  "ut_a148becb70": "Edit schedule",
-  "ut_97bcb5edc7": "Runbook",
-  "ut_f9e827c6cf": "Target hosts",
-  "ut_19d7abda14": "Local",
-  "ut_ae6381f294": "Frequency",
-  "ut_dfadef72f0": "Interval",
-  "ut_43645681ca": "Cron",
-  "ut_1042ea181c": "cron (min hour dom mon dow)",
-  "ut_2f948fbda4": "e.g. 0 3 * * * daily 03:00; */30 * * * * every 30 min",
-  "ut_4b165846be": "Interval (minutes)",
-  "ut_3d4898c619": "Permission mode",
-  "ut_3d3a22c534": "Ask before writes",
-  "ut_c69a19cc73": "Auto",
-  "ut_d588018ed9": "Full auto (risky)",
-  "ut_d51782befd": "Notify result",
-  "ut_48c0c25c00": "Push results through the configured webhook",
-  "ut_a49a050621": "Catch up missed runs",
-  "ut_5e965d151e": "Run once after startup if a slot was missed; otherwise skip and record",
-  "ut_d3ec9b4490": "Variables",
   "ut_9c3dece052": "管理",
   "ut_37ac3bf8ce": "エージェントが実行中です。追加の指示については入力ボックスを使用してください。",
   "ut_dcdd97ac06": "SSH 接続の準備ができていません。再接続後、この画面をクリックして再度お試しください。",
@@ -2151,6 +1508,8 @@
   "ut_cafa2f7cad": "ローカルシェル",
   "ut_e1fac83b32": "この画面のセッションは切断されました",
   "ut_13304be1df": "この画面を再度開く",
+  "ut_6582d682ca": "コマンドパレット (Ctrl+K)",
+  "ut_422f8e1f4e": "端子の色と文字サイズ",
   "ut_19d7987a04": "メニュー",
   "ut_c985d380db": "に行く",
   "ut_d4c339f3c6": "安全期間",
@@ -2162,8 +1521,7 @@
   "ut_d170a458d4": "右/下",
   "ut_23820b0802": "SFTP はリモート セッションでのみ使用できます",
   "ut_ed8ab87e0e": "SFTPパネルを閉じる",
-  "ut_6a39e026e9": "No connection open",
-  "ut_3d5864d6e9": "Connect to a server to get started",
+  "ut_02fc9755f6": "SFTPファイルパネル",
   "ut_3d81bbe4b1": "スイッチパネル位置（右/下）",
   "ut_49aa3e0155": "エージェントをこのホスト上で動作させます",
   "ut_80f39c254f": "要件を説明すると、手順が自動的に実行されます。危険なコマンドは最初に許可を求めます",
@@ -2172,15 +1530,8 @@
   "ut_12db03a03c": "ロールバック コマンドが実行されます。",
   "ut_d9c1f090b6": "復元では、バックアップ/リサイクル領域内のコピーがローカル マシンの元のパスに戻され、監査レコードが書き込まれます。",
   "ut_ba66b6920c": "ロールバックはサーバーの状態を変更し、監査レコードを書き込みます。",
+  "ut_ae7f0253b5": "ホスト接続が切断され、ロールバックは実行されませんでした。",
   "ut_e79e7730e4": "ロールバックは実行されません: ホストが接続されていないか、ロールバック コマンドがありません。",
-  "ut_309cdb5e14": "Task checkpoint expired or missing",
-  "ut_1c278d9899": "This task was already rolled back",
-  "ut_92a2898894": "This task has no rollback entries",
-  "ut_9f6f46a4a2": "Confirm task rollback",
-  "ut_238d33b8d5": "Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.",
-  "ut_a3428ae447": "Task fully rolled back",
-  "ut_a8aa4581df": "Rollback finished with unresolved items",
-  "ut_c2e28d77b0": "Unresolved items require manual handling and are not marked as rolled back.",
   "ut_36ae6b14be": "まずこのホストに切り替えてから、再接続してください。",
   "ut_f89df440af": "ローカル端末を再接続する必要はありません。端末プロセスを確認してください。",
   "ut_31edece655": "ホスト構成が見つからないため、再接続できません",
@@ -2228,18 +1579,67 @@
   "ut_8659bce8a2": "ワークフロー",
   "ut_7781e2e2a1": "追加の指示…",
   "ut_c8e527419a": "ローカル端末はポート転送をサポートしていません",
-  "ut_a6db458718": "インターネット検索",
-  "ut_803cafa663": "Full rebuild",
-  "ut_af4b5666da": "Incremental",
+  "ut_fc1fc05fcd": "インターネット検索",
+  "ut_1a5ebea669": "キーレス (箱から出してすぐに使用可能)",
+  "ut_d007a268a0": "APIキーが必要です",
+  "ut_06aab0767d": "プライベートインスタンスのオプションのキー",
+  "ut_d17f6d0537": "グローバルパラメータ",
+  "ut_28bd2b7489": "今すぐテストしてください",
+  "ut_fd44505c78": "バックエンドが有効になっています:",
+  "ut_35fef8a980": "選択したバックエンド:",
+  "ut_a7179dbf9b": "設定されたキー:",
+  "ut_435e2b9a3e": "ステータスを更新する",
+  "ut_3b3bcc7a34": "利用できません",
+  "ut_aff6cc24ed": "キーが必要です",
+  "ut_140b926331": "セマンティック検索 · キーが必要です",
+  "ut_c8f4f082c1": "検索API・キーが必要です",
+  "ut_060d69c2ef": "RSS・キーレス",
+  "ut_82fe5ca073": "HTML・国内代理店必須",
+  "ut_cde0d7f255": "独自のインスタンスを構築する必要がある",
+  "ut_fdb03fa75f": "AI最適化の概要",
+  "ut_2846d31002": "Googleの結果",
+  "ut_50265d0478": "検索 API はまだありません",
+  "ut_aa998837ed": "クロード検索ツール",
+  "ut_72f0d7877f": "回答検索",
+  "ut_ebda0aff48": "検査中",
+  "ut_7875a79d06": "環境変数",
+  "ut_464ca43586": "設定済み",
+  "ut_cdc3132e4c": "未設定",
+  "ut_dd2e9a0289": "導入ドキュメント",
+  "ut_050792529a": "キーの取得",
+  "ut_836f91fea2": "オプションのトークン: 認可: ベアラーとして送信",
+  "ut_37cabfd93e": "変更しない場合は空白のままにします。同じ名前の環境変数を使用することもできます。",
+  "ut_60f1ed814f": "保存されたキーは保存後にクリアされます",
+  "ut_246737f23c": "SeaXNG インスタンスのアドレス",
+  "ut_dceef0fd66": "SearXNG 導入ドキュメント →",
+  "ut_05981b84e9": "返されたアイテムの最終数 (1 ～ 20)",
+  "ut_875f752532": "同時にリクエストされるバックエンドの数 (1 ～ 12)",
+  "ut_113e34528c": "単一バックエンドの最長待機時間 (3000 ～ 120000 ミリ秒)",
+  "ut_d012b127eb": "アウトバウンドプロキシ",
+  "ut_6a13f67dc3": "OpenAI の最新ニュースなどのクエリを入力します",
+  "ut_eeda5a24be": "検索中",
+  "ut_7c5d801935": "検索",
+  "ut_3d01e59d2e": "一致する結果はありません。",
+  "ut_aef246a460": "出典:",
+  "ut_a7de20e32a": "クエリキーワードを入力してください",
+  "ut_8334c9cd68": "1 ～ 20 の間で指定する必要があります",
+  "ut_c1fe9fa3f2": "1 ～ 12 の間である必要があります",
+  "ut_299e9d34bb": "3000 ～ 120000 の間である必要があります",
+  "ut_3d127654a9": "パラメータが間違っています。強調表示されたフィールドを確認してください",
+  "ut_0531ef0aec": "保存され、すぐに有効になります",
+  "ut_c259d39a21": "最後に保存された状態を復元しました",
+  "ut_1595af9c76": "リセット状態",
   "ut_5046a76cef": "確認待ち",
   "ut_3a760ee340": "実行中",
   "ut_9b47257520": "一時停止中",
   "ut_6bafadcb9f": "⏸️ タスクは一時停止されました。続行するにはクリックして再開できます",
   "ut_5384a63ffb": "▶️ タスクが再開されました。実行を続行します...",
   "ut_48eb86eca2": "⚠️ AI は実際にコマンドを実行せずに完了を主張するため、実際の検証が必要",
-  "ut_0a87e4824a": "⚠️ This task changed the target environment but has no passing verify evidence",
-  "ut_8e3172209a": "Not independently verified (declared)",
-  "ut_bf0e8189e4": "Unverified: changes without evidence",
+  "ut_c975d9cfca": "…(答えが長すぎるので省略しました)",
+  "ut_c0bd0404a4": "ネイティブ コマンドの場合は、代わりに local_exec ツールを使用してください。",
+  "ut_a3621ea638": "ネットワーク封鎖中の傍受",
+  "ut_6c86646cba": "読み取り専用モードが有効になっており、このコマンドの実行は拒否されます。",
+  "ut_6140f3dac8": "現在の許可モードでは、このコマンドの実行は拒否されます",
   "ut_b14923e57e": "尋ねる",
   "ut_287a6d5c24": "自動",
   "ut_64b5e22817": "✅ ユーザーが確認したため、実行を開始します...",
@@ -2260,23 +1660,22 @@
   "ut_7515f1e67e": "SFTP 書き込みに失敗しました。バックアップをロールバックしています...",
   "ut_ee8e576b01": "バックアップから復元された元のファイル",
   "ut_a3714eed7b": "SFTP 書き込みに失敗しました。PTY 標準入力モード (cat > file) を試行しています...",
+  "ut_ca59f0145f": "元のファイルをバックアップしています...",
   "ut_ed571dc1ef": "ローカルファイル",
   "ut_aeff3a9157": "現在のシェルを介して書き込みを試みましたが、ローカルへの直接書き込みに失敗しました...",
   "ut_751b0202ff": "ローカル PTY 標準入力",
   "ut_ddd5f79db8": "ローカル PTY 標準入力 + sudo ティー",
   "ut_e67f272887": "  注: 現在のプロセスには元のファイルを読み取る権限がないため、バックアップを生成できません。",
-  "ut_1aa59da0cf": "書き込みに失敗しました。ロールバックします...",
   "ut_d1dd8a4a86": "現在のセッションにはパスワード入力へのアクセス権がありません。ホスト設定に sudo パスワードを入力してください。",
   "ut_cdfaed0dc5": "ユーザーが sudo パスワードを入力するまで待ちます…",
   "ut_6d06b21d26": "ユーザーがパスワードを入力しませんでした (キャンセルまたは空白を入力)。代わりに「アクション: ユーザーに確認を求める」を使用するか、代わりに非特権モードで実行してください。",
-  "ut_c0bd0404a4": "ネイティブ コマンドの場合は、代わりに local_exec ツールを使用してください。",
-  "ut_a3621ea638": "ネットワーク封鎖中の傍受",
-  "ut_6c86646cba": "読み取り専用モードが有効になっており、このコマンドの実行は拒否されます。",
-  "ut_6140f3dac8": "現在の許可モードでは、このコマンドの実行は拒否されます",
+  "ut_de63930b16": "ネイティブ検証の経験",
+  "ut_587234aed7": "この記事は切り取られました",
+  "ut_fb8896831d": "合計金額が制限を超えているため、それ以降の入力は切り捨てられました。",
   "ut_89d6d1508a": "現在のプラットフォームはネイティブ コマンドの実行をサポートしていません (Windows / macOS / Linux デスクトップのみ)。",
   "ut_4d2a25adb6": "パラメータがありません: クエリが必要です",
   "ut_039e6df512": "\n注: ファイル数が上限の 5000 に達しました。走査は続行されません。範囲を狭めるには、glob またはより狭いパスを使用してください。",
-  "ut_bfee486cf0": "content or content_b64 must not be empty: write truncates the file. Write multi-line content on a single line using \\n for newlines.",
+  "ut_4d2db00134": "注: ファイル数が上限の 5000 に達しました。走査は続行されません。範囲を狭めるには、glob またはより狭いパスを使用してください。",
   "ut_1d0e0057ce": "引数が欠落しています: content または content_b64 1 つを指定する必要があります。複数行のコンテンツを同じ行に記述し、\\n を使用して改行を示してください。",
   "ut_80fbd0db5a": "[プロセスは終了しました]",
   "ut_3212b67b4f": "OAuth 認証の有効期限が切れています。再度ログインしてください",
@@ -2287,15 +1686,13 @@
   "ut_b814db8dc9": "=== プロジェクト分析レポート ===",
   "ut_b703554a31": "ビルドロックを待っています...",
   "ut_76fa7f5bc2": "ビルドロックの待機中にキャンセルされました",
-  "ut_c975d9cfca": "…(答えが長すぎるので省略しました)",
   "ut_957091cf2f": "ビルド成功",
   "ut_892c3e0946": "接続検証に合格しました",
   "ut_d9a78ca9ae": "[接続が切断されました]",
+  "ut_4db21d650d": "[エラー]",
   "ut_7038dfdb24": "[接続が切断されました]",
   "ut_3902f53eb2": "接続成功",
   "ut_8d0408fbbe": "接続に失敗しました:",
-  "ut_430546dc76": "Confirmation timed out (no response for 10 minutes); auto-rejected",
-  "ut_75d3f1f281": "User declined to run this operation",
   "ut_87f4917a26": "[エラー]接続されていません",
   "ut_3561d2bc19": "[切断されました]",
   "ut_558bbf2918": "パラメータが欠落しています: クエリが必要です",
@@ -2321,17 +1718,7 @@
   "ut_8e89715728": "Nginx構成チェックに失敗しました",
   "ut_3e37edb32c": "どのボタンも合わないのですが？答えを入力してください…",
   "ut_1cb11a152d": "カスタム回答を送信する",
-  "ut_a6fe70cb89": "Dry-run unavailable",
-  "ut_f628f3c4cc": "Dry-run passed",
-  "ut_c731f07501": "Dry-run failed",
-  "ut_5738af3f81": "Change plan",
-  "ut_52cadc88a0": "Impact",
-  "ut_6d7e40afc6": "files",
-  "ut_dd0a242773": "Impact inferred from paths; not verified against host profile",
-  "ut_6128b8d4d7": "Diff",
-  "ut_b97b0029ad": "(no content difference)",
-  "ut_a5590b09d7": "Verify",
-  "ut_d9a3c5a4be": "Validator",
+  "ut_b31e90861f": "(出力なし)",
   "ut_c06a19b387": "再接続",
   "ut_e3d0732b84": "AI にもう一度試してもらう",
   "ut_73c881e205": "任務完了",
@@ -2397,33 +1784,21 @@
   "ut_02259f1272": "未設定",
   "ut_ea6cf493d2": "接続端子",
   "ut_57d80443c9": "失敗したホストを再試行する",
-  "ut_eb12d8ec49": "Health gate",
-  "ut_2e8704d117": "batch",
   "ut_9e541c6382": "成功",
+  "ut_e35dddb0b4": "失敗しました",
   "ut_ec4c29ca9a": "接続が失われました",
   "ut_a1e91f6981": "タイムアウト",
   "ut_7d4af9fef1": "権限が不十分です",
   "ut_9927a13579": "入力を待っています",
   "ut_b3d243fdfd": "構文エラー",
-  "ut_e56e69b4b9": "キャンセルされました",
-  "ut_7964448cce": "Skipped",
-  "ut_066bbc55a3": "Health check failed",
-  "ut_751812a81e": "Health check unsupported",
-  "ut_8be04c0abc": "healthy",
-  "ut_99bfd40654": "unhealthy",
-  "ut_73c4d4048a": "health unsupported",
-  "ut_e18ca6b847": "rolled back",
-  "ut_0ff7a4d008": "rollback failed",
-  "ut_3410e4dc5a": "rollback skipped",
+  "ut_66197bd48d": "戻る",
   "ut_58851eb751": "実行記録は保持されており、完了することができます。",
   "ut_e6b33fe91a": "タスクを継続する",
   "ut_5e6e54121d": "デフォルトに戻す",
   "ut_9aa0cecb52": "クリックして再入力してください",
   "ut_1f0be4879d": "キーの組み合わせを押してください…",
   "ut_5a1aea8730": "OK",
-  "ut_372675b35c": "read",
-  "ut_7df4b4478f": "write",
-  "ut_6f21f82cb2": "execute commands",
+  "ut_a1490afb10": "プロキシは http://host:port のみをサポートします",
   "ut_ffad1d8b04": "作業ディレクトリ (オプション)",
   "ut_205492caf2": "環境変数 (1 行あたり KEY=VALUE)",
   "ut_acce8b3510": "送信プロキシ (オプション)",
@@ -2452,11 +1827,11 @@
   "ut_cacce52f6d": "コピーするレコードがありません",
   "ut_a50d8711f5": "AI端末監査ログ",
   "ut_6200fddf68": "ローカルマシン",
+  "ut_2f5e0aff16": "出力なし",
   "ut_f943d2ce6c": "インターセプト",
   "ut_740618ad3b": "リリース",
-  "ut_e02a1e3922": "Not run",
-  "ut_2f5e0aff16": "出力なし",
   "ut_311d08fee0": "実行されました",
+  "ut_7e1cc53dfe": "未実行",
   "ut_d6834ac586": "これをコピーしてください",
   "ut_4a647e404a": "検索設定",
   "ut_8ad11edf4e": "修正済み",
@@ -2467,16 +1842,13 @@
   "ut_fac7fadb45": "コマンドタイムアウト倍数",
   "ut_48274233a0": "今日",
   "ut_98427f593c": "タスクは終了しました。詳細については、実行記録を参照してください。",
-  "ut_a1de1eee0e": "Verification",
-  "ut_34654dc2a6": "expected",
-  "ut_856f5ce828": "actual",
   "ut_9caaf88e9c": "ロールバックが実行されました",
   "ut_aee33bbe51": "自動ロールバックはありません。実行前のスナップショットを使用することをお勧めします。",
+  "ut_4e9cdbd7a8": "ロールバックされました",
   "ut_730ed00d8e": "ロールバック可能",
   "ut_4f069ae310": "労力が必要",
-  "ut_a922d1d4b3": "Task checkpoint",
-  "ut_d6fce34b07": "All changes in this task were rolled back in reverse order",
-  "ut_ad70045376": "Roll back task",
+  "ut_209a3ee99a": "ロールバック",
+  "ut_8bcebbb092": "ロールバック",
   "ut_3459fead8a": "インストール",
   "ut_ad620f1593": "アンインストール",
   "ut_0e0e2a9a73": "構成の変更",
@@ -2513,6 +1885,8 @@
   "ut_065917e680": "SSHプール接続",
   "ut_4927752a48": "デッドコネクション",
   "ut_46d9b304c4": "書き込み可能なディスク",
+  "ut_3779abda15": "はい",
+  "ut_e812fd5dbb": "いいえ",
   "ut_2e81ddc87a": "時間を確認する",
   "ut_234f4f27c8": "クラッシュログが空です",
   "ut_d10e283a81": "クラッシュログをコピーする",
@@ -2525,7 +1899,6 @@
   "ut_32142192ac": "すでに最新バージョン",
   "ut_7dc8c0869d": "バージョン",
   "ut_610ddf67b9": "ロールバックバッファ行数",
-  "ut_ffb1ba630f": "Copy on select",
   "ut_8a70b91e29": "自動セッションロギング",
   "ut_050de7d897": "現在使用されているモデル",
   "ut_626fb86214": "まだモデルはありません。まずエンドポイントを追加し、次にモデルを追加します。",
@@ -2554,13 +1927,7 @@
   "ut_a4b4f07ab5": "AI インターネット検索を許可する",
   "ut_704bcb4a34": "バックエンド",
   "ut_2acaddf4df": "どのバックエンドも有効になっていない場合は、それらがオンになっていないことを意味します。",
-  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
-  "ut_4a24bb1f5c": "Hide advanced",
-  "ut_b8b2d87880": "Advanced · proxy / results / concurrency / timeout",
   "ut_d40fdc917f": "項目数を返す",
-  "ut_a698fef8df": "Concurrent backends",
-  "ut_9efbbcb09d": "Per-backend timeout",
-  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
   "ut_b00662826d": "まだルールはありません。",
   "ut_078781c029": "ルールの追加",
   "ut_19b85efbe5": "すべてのホスト",
@@ -2573,16 +1940,7 @@
   "ut_968538bf30": "「DELETE」と入力して確認します",
   "ut_3da0e76468": "検索バックエンドを追加する",
   "ut_402165c066": "利用可能なすべてのバックエンドが追加されました。",
-  "ut_73d855601e": "Copy the URL to get a key →",
-  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
-  "ut_246737f23c": "SeaXNG インスタンスのアドレス",
-  "ut_c73975e022": "Copy the deployment guide URL →",
-  "ut_ce0b4d5dcc": "Token (optional)",
-  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
-  "ut_53648e3fea": "Remove this backend",
-  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
-  "ut_26b5af11a5": "Test",
-  "ut_e4ecd4b6a5": "Test query",
+  "ut_fd7c3540b7": "保存して有効にする",
   "ut_ed57742e6a": "完全な設定を開く",
   "ut_5208f9bddf": "ホストが存在しません",
   "ut_bc683a74fa": "開く",
@@ -2601,12 +1959,14 @@
   "ut_436d7985a6": " サイズ ",
   "ut_cac0b492e4": " 変更時刻 ",
   "ut_125f95f8d1": " アップロード ",
+  "ut_fe22bfe107": " 更新 ",
   "ut_2b1e2ceb1b": " パスを入力 ",
   "ut_cfd5be4925": " ルートディレクトリ ",
   "ut_9dc11a1d64": " 接続中... ",
   "ut_98d1c295e4": " 空のディレクトリ ",
   "ut_a64c884da9": " 設定ファイルを読み取れません ",
   "ut_91d4c887bb": " 設定ファイルが見つかりません ",
+  "ut_8411943202": " インポートに失敗しました ",
   "ut_c4bdcb7bb4": " 設定にインポート可能なホストがありません",
   "ut_ee82429005": " 解析プロンプト ",
   "ut_ffb911cc34": " インポート ",
@@ -2614,36 +1974,6 @@
   "ut_35660d6755": " 秘密キーが必要 ",
   "ut_94376a7210": " 項目はインポートされていません ",
   "ut_793cb65e3d": " すでに存在します ",
-  "ut_198e76c5fd": "Verify SSH host identity",
-  "ut_d2aa650bdc": "Connection",
-  "ut_5ee845a336": "Address",
-  "ut_de79d82cab": "Jump host",
-  "ut_cdee6843e5": "Key type",
-  "ut_b1ed9d59e4": "New fingerprint",
-  "ut_d936761284": "Trusted fingerprint",
-  "ut_c0d9026d9c": "Last successful verification",
-  "ut_178f3ded5b": "Verified, replace key",
-  "ut_64bce25031": "Verified, trust host",
-  "ut_1192b52124": "Load failed",
-  "ut_caa8f8bdb0": "Preview failed",
-  "ut_c9f446bd3b": "Revoke host trust",
-  "ut_fbc5984f25": "Revoke",
-  "ut_3620af9875": "Revoke failed",
-  "ut_1d2137745e": "Select hosts to export",
-  "ut_e69c202b2c": "known_hosts generated; copy or save it",
-  "ut_7245054dcc": "Export known_hosts",
-  "ut_91f9ab2cce": "Import OpenSSH known_hosts",
-  "ut_9b9e4ff808": "Route (direct or jump[...])",
-  "ut_6bf445379e": "Preview",
-  "ut_59e1b300c6": "Import selected",
-  "ut_3f678a7009": "Saved trust",
-  "ut_0f30422e35": "Export selected",
-  "ut_2d8e0277c5": "No records",
-  "ut_c9ad63b58a": "Revoked",
-  "ut_8927b84e08": "Trusted",
-  "ut_3762d24015": "Add",
-  "ut_626db8cd02": "Existing",
-  "ut_debda28b94": "Conflict, skipped",
   "ut_61181b84f1": " テーマ モード ",
   "ut_33bd0353d6": " フォント サイズ ",
   "ut_5fb0f8f4a5": " 端末設定 ",
@@ -2685,15 +2015,16 @@
   "ut_3a1c210c39": "ターミナルでこのコマンドを実行しますか? ",
   "ut_a28740df5a": "ターミナル出力を保存しています。 ",
   "ut_8a039d57ca": "接続を待機しています... ",
-  "ut_aa865c9773": " アイテム ",
-  "ut_75282877a3": " バー · AI コンテキストの挿入 ",
-  "ut_35f3bcac7a": " ステーション保存 ",
-  "ut_c32994dbf5": " ステーション ",
-  "ut_2cdff50b37": " グループ ",
-  "ut_f7826628c0": " 分前 ",
-  "ut_bfa2c2000f": " 時間前 ",
-  "ut_15e2558649": " 日前 ",
-  "ut_e7b73487d7": " 文字数",
+  "ut_364a8e7d72": "ターミナル",
+  "ut_6b4426c1f7": "AIモデル",
+  "ut_47436bc8ab": "エージェント",
+  "ut_ed3461341d": "MCPサーバー",
+  "ut_a6db458718": "インターネット検索",
+  "ut_83d66464a0": "社内規程",
+  "ut_dc4a75d976": "通知",
+  "ut_6dbcd29d76": "監査",
+  "ut_2e90894c9a": "失敗しただけ",
+  "ut_ec50bedaa8": "毎回思い出させる",
   "ut_e39887dfed": "元のファイルのバックアップに失敗しました: {e}。書き込みは中止され、元のファイルは変更されていません。",
   "@ut_e39887dfed": {
     "placeholders": {
@@ -3722,14 +3053,6 @@
       }
     }
   },
-  "ut_00cd1c4300": "ナレッジ ベースの検索: {query}",
-  "@ut_00cd1c4300": {
-    "placeholders": {
-      "query": {
-        "type": "Object"
-      }
-    }
-  },
   "ut_5c0b2e0370": "\n…({label}、元のテキストの合計 {length} 文字)",
   "@ut_5c0b2e0370": {
     "placeholders": {
@@ -4347,6 +3670,14 @@
       }
     }
   },
+  "ut_7c5becde1e": "{value} ツール",
+  "@ut_7c5becde1e": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
   "ut_3d787403e1": "ホストグループ · {group}",
   "@ut_3d787403e1": {
     "placeholders": {
@@ -4492,18 +3823,22 @@
       }
     }
   },
-  "ut_3330b55acf": "{value} リソース",
-  "@ut_3330b55acf": {
+  "ut_aa865c9773": " アイテム ",
+  "ut_75282877a3": " バー · AI コンテキストの挿入 ",
+  "ut_35f3bcac7a": " ステーション保存 ",
+  "ut_c32994dbf5": " ステーション ",
+  "ut_2cdff50b37": " グループ ",
+  "ut_f7826628c0": " 分前 ",
+  "ut_bfa2c2000f": " 時間前 ",
+  "ut_15e2558649": " 日前 ",
+  "ut_e7b73487d7": " 文字数",
+  "ut_babe4e8237": "サーバー {connected}/{total}",
+  "@ut_babe4e8237": {
     "placeholders": {
-      "value": {
+      "connected": {
         "type": "Object"
-      }
-    }
-  },
-  "ut_7c5becde1e": "{value} ツール",
-  "@ut_7c5becde1e": {
-    "placeholders": {
-      "value": {
+      },
+      "total": {
         "type": "Object"
       }
     }
@@ -4519,14 +3854,6 @@
       }
     }
   },
-  "ut_cf674ef0f8": "{value} プロンプト",
-  "@ut_cf674ef0f8": {
-    "placeholders": {
-      "value": {
-        "type": "Object"
-      }
-    }
-  },
   "ut_e12efa5ddb": "サーバー {connected}/{total} · エージェントが利用できるツール {tools}",
   "@ut_e12efa5ddb": {
     "placeholders": {
@@ -4537,6 +3864,757 @@
         "type": "Object"
       },
       "tools": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3330b55acf": "{value} リソース",
+  "@ut_3330b55acf": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cf674ef0f8": "{value} プロンプト",
+  "@ut_cf674ef0f8": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "agentUiTaskRecord": "タスク記録",
+  "agentUiCompleted": "完了",
+  "agentUiFailed": "失敗",
+  "agentUiCancelled": "キャンセル",
+  "agentUiInterrupted": "中断",
+  "agentUiPlanTitle": "実行リスト",
+  "agentUiPlanByAi": "AI 計画",
+  "agentUiPlanWarning": "計画には未完了のステップがまだあります。すべて完了したかどうかを確認してください",
+  "agentUiConclusion": "結論",
+  "agentUiVerifiedEvidence": "検証証拠があります",
+  "agentUiAiConclusion": "AI の結論",
+  "agentUiContinueTask": "タスクを続行",
+  "agentUiOperationCopied": "操作命令がコピーされました",
+  "agentUiCopyAnswer": "回答をコピーしました",
+  "agentUiCopied": "コピーされました",
+  "agentUiAnswerCopied": "回答はクリップボードにコピーされました",
+  "agentUiChangesAndRollback": "変更とロールバック",
+  "agentUiAuditLog": "監査記録",
+  "agentUiProcessAndEvidence": "プロセスと証拠",
+  "agentUiFullSummary": "完全な概要",
+  "agentUiNoEvidence": "展開可能な実行記録はありません",
+  "agentUiContextHint": "コンテキストが占有されています。 70% を超えると、エンジンは最も古いメッセージの破棄を開始します。",
+  "agentUiGoalRunning": "進行中の目標",
+  "agentUiGoalPaused": "目標が一時停止されました",
+  "agentUiGoalFinished": "目標が終了しました",
+  "agentUiGoalEditAction": "目標を編集します",
+  "agentUiGoalFinishAction": "目標を終了します",
+  "agentUiGoalClearAction": "記録をクリアします",
+  "agentUiGoalEditTitle": "目標を編集します",
+  "agentUiGoalFinishTitle": "この目標を終了しますか?",
+  "agentUiGoalFinishBody": "ターゲットは完了としてマークされ、実行中のタスクは影響を受けません。",
+  "agentUiGoalBudgetExhausted": "ラウンド数は消耗",
+  "agentUiThinkingAndExecution": "思考と実行の記録",
+  "agentUiLessThanOneSecond": "1秒未満",
+  "agentUiAgentTask": "エージェントタスク",
+  "agentUiOpenInTerminal": "端末で表示",
+  "agentUiResume": "再開",
+  "agentUiPause": "一時停止",
+  "agentUiStop": "停止",
+  "agentUiThinking": "考え中",
+  "agentUiExecuting": "実行中",
+  "agentUiWaitingConfirm": "確認待ち",
+  "agentUiPaused": "一時停止",
+  "agentUiIdle": "準備完了",
+  "agentUiToolCall": "ツール呼び出し",
+  "agentUiBlocked": "インターセプト",
+  "agentUiNeedsConfirm": "確認が必要",
+  "agentUiExecutedLabel": "実行中",
+  "agentUiExecutable": "実行可能",
+  "agentUiRiskBlocked": "コマンドは保護されている ポリシーインターセプト",
+  "agentUiChangeImpact": "変更の影響",
+  "agentUiConfirmImpact": "実行前に影響を確認してください",
+  "agentUiNoRollbackSnapshot": "ロールバック: 自動ロールバックはありません。最初にスナップショットを作成することをお勧めします",
+  "agentUiCancel": "キャンセル",
+  "agentUiConfirmExecute": "実行を確認します",
+  "agentUiConfirmedLabel": "確認済み",
+  "agentUiConfirmedRecord": "実行前に確認されました",
+  "agentUiResultSuccess": "実行が成功しました",
+  "agentUiLocalFileSection": "ローカル ファイル アクセス",
+  "agentUiLocalFileEnable": "エージェントによるローカル ファイルの読み取りと書き込みが許可されました",
+  "agentUiLocalFileDirs": "ディレクトリの承認",
+  "agentUiLocalFileAddDir": "ディレクトリの追加",
+  "agentUiLocalFileRemoveDir": "ディレクトリの削除",
+  "agentUiLocalFilePickTitle": "エージェントが保存するディレクトリを選択へのアクセスが許可されています",
+  "agentUiLocalFileNoDirs": "許可されたディレクトリがまだありません",
+  "agentUiLocalFileBlacklistHint": "キーおよび認証情報ファイル (~/.ssh、*.key、*.pem、.env) は常にアクセスできません",
+  "agentUiLocalFileTrashEmpty": "リサイクル領域が空です",
+  "agentUiLocalFileTrashClear": "リサイクル領域を空にします",
+  "agentUiLocalFileTrashClearRefused": "リサイクル領域に存在せず、スキップされ、削除されていないパスがあります",
+  "agentUiLocalExecAuthTitle": "ローカル ディレクトリへのアクセスを許可しますか?",
+  "agentUiLocalExecAuthNote": "機密性の高いパス (~/.ssh、.env、キーなど) は立ち入り禁止のままです。",
+  "agentUiLocalExecAuthAllow": "許可して続行",
+  "agentUiCommandLabel": "ターミナルコマンド",
+  "agentUiPendingLabel": "保留中",
+  "agentUiToolDoneLabel": "呼び出されました",
+  "agentUiFailedLabel": "失敗しました",
+  "agentUiProcessFolded": "プロセスが折りたたまれました",
+  "agentUiCollapseProcess": "プロセスを展開しました",
+  "agentUiExpandProcess": "展開しました",
+  "agentUiCollapse": "折りたたまれました",
+  "agentUiExpandText": "展開しました",
+  "agentUiViewFullOutput": "完全な出力を表示",
+  "agentUiExpandEach": "項目ごとに表示",
+  "agentUiPermissionModeTitle": "実行権限",
+  "agentUiPermissionAllowed": "解放されました",
+  "agentUiPermissionNotExecuted": "実行されません",
+  "agentUiPermFullAutoWarningTitle": "全自動モードは有効ですか?",
+  "agentUiPermFullAutoWarningBody": "エージェントは、システム構成の削除やディスクのフォーマットを含むすべてのコマンドを 1 つずつ確認して直接実行することはなくなります。一部の操作は回復できません。ネットワークのブラックアウト期間と機密ファイルの制限は引き続き有効です。影響範囲をご理解の上ご利用ください。",
+  "agentUiPermissionEnable": "有効にする",
+  "agentUiPermissionModeUsage": "使用法: /permission <読み取り専用|ask|自動|全自動>",
+  "agentUiCacheHit": "キャッシュ・ヒット {percent}%",
+  "@agentUiCacheHit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiChangesCount": "{n} 変更",
+  "@agentUiChangesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCallsCount": "{n} コマンド",
+  "@agentUiCommandCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCount": "{n} コマンド",
+  "@agentUiCommandCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCountOne": "1 コマンド",
+  "agentUiContextUsed": "コンテキスト {percent}%",
+  "@agentUiContextUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExitCode": "終了コード {n}",
+  "@agentUiExitCode": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExpandAll": "すべての {n} アイテム展開",
+  "@agentUiExpandAll": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailedCommands": "{n} コマンドが失敗しました",
+  "@agentUiFailedCommands": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureCount": "{n} 失敗",
+  "@agentUiFailureCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureHintCancelled": "実行がキャンセルされました。このステップを再開できます。",
+  "agentUiFailureHintDisconnected": "接続が切断されました。まずサーバーに再接続してから、この手順を再試行することをお勧めします。",
+  "agentUiFailureHintInteractivePrompt": "コマンドは入力を待っています。非対話型パラメーター (-y / --batch など) を使用して再試行することをお勧めします。",
+  "agentUiFailureHintPermissionDenied": "権限が不十分です。 sudo を使用して再試行するか、権限のあるユーザーを変更することをお勧めします。",
+  "agentUiFailureHintSyntaxError": "コマンド構文エラーのため実行されません。コマンドを修正して再試行することをお勧めします。",
+  "agentUiFailureHintTimeout": "実行タイムアウト。タイムアウトを延長するか、コマンドをより小さな部分に分割して再試行することをお勧めします。",
+  "agentUiFailureHintUnknown": "実行に失敗しました。出力を確認し、修正して再試行することをお勧めします。",
+  "agentUiFailureLabelCancelled": "キャンセル",
+  "agentUiFailureLabelDisconnected": "接続切断",
+  "agentUiFailureLabelInteractivePrompt": "入力待ち",
+  "agentUiFailureLabelPermissionDenied": "権限が不十分です",
+  "agentUiFailureLabelSyntaxError": "コマンド構文エラー",
+  "agentUiFailureLabelTimeout": "実行タイムアウト",
+  "agentUiGoalRounds": "round {used}/{max}",
+  "@agentUiGoalRounds": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiGoalRoundsLeft": "{n} ラウンド",
+  "@agentUiGoalRoundsLeft": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiItemsCount": "{n} 項目",
+  "@agentUiItemsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalExecAuthCreateLine": "ディレクトリが存在しません。許可を得て作成させていただきます。\n",
+  "agentUiLocalExecAuthGrant": "許可すると、ローカル ファイル アクセスが有効になり、ディレクトリが承認されます。",
+  "agentUiLocalExecAuthHead": "エージェントはローカル ディレクトリでコマンドを実行する必要があります:\n{path}\n\n",
+  "@agentUiLocalExecAuthHead": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthReason": "理由: {reason}\n\n",
+  "@agentUiLocalExecAuthReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthorized": "承認されたローカル ディレクトリ: {path}",
+  "@agentUiLocalExecAuthorized": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearBody": "クリアすると、これらの {count} アイテム (約 {size}) のコピーが完全に削除されます。その後、{records} 変更レコードは復元されなくなります (レコード自体は保持されますが、ファイルは取得できません)。",
+  "@agentUiLocalFileTrashClearBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      },
+      "records": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearFailed": "{n} アイテムの削除に失敗しました (他のプログラムによって占有されている可能性があります)",
+  "@agentUiLocalFileTrashClearFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashCleared": "リサイクル領域が空になりました: {count} アイテムを削除し、{size} について解放してください",
+  "@agentUiLocalFileTrashCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashLabel": "リサイクルエリア: {count} アイテム · 約 {size}",
+  "@agentUiLocalFileTrashLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLogCount": "{n} システム ログ",
+  "@agentUiLogCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLogCountOne": "1 システム ログ",
+  "agentUiMoreActions": "および {n}",
+  "@agentUiMoreActions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreChanges": "および {n} 変更、詳細は監査記録",
+  "@agentUiMoreChanges": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreOutputLines": "および {n} 行",
+  "@agentUiMoreOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreSteps": "以前の {n} ステップ",
+  "@agentUiMoreSteps": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiOutputLines": "{n} 行",
+  "@agentUiOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPermDescAsk": "変更と高リスクのコマンドが最初に質問します",
+  "agentUiPermDescAuto": "通常の変更は自動実行しますが、上書き・一括操作・高リスク・元に戻せない操作は引き続き確認します",
+  "agentUiPermDescFullAuto": "高リスクのコマンドも自動的に実行されます。ネットワーク停電期間と機密ファイルの制限はまだ有効です",
+  "agentUiPermDescReadOnly": "読み取り専用コマンドのみが許可され、変更は拒否されます。",
+  "agentUiPermLabelAsk": "質問する",
+  "agentUiPermLabelAuto": "自動的に",
+  "agentUiPermLabelFullAuto": "完全に自動",
+  "agentUiPermLabelReadOnly": "読み取り専用",
+  "agentUiPermissionModeCurrent": "現在の権限モード: {mode}",
+  "@agentUiPermissionModeCurrent": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPermissionModeSwitched": "\"{mode}\" に切り替え: {desc}",
+  "@agentUiPermissionModeSwitched": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "desc": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPhaseCancel": "キャンセル",
+  "agentUiPhaseExec": "コマンド実行",
+  "agentUiPhaseFail": "実行失敗",
+  "agentUiPhasePause": "一時停止",
+  "agentUiPhaseResume": "実行継続",
+  "agentUiPhaseSummarize": "結論の整理",
+  "agentUiPhaseThink": "思考",
+  "agentUiPhaseTool": "ツール実行",
+  "agentUiPhaseUnderstand": "要件の理解",
+  "agentUiPhaseVerify": "検証結果",
+  "agentUiPhaseWaitChoice": "選択待ち",
+  "agentUiPhaseWaitConfirm": "確認待ち",
+  "agentUiPlanDone": "{n} 完了",
+  "@agentUiPlanDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanFailed": "{n} 失敗",
+  "@agentUiPlanFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanInProgress": "{n} 進行中",
+  "@agentUiPlanInProgress": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanItems": "{n} アイテム",
+  "@agentUiPlanItems": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanPending": "{n} 保留中",
+  "@agentUiPlanPending": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanProgress": "計画 {done}/{total}",
+  "@agentUiPlanProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanSkipped": "{n} スキップ",
+  "@agentUiPlanSkipped": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiProgressLines": "{n} 項目",
+  "@agentUiProgressLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiRiskPrefix": "リスク: {reason}",
+  "@agentUiRiskPrefix": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRollbackPrefix": "ロールバック: {command}",
+  "@agentUiRollbackPrefix": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRoundsCount": "{n} ラウンド",
+  "@agentUiRoundsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStep": "を参照 {n} ステップ",
+  "@agentUiStep": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStepsCount": "{n} ステップ",
+  "@agentUiStepsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiSuccessCount": "{n} 成功",
+  "@agentUiSuccessCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCount": "{n} 推論",
+  "@agentUiThoughtCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCountOne": "1 推論",
+  "agentUiTokPerSec": "{n} tok/s",
+  "@agentUiTokPerSec": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTokensCount": "{estimated}{value} tok",
+  "@agentUiTokensCount": {
+    "placeholders": {
+      "estimated": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiToolCallsCount": "ツールが {n} 回呼び出されました",
+  "@agentUiToolCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTruncated": "切り捨て",
+  "agentUiTruncatedChars": "{n} 文字の切り詰め",
+  "@agentUiTruncatedChars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTurnLabel": "番目の {n} ラウンド",
+  "@agentUiTurnLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
+  "ut_ce0b4d5dcc": "トークン (オプション)",
+  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
+  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
+  "ut_adb6e13bd8": "Public instances (including searx.be) usually disable format=json and only return HTML, so host your own: docker run -d -p 8080:8080 searxng/searxng, then enable search.formats: [html, json] in settings.yml.",
+  "ut_9efbbcb09d": "バックエンドごとのタイムアウト",
+  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
+  "ut_73d855601e": "Copy the URL to get a key →",
+  "ut_c73975e022": "Copy the deployment guide URL →",
+  "ut_a698fef8df": "同時バックエンド数",
+  "ut_4a24bb1f5c": "詳細設定を隠す",
+  "ut_26b5af11a5": "テスト",
+  "ut_e4ecd4b6a5": "テストクエリ",
+  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
+  "ut_53648e3fea": "このバックエンドを削除",
+  "ut_b8b2d87880": "詳細設定 · プロキシ / 件数 / 並列数 / タイムアウト",
+  "compactNotice": "{absorbed} 件のメッセージを圧縮：読み取り専用 {pinnedLines} 行、進捗要約 {progressKb} kB（{mode}）。原文は会話ログに残っています。",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": {
+        "type": "int"
+      },
+      "pinnedLines": {
+        "type": "int"
+      },
+      "progressKb": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "connErrHostKey": "ホスト鍵の検証に失敗しました（拒否したか、保存済みの鍵と一致しません）",
+  "@aiBaseUrlReplacedByPreset": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "monitorCpuScopeProcess": "このアプリのみ",
+  "aiBaseUrlReplacedByPreset": "Base URL をプリセットのアドレスに置き換えました。以前の値: {url}",
+  "ut_71894cd635": "Host profiles",
+  "ut_f3bf0272eb": "Managed jobs",
+  "ut_df58feb710": "Scheduled runbooks",
+  "ut_f1f92af8d5": "Reload",
+  "ut_884a375253": "services",
+  "ut_33f20843ef": "Host is not connected: open its terminal first",
+  "ut_78a0d3a24e": "New schedule",
+  "ut_9f881921f9": "hosts",
+  "ut_1698ffade9": "SSH host trust",
+  "ut_93c9f56b25": "Revoke",
+  "ut_7fb0a253e3": "OS/services/ports/cron baseline",
+  "ut_5e4d438ef3": "Status and logs of long-running jobs",
+  "ut_64ac809ab1": "Scheduled inspections and backups",
+  "ut_2d488b187f": "Command pre-check",
+  "ut_1c175d2f4a": "Task",
+  "ut_b46cab599a": "No host profiles yet",
+  "ut_134973ebfd": "Stale",
+  "ut_563cd7ec20": "ports",
+  "ut_074b0931a5": "listening",
+  "ut_ebda8c9900": "Collected",
+  "ut_47cc9a8705": "Details",
+  "ut_a9f7a5149e": "Change history",
+  "ut_9245848a82": "No change records yet",
+  "ut_661edfd81c": "Job status refreshed",
+  "ut_0a64bf2d38": "Job logs",
+  "ut_87becba0af": "(no output yet)",
+  "ut_8562ef3a1e": "Cancel job",
+  "ut_c2e5670156": "Terminate",
+  "ut_390df88cee": "Host is not connected: cannot cancel",
+  "ut_2a31fb16a8": "Job cancelled",
+  "ut_9a40928475": "No managed jobs yet",
+  "ut_965708927c": "Logs",
+  "ut_fc6d2f3a29": "Delete schedule",
+  "ut_f4c19e9815": "Runbook was deleted; cannot run",
+  "ut_1bd346b26b": "Confirm write operation",
+  "ut_1c249f4c9a": "Run history",
+  "ut_ff16b4c33b": "No runs yet",
+  "ut_d78131edbd": "Notified",
+  "ut_cb1f75f59a": "Not notified",
+  "ut_d0034f4258": "New",
+  "ut_838ef59d56": "No schedules yet",
+  "ut_26040b5c96": "Schedule inspection/backup/certificate runbooks; results are stored and can be pushed via webhook.",
+  "ut_ba0956d20c": "(runbook deleted)",
+  "ut_ab2711367a": "mode",
+  "ut_fd0988901c": "notify",
+  "ut_3312043df3": "catch-up",
+  "ut_36f88774b3": "next",
+  "ut_3a3a4d592f": "last",
+  "ut_f40b2430ab": "Run now",
+  "ut_cbd826d163": "History",
+  "ut_6952f6e5a4": "Select a runbook",
+  "ut_9ab42e2529": "Select at least one host",
+  "ut_b2fe6f7a9e": "Invalid cron",
+  "ut_3f5a93607f": "Interval must be a positive number of minutes",
+  "ut_9d4f6fdfb0": "Missing variables",
+  "ut_a148becb70": "Edit schedule",
+  "ut_97bcb5edc7": "Runbook",
+  "ut_f9e827c6cf": "Target hosts",
+  "ut_19d7abda14": "Local",
+  "ut_ae6381f294": "Frequency",
+  "ut_dfadef72f0": "Interval",
+  "ut_43645681ca": "Cron",
+  "ut_1042ea181c": "cron (min hour dom mon dow)",
+  "ut_2f948fbda4": "e.g. 0 3 * * * daily 03:00; */30 * * * * every 30 min",
+  "ut_4b165846be": "Interval (minutes)",
+  "ut_3d4898c619": "Permission mode",
+  "ut_3d3a22c534": "Ask before writes",
+  "ut_c69a19cc73": "Auto",
+  "ut_d588018ed9": "Full auto (risky)",
+  "ut_d51782befd": "Notify result",
+  "ut_48c0c25c00": "Push results through the configured webhook",
+  "ut_a49a050621": "Catch up missed runs",
+  "ut_5e965d151e": "Run once after startup if a slot was missed; otherwise skip and record",
+  "ut_d3ec9b4490": "Variables",
+  "ut_6a39e026e9": "No connection open",
+  "ut_3d5864d6e9": "Connect to a server to get started",
+  "ut_309cdb5e14": "Task checkpoint expired or missing",
+  "ut_1c278d9899": "This task was already rolled back",
+  "ut_92a2898894": "This task has no rollback entries",
+  "ut_9f6f46a4a2": "Confirm task rollback",
+  "ut_238d33b8d5": "Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.",
+  "ut_a3428ae447": "Task fully rolled back",
+  "ut_a8aa4581df": "Rollback finished with unresolved items",
+  "ut_c2e28d77b0": "Unresolved items require manual handling and are not marked as rolled back.",
+  "ut_803cafa663": "Full rebuild",
+  "ut_af4b5666da": "Incremental",
+  "ut_0a87e4824a": "⚠️ This task changed the target environment but has no passing verify evidence",
+  "ut_8e3172209a": "Not independently verified (declared)",
+  "ut_bf0e8189e4": "Unverified: changes without evidence",
+  "ut_bfee486cf0": "content or content_b64 must not be empty: write truncates the file. Write multi-line content on a single line using \\n for newlines.",
+  "ut_430546dc76": "Confirmation timed out (no response for 10 minutes); auto-rejected",
+  "ut_75d3f1f281": "User declined to run this operation",
+  "ut_a6fe70cb89": "Dry-run unavailable",
+  "ut_f628f3c4cc": "Dry-run passed",
+  "ut_c731f07501": "Dry-run failed",
+  "ut_5738af3f81": "Change plan",
+  "ut_52cadc88a0": "Impact",
+  "ut_6d7e40afc6": "files",
+  "ut_dd0a242773": "Impact inferred from paths; not verified against host profile",
+  "ut_6128b8d4d7": "Diff",
+  "ut_b97b0029ad": "(no content difference)",
+  "ut_a5590b09d7": "Verify",
+  "ut_d9a3c5a4be": "Validator",
+  "ut_eb12d8ec49": "Health gate",
+  "ut_2e8704d117": "batch",
+  "ut_7964448cce": "Skipped",
+  "ut_066bbc55a3": "Health check failed",
+  "ut_751812a81e": "Health check unsupported",
+  "ut_8be04c0abc": "healthy",
+  "ut_99bfd40654": "unhealthy",
+  "ut_73c4d4048a": "health unsupported",
+  "ut_e18ca6b847": "rolled back",
+  "ut_0ff7a4d008": "rollback failed",
+  "ut_3410e4dc5a": "rollback skipped",
+  "ut_372675b35c": "read",
+  "ut_7df4b4478f": "write",
+  "ut_6f21f82cb2": "execute commands",
+  "ut_e02a1e3922": "Not run",
+  "ut_a1de1eee0e": "Verification",
+  "ut_34654dc2a6": "expected",
+  "ut_856f5ce828": "actual",
+  "ut_a922d1d4b3": "Task checkpoint",
+  "ut_d6fce34b07": "All changes in this task were rolled back in reverse order",
+  "ut_ad70045376": "Roll back task",
+  "ut_ffb1ba630f": "Copy on select",
+  "ut_198e76c5fd": "Verify SSH host identity",
+  "ut_d2aa650bdc": "Connection",
+  "ut_5ee845a336": "Address",
+  "ut_de79d82cab": "Jump host",
+  "ut_cdee6843e5": "Key type",
+  "ut_b1ed9d59e4": "New fingerprint",
+  "ut_d936761284": "Trusted fingerprint",
+  "ut_c0d9026d9c": "Last successful verification",
+  "ut_178f3ded5b": "Verified, replace key",
+  "ut_64bce25031": "Verified, trust host",
+  "ut_1192b52124": "Load failed",
+  "ut_caa8f8bdb0": "Preview failed",
+  "ut_c9f446bd3b": "Revoke host trust",
+  "ut_fbc5984f25": "Revoke",
+  "ut_3620af9875": "Revoke failed",
+  "ut_1d2137745e": "Select hosts to export",
+  "ut_e69c202b2c": "known_hosts generated; copy or save it",
+  "ut_7245054dcc": "Export known_hosts",
+  "ut_91f9ab2cce": "Import OpenSSH known_hosts",
+  "ut_9b9e4ff808": "Route (direct or jump[...])",
+  "ut_6bf445379e": "Preview",
+  "ut_59e1b300c6": "Import selected",
+  "ut_3f678a7009": "Saved trust",
+  "ut_0f30422e35": "Export selected",
+  "ut_2d8e0277c5": "No records",
+  "ut_c9ad63b58a": "Revoked",
+  "ut_8927b84e08": "Trusted",
+  "ut_3762d24015": "Add",
+  "ut_626db8cd02": "Existing",
+  "ut_debda28b94": "Conflict, skipped",
+  "ut_00cd1c4300": "ナレッジ ベースの検索: {query}",
+  "@ut_00cd1c4300": {
+    "placeholders": {
+      "query": {
         "type": "Object"
       }
     }

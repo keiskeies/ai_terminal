@@ -577,6 +577,21 @@ class WebFetchPolicy {
     final host = input.host.toLowerCase();
     final normalizedHost =
         host.endsWith('.') ? host.substring(0, host.length - 1) : host;
+    // 纯数字形态（`127.1` / `2130706433` / `0x7f000001` / `0177.0.0.1`）
+    // 一律按严格点分十进制校验，只接受 4 段且各段无前导零。
+    //
+    // 为什么不能交给 InternetAddress.tryParse：它把 `0177.0.0.1` 当十进制
+    // 解析成 177.0.0.1（公网，放行），而 libc / curl / 浏览器按八进制解析成
+    // 127.0.0.1（环回）。两套解析器语义不一致就是 SSRF 绕过面 —— 校验方看到
+    // 公网地址，真正发请求的一方连的是内网。Dart 里 `127.1`、`2130706433`、
+    // `0x7f000001` 会返回 null 落到主机名分支被拒，唯独带前导零的段会被
+    // 当成合法 IPv4 收下，所以这道判断必须自己写。
+    final numericLabels = normalizedHost.split('.');
+    if (numericLabels.every((l) => RegExp(r'^\d+$').hasMatch(l)) &&
+        (numericLabels.length != 4 ||
+            numericLabels.any((l) => l.length > 1 && l.startsWith('0')))) {
+      throw const WebFetchBlockedException('主机名格式无效');
+    }
     final address = InternetAddress.tryParse(normalizedHost);
     if (address != null) {
       if (!isPublicAddress(address)) {

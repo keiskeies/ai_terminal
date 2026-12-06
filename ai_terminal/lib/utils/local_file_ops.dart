@@ -149,6 +149,42 @@ bool sameLocalFileIdentity(FileStat before, FileStat after) =>
 Future<FileStat?> _statIfExists(File file) async =>
     await file.exists() ? await file.stat() : null;
 
+/// 解析路径的真实位置（跟随符号链接）；失败返回 null。
+Future<String?> _resolveIfExists(File file) async {
+  try {
+    return await file.resolveSymbolicLinks();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 复核「path → 实体」的绑定是否还是打开句柄时那一个。
+///
+/// 为什么必须在拿到句柄、真正写入之前再查一次：`authorizeOpenedWrite` 是
+/// 调用方最后一个钩子，它返回之后到 `writeFrom` 之间仍有窗口。攻击面是
+/// **父目录被换成符号链接**：句柄指向的仍是"当初那个 inode"，而 `path`
+/// 已经解析到白名单外的另一个文件。此时继续写，要么把内容写进白名单外的
+/// 目标（越权写），要么写进一个即将被丢弃的旧 inode（用户看到"成功"但
+/// 文件没变）。
+///
+/// 只比 [FileStat] 不够：符号链接指向的副本可能大小、时间完全一致。所以
+/// 先比解析后的真实路径，再比 stat 身份。
+Future<bool> _samePathBinding(
+  File file, {
+  required String? resolvedBefore,
+  required FileStat? statBefore,
+}) async {
+  if (resolvedBefore != null) {
+    final resolvedNow = await _resolveIfExists(file);
+    if (resolvedNow != resolvedBefore) return false;
+  }
+  final statNow = await _statIfExists(file);
+  if (statBefore == null || statNow == null) {
+    return statBefore == null && statNow == null;
+  }
+  return sameLocalFileIdentity(statBefore, statNow);
+}
+
 /// 以非截断模式打开后绑定路径身份和句柄长度。末段不存在时只接受新建空文件。
 Future<RandomAccessFile> openVerifiedLocalFile({
   required File file,
@@ -276,6 +312,7 @@ Future<LocalWriteOutcome> writeLocalFile({
       }
     }
     final beforeOpen = await _statIfExists(file);
+    final resolvedBeforeOpen = await _resolveIfExists(file);
     // append 只创建/打开文件，不会在授权复核前截断目标。
     handle = await openVerifiedLocalFile(
       file: file,
@@ -288,6 +325,16 @@ Future<LocalWriteOutcome> writeLocalFile({
     final openedDenial = await authorizeOpenedWrite?.call(handle);
     if (openedDenial != null) {
       throw FileSystemException('写入句柄授权复核失败: $openedDenial');
+    }
+    // 最后一个钩子已过、字节还没落盘：复核"路径 → 实体"的绑定没被换过。
+    // 新建文件（打开前不存在）只要求原路径上现在能解析到实体。
+    final resolvedNow = await _resolveIfExists(file);
+    final bindingOk = resolvedBeforeOpen == null
+        ? resolvedNow != null
+        : resolvedNow == resolvedBeforeOpen;
+    if (!bindingOk) {
+      throw FileSystemException(
+          '写入前授权复核失败: 路径身份已变化（父目录被替换或文件被移动），已中止写入');
     }
 
     writeStarted = true;
@@ -463,6 +510,8 @@ Future<LocalPatchOutcome> patchLocalFileBytes({
       error: '文件在读取后被外部修改（大小或修改时间变了）。已中止写入，请重新读取后再试。',
     );
   }
+  // 绑定此刻的解析位置：写入前要和它比对，识别"父目录被换成符号链接"。
+  final resolvedBeforeWrite = await _resolveIfExists(file);
 
   String? backupPath;
   if (backup) {
@@ -511,6 +560,19 @@ Future<LocalPatchOutcome> patchLocalFileBytes({
         newText: newText,
       );
     }
+    // 最后一个钩子已过、字节还没落盘：此时再复核一次路径绑定。
+    // 这里能抓到"父目录被换成符号链接"——句柄仍指向原 inode，而 path 已
+    // 解析到白名单外，继续写就是越权写。
+    if (!await _samePathBinding(file,
+        resolvedBefore: resolvedBeforeWrite, statBefore: statNow)) {
+      return LocalPatchOutcome(
+        success: false,
+        backupPath: backupPath,
+        error: '写入前授权复核失败: 路径身份已变化（父目录被替换或文件被移动），已中止写入，原文件未被修改。',
+        oldText: oldText,
+        newText: newText,
+      );
+    }
     writeStarted = true;
     await handle.truncate(0);
     await handle.setPosition(0);
@@ -523,8 +585,7 @@ Future<LocalPatchOutcome> patchLocalFileBytes({
     if (finalDenial != null) {
       throw FileSystemException('写入后路径复核失败: $finalDenial');
     }
-  } catch (e) {
-    String? rollbackError;
+  } catch (e) {    String? rollbackError;
     if (writeStarted && backupPath != null && handle != null) {
       try {
         await _restoreHandleFromBackup(handle, backupPath);

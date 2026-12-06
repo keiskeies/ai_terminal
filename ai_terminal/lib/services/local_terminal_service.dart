@@ -9,6 +9,7 @@ import '../utils/android_userland.dart';
 import '../utils/command_markers.dart';
 import '../utils/exit_marker_scanner.dart';
 import '../utils/output_processor.dart';
+import '../utils/shell_quote.dart';
 import '../utils/shell_syntax.dart';
 import '../utils/tail_text_buffer.dart';
 import 'command_executor.dart';
@@ -1013,9 +1014,10 @@ class LocalTerminalService implements CommandExecutor {
       );
     }
 
-    final escapedPath = path.replaceAll("'", "'\\''");
+    // 引号规则统一走 ShellQuote（与 ssh_service 共用一份实现）
+    final escapedPath = ShellQuote.singleQuote(path);
     final parentDir = _posixDirname(path);
-    final escapedParent = parentDir.replaceAll("'", "'\\''");
+    final escapedParent = ShellQuote.singleQuote(parentDir);
 
     // 0. 写前预检（关键安全防护）：
     //    若直接发 `cat > /path` 然后流式发文件内容，当 cat 因权限/路径失败时

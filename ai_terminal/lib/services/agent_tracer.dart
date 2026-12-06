@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import '../core/secret_redactor.dart';
 import 'agent_logger.dart';
 
 /// Agent 执行追踪事件类型
@@ -170,7 +171,15 @@ class AgentTracer {
       await _ensureFile();
       if (_traceFile == null) return;
       // 异步追加写入，不阻塞主流程
-      _traceFile!.writeAsString('${event.toNdjson()}\n', mode: FileMode.append);
+      //
+      // 安全审查 P3：trace 文件按天新建、只追加、无上限，payload 里含
+      // 完整命令；比只保留 1000 条的 audit_logs 更容易长期留存凭据。
+      // 在写入点对整行 JSON 统一脱敏：只需一处，且覆盖 future 新增字段。
+      // JSON 转义（\" \\n）不影响正则匹配，最坏情况是过度脱敏。
+      _traceFile!.writeAsString(
+        '${SecretRedactor.redact(event.toNdjson())}\n',
+        mode: FileMode.append,
+      );
       // 同步更新 metrics
       _updateMetrics(event);
     } catch (e) {
@@ -186,7 +195,8 @@ class AgentTracer {
     _updateMetrics(event);
     if (_disabled) return;
     _writeBuffer
-      ..write(event.toNdjson())
+      // 与 emit() 同一收口：trace 落盘前必须脱敏
+      ..write(SecretRedactor.redact(event.toNdjson()))
       ..write('\n');
     _scheduleFlush();
   }

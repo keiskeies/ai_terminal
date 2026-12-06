@@ -102,6 +102,28 @@ class AgentEvent {
   /// 否则切换档位会让历史命令改口。
   String? permissionDecision;
 
+  /// 可逆性快照（command 用）：full / partial / none / unknown
+  ///
+  /// 只对**工具**事件填充。shell 命令的可逆性由 UI 侧按命令文本现算
+  /// （`RiskExplainer.explain` 里已有判定，重复存一份会分叉）。
+  /// 工具则必须在发出事件时存下来：能力矩阵在工具类里声明，
+  /// 渲染层拿不到工具实例，按名字再猜一遍就是两份真源。
+  String? reversibility;
+
+  /// notice 事件的**结构化**类别（`confirm_timeout` / `user_declined`）。
+  ///
+  /// 为什么不让调用方去 match 文案：`hasConfirmTimeoutNotice` 原来靠
+  /// `text.contains('确认超时')`，一旦界面语言是 ja/de/… 且该句已进入
+  /// 本地化索引，匹配就为假 —— 横幅会把"超时取消"讲成"任务中断"。
+  /// 文案是给人看的，判定要读字段。
+  String? noticeKind;
+
+  /// 确认上下文（command 用）：这句话告诉用户"这次操作会打到哪几台机器"。
+  ///
+  /// 单独一个字段而不是拼进 [command]：`command` 是"待确认命令"的匹配键
+  /// （`pendingConfirmCommand == command`），往里掺文字会让确认按钮失效。
+  String? confirmContext;
+
   /// 命令耗时（result 用）
   int? durationMs;
 
@@ -157,6 +179,8 @@ class AgentEvent {
     this.toolName,
     this.riskLevel,
     this.permissionDecision,
+    this.reversibility,
+    this.confirmContext,
   })  : id = id ?? _genId(),
         type = AgentEventType.command,
         timestamp = DateTime.now();
@@ -200,7 +224,7 @@ class AgentEvent {
         type = AgentEventType.text,
         timestamp = DateTime.now();
 
-  AgentEvent.info(this.text, {String? id})
+  AgentEvent.info(this.text, {String? id, this.noticeKind})
       : id = id ?? _genId(),
         type = AgentEventType.info,
         timestamp = DateTime.now();

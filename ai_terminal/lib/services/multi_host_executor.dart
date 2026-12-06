@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../core/command_profile.dart';
 import '../core/l10n_holder.dart';
 import '../core/permission_policy.dart';
 import '../core/safety_guard.dart';
@@ -8,6 +9,7 @@ import '../models/host_config.dart';
 import '../models/orchestrator_state.dart';
 import '../utils/command_heuristics.dart';
 import 'agent_host_registry.dart';
+import 'change_record_service.dart';
 import 'command_executor.dart';
 import 'command_runner.dart';
 import 'daos.dart';
@@ -48,6 +50,13 @@ class MultiHostExecutor {
 
   bool isTaskCancelled(Completer<void>? taskToken) =>
       taskToken?.isCompleted == true || !identical(_cancelToken, taskToken);
+
+  /// 当前任务 id 提供者（由 AgentEngine 注入）。
+  ///
+  /// 批量执行的每条变更都要带上会话/任务 id，否则台账里这几行**归不到同一次
+  /// 任务** —— 用户看到的是一堆互不相干的单条记录，"回滚这次任务"也就无从谈起。
+  /// 用闭包而不是快照值：任务 id 随任务切换，注册时还不知道。
+  String? Function()? operationIdProvider;
 
   /// 公开版取消检查：供 agent_tool 里的逐台循环每轮检查用。
   /// 当 cancelTask 触发后，工具的 for 循环应立即 break，不再派发新主机。
@@ -99,6 +108,20 @@ class MultiHostExecutor {
     AgentPermissionMode? permissionMode,
     required Completer<void>? taskToken,
   }) async {
+    // 与 [executeBatch] 同一口径：blocked 级命令不派发。
+    // `exec_on` 是单机入口，绕过批量入口的拦截，必须在这里独立判一次。
+    final profile = CommandAnalyzer.analyze(command);
+    if (profile.level == SafetyLevel.blocked) {
+      final reason =
+          SafetyGuard.getReason(command) ?? SafetyGuard.getTip(profile.level);
+      // failureKind 必须显式给出：默认的 `none` 会让上层（UI / 台账 / 重试
+      // 判定）把"被安全策略拒绝"误读成"执行成功但没输出"。
+      return _blockedResult(
+        '${L10n.str.agentUiRiskBlocked}：$reason',
+        CommandFailureKind.permissionDenied,
+      );
+    }
+
     final executor = _registry.getExecutor(hostId);
     if (executor == null) {
       return null;
@@ -236,8 +259,35 @@ class MultiHostExecutor {
       return results;
     }
 
-    // R4/R8：用 SafetyGuard 判定安全等级，只读命令并行
-    final level = SafetyGuard.check(command);
+    // 安全审查 N1：blocked 级命令一律不派发。
+    //
+    // 这里过去只有下面那句 `SafetyGuard.check(command)`，而它的结论**仅用于
+    // 决定"并行还是串行"**，没有任何拦截分支 —— 于是 `exec_batch` /
+    // `exec_on` 成了完整绕过通道：`kind = orchestration` 既不在确认分支
+    // （`requiresConfirmBeforeRun == destructive` 不成立），也不进台账
+    // （`recordsChanges` 不含 orchestration），再加上这里不拦，一条
+    // `rm -rf /usr/local/app` 就能在 N 台主机上静默执行。
+    //
+    // 口径与 local_exec 的 P2 门控一致：本机与远端都不执行 blocked 级命令，
+    // 即使用户处在全自动档。用户"同意"不能成为放行删根命令的理由。
+    final profile = CommandAnalyzer.analyze(command);
+    if (profile.level == SafetyLevel.blocked) {
+      final reason =
+          SafetyGuard.getReason(command) ?? SafetyGuard.getTip(profile.level);
+      final blocked = CommandResult(
+        stdout: '',
+        stderr: '${L10n.str.agentUiRiskBlocked}：$reason',
+        exitCode: -1,
+        duration: Duration.zero,
+      );
+      for (final hostId in hostIds) {
+        results[hostId] = blocked;
+      }
+      return results;
+    }
+
+    // R4/R8：只读命令并行，其余串行
+    final level = profile.level;
     if (level == SafetyLevel.safe) {
       // 并行执行：单台异常/失败不影响其他主机
       final futures = <Future<void>>[];
@@ -303,7 +353,57 @@ class MultiHostExecutor {
         break;
       }
     }
+
+    // 变更台账：逐台补记（优化方案 B-2）。
+    //
+    // `exec_batch` 的 kind 是 orchestration —— 既不在引擎
+    // `_recordToolFileChange` 的覆盖范围（那是文件工具专用），也不走 shell
+    // 命令台账路径。改造前的结果是「在 N 台机上改了东西，台账里一条都没有」，
+    // 用户事后既查不到也回滚不了。这里按台补记，hostId 用真实主机。
+    //
+    // 必须放在返回之前、且失败不阻断结果：台账是事后追溯用，
+    // 写入失败不能让用户以为命令没执行。
+    await _recordBatchChanges(hostIds, command, results);
     return results;
+  }
+
+  /// 批量执行后按台写变更台账。
+  ///
+  /// 跳过两类"没产生变更"的主机：未连接、因 stopOnFailure / 取消而未执行。
+  /// 它们的结果里只有系统消息，记为变更会污染台账。
+  ///
+  /// 判据用 [CommandResult.failureKind] 而不是比较错误文案：文案是给人看的
+  /// （还会随 l10n 变），拿它当状态判据会在改一句话之后静默失效 ——
+  /// 之前的实现写的是 `'前序主机失败，命令未执行'`，而过滤条件比的是
+  /// `L10n.str.orchSkippedPreviousFailed`（`'已跳过（前序主机失败）'`），
+  /// 两者永远不相等，被跳过的主机照样进了台账。
+  Future<void> _recordBatchChanges(
+    List<String> hostIds,
+    String command,
+    Map<String, CommandResult> results,
+  ) async {
+    final recorded = <String>{};
+    for (final hostId in hostIds) {
+      final r = results[hostId];
+      if (r == null) continue;
+      if (r.stderr == L10n.str.orchHostNotConnected(hostId)) continue;
+      if (r.failureKind == CommandFailureKind.skipped ||
+          r.failureKind == CommandFailureKind.cancelled) {
+        continue;
+      }
+      if (!recorded.add(hostId)) continue; // 重复 hostId 只记一条
+      try {
+        await ChangeRecordService.record(
+          hostId: hostId,
+          command: command,
+          success: r.success,
+          // 归组用：这批变更和发起它的任务同属一次会话
+          conversationId: operationIdProvider?.call(),
+        );
+      } catch (_) {
+        // 台账写库失败不影响执行结果；执行本身已经完成
+      }
+    }
   }
 
   /// 在单台主机执行命令并把结果写入共享 map（并行模式下使用）

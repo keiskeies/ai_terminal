@@ -277,6 +277,10 @@ class McpManager extends ChangeNotifier implements McpToolCaller {
     if (!_disposed) notifyListeners();
   }
 
+  // 授权开关随编辑页表单一起经 [saveServer] 提交，因此不单独提供
+  // setTrustAnnotations：那个 API 没有任何调用方，就是死代码。
+  // 若将来要在工具卡片上做快捷切换，再按 setAllowedTools 的形状补。
+
   List<AgentTool> buildAgentTools() {
     if (!_enabled) return const [];
     final out = <AgentTool>[];
@@ -296,6 +300,7 @@ class McpManager extends ChangeNotifier implements McpToolCaller {
           serverId: config.id,
           serverName: config.name,
           descriptor: tool,
+          trusted: config.trustAnnotations,
           nameOverride: name,
         ));
       }
@@ -392,9 +397,11 @@ class McpManager extends ChangeNotifier implements McpToolCaller {
     _toolsetVersion++;
   }
 
-  String _signatureOf(List<AgentTool> tools) => tools
-      .map((tool) => '${tool.name}:${tool.kind.name}:${tool.source.name}')
-      .join(';');
+  /// 工具集指纹：变化即 bump 版本，触发 [syncRegistry] 重建 adapter。
+  ///
+  /// 实现见 [mcpToolsetSignature]，抽成顶层函数是为了让测试能直接锁住
+  /// "两个权限能力位必须参与指纹"这条约束。
+  String _signatureOf(List<AgentTool> tools) => mcpToolsetSignature(tools);
 
   @override
   McpServerRuntime? mcpRuntime(String serverId) => _runtimes[serverId];
@@ -493,3 +500,15 @@ class McpManager extends ChangeNotifier implements McpToolCaller {
     unawaited(shutdown());
   }
 }
+
+/// 工具集指纹：名称 + 类别 + 来源 + **两个权限能力位**。
+///
+/// 前三位决定"有哪些工具"，后两位决定"这些工具在当前授权下能不能动"。
+/// 用户的信任授权只改变后两位而**不改变 kind**，所以指纹必须包含它们 ——
+/// 否则切换授权开关不会 bump [McpManager.toolsetVersion]，已注册的
+/// [McpToolAdapter] 会带着旧的 trusted 值继续工作，开关变成"点了没反应"。
+@visibleForTesting
+String mcpToolsetSignature(List<AgentTool> tools) => tools
+    .map((tool) => '${tool.name}:${tool.kind.name}:${tool.source.name}'
+        ':${tool.readOnlyModeAllowed}:${tool.requiresConfirmBeforeRun}')
+    .join(';');

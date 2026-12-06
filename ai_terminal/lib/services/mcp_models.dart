@@ -76,6 +76,15 @@ class McpServerConfig {
   final bool exposeResources;
   final bool exposePrompts;
 
+  /// 用户是否显式授权「信任该服务器声明的工具注解」。
+  ///
+  /// 默认 `false`：本地不读取该服务器的 `readOnlyHint` / `destructiveHint`，
+  /// 其工具一律按最保守方式处置（只读档不放行、执行前必确认）。`true` 表示
+  /// 用户已做出信任决定，本地才允许按服务端注解分流。
+  ///
+  /// 需要留档的是"用户的决定"，不是"服务端的声明" —— 后者每次连接都可能变。
+  final bool trustAnnotations;
+
   const McpServerConfig({
     required this.id,
     required this.name,
@@ -99,6 +108,7 @@ class McpServerConfig {
     this.maxTools = 20,
     this.exposeResources = true,
     this.exposePrompts = true,
+    this.trustAnnotations = false,
   });
 
   String get endpointLabel {
@@ -134,6 +144,7 @@ class McpServerConfig {
     int? maxTools,
     bool? exposeResources,
     bool? exposePrompts,
+    bool? trustAnnotations,
   }) {
     return McpServerConfig(
       id: id ?? this.id,
@@ -158,6 +169,7 @@ class McpServerConfig {
       maxTools: maxTools ?? this.maxTools,
       exposeResources: exposeResources ?? this.exposeResources,
       exposePrompts: exposePrompts ?? this.exposePrompts,
+      trustAnnotations: trustAnnotations ?? this.trustAnnotations,
     );
   }
 
@@ -182,6 +194,7 @@ class McpServerConfig {
         'maxTools': maxTools,
         'exposeResources': exposeResources,
         'exposePrompts': exposePrompts,
+        'trustAnnotations': trustAnnotations,
       };
 
   factory McpServerConfig.fromJson(Map<String, dynamic> json) {
@@ -206,6 +219,8 @@ class McpServerConfig {
       maxTools: _intValue(json['maxTools'], 20).clamp(1, 40),
       exposeResources: json['exposeResources'] != false,
       exposePrompts: json['exposePrompts'] != false,
+      // 缺省 false：旧配置读进来一律"未授权"，行为比升级前更严。
+      trustAnnotations: json['trustAnnotations'] == true,
     );
   }
 

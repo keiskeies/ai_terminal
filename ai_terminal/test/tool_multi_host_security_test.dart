@@ -317,13 +317,24 @@ void main() {
   });
 
   group('工具副作用元数据', () {
-    test('collect_file 是 write，exec_on/exec_batch 是 destructive', () {
+    test('collect_file 是 write，exec_on/exec_batch 是 orchestration', () {
       expect(CollectFileTool(multi).kind, ToolKind.write);
       expect(CollectFileTool(multi).isReadOnly, isFalse);
-      expect(ExecOnTool(multi).kind, ToolKind.destructive);
-      expect(ExecBatchTool(multi).kind, ToolKind.destructive);
-      expect(ExecOnTool(multi).recordsChanges, isTrue);
-      expect(ExecBatchTool(multi).recordsChanges, isTrue);
+
+      // exec_on / exec_batch 是编排工具：一次批准 = N 台主机同时改，所以
+      // 必须确认、只读档必须拦。但它们**不该**被记成"引擎的文件类台账"——
+      // `_recordToolFileChange` 会硬写 ChangeType.fileOperation 并从
+      // `args.hostId` 取主机，而 exec_batch 没有 hostId，强行记账会变成
+      // "在 local 上做了一次文件变更"。真正的台账由 MultiHostExecutor
+      // 逐台写入（每台一条，hostId 真实）。
+      expect(ExecOnTool(multi).kind, ToolKind.orchestration);
+      expect(ExecBatchTool(multi).kind, ToolKind.orchestration);
+      expect(ExecOnTool(multi).requiresConfirmBeforeRun, isTrue);
+      expect(ExecBatchTool(multi).requiresConfirmBeforeRun, isTrue);
+      expect(ExecOnTool(multi).isReadOnly, isFalse);
+      expect(ExecBatchTool(multi).isReadOnly, isFalse);
+      expect(ExecOnTool(multi).recordsChanges, isFalse);
+      expect(ExecBatchTool(multi).recordsChanges, isFalse);
     });
   });
 

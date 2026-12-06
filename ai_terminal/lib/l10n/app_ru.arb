@@ -174,27 +174,9 @@
   "commonUnlimited": "Безлимитный",
   "compactFailed": "Не удалось сжать диалог",
   "compacting": "Сжатие диалога...",
-  "compactNotice": "Сжато {absorbed} сообщений: {pinnedLines} строк только для чтения, сводка прогресса {progressKb} кБ ({mode}). Исходный текст остаётся в журнале сеанса.",
-  "@compactNotice": {
-    "placeholders": {
-      "absorbed": {
-        "type": "int"
-      },
-      "pinnedLines": {
-        "type": "int"
-      },
-      "progressKb": {
-        "type": "String"
-      },
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
   "confirm": "Подтвердить",
   "connErrAuth": "Сбой аутентификации, проверьте имя пользователя и пароль/ключ",
   "connErrGeneric": "Проверьте сетевое подключение и статус сервера",
-  "connErrHostKey": "Ключ хоста не прошёл проверку (вы отклонили его или он не совпадает с сохранённым)",
   "connErrNoRoute": "Нет маршрута к хосту, проверьте адрес сервера",
   "connErrRefused": "Сервер отказал в подключении, проверьте SSH-порт",
   "connErrTimeout": "Тайм-аут подключения, проверьте сеть или доступность сервера",
@@ -548,13 +530,6 @@
   "thinkingNextStep": "🤔 Обдумываю следующий шаг...",
   "toolRetryExhausted": "Превышен лимит повторов инструмента, задача завершена",
   "username": "Имя пользователя",
-  "@aiBaseUrlReplacedByPreset": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "@aiModelDeleteConfirm": {
     "placeholders": {
       "name": {
@@ -984,7 +959,6 @@
   "monitorDiskColPercent": "Загрузка",
   "monitorCpuDetail": "Детали CPU",
   "monitorCpuTotalUsage": "Общая загрузка",
-  "monitorCpuScopeProcess": "Только это приложение",
   "monitorCpuUser": "Пользователь",
   "monitorCpuSystem": "Система",
   "monitorCpuIdle": "Простой",
@@ -1311,7 +1285,6 @@
   "aiModelValidationModelId": "Пожалуйста, заполните идентификатор модели",
   "aiModelValidationBaseUrl": "Пожалуйста, заполните адрес API",
   "aiModelValidationModels": "Добавьте хотя бы одну модель",
-  "aiBaseUrlReplacedByPreset": "Base URL заменён адресом из пресета. Прежний: {url}",
   "terminalConfigureModel": "Настроить модель",
   "terminalModelAndReasoning": "Модели и мышление",
   "terminalReasoning": "степень мышления",
@@ -1321,563 +1294,30 @@
   "aiModelFunctionCallingHint": "Собственный вызов инструментов (API инструментов OpenAI), включены только модели, поддерживающие этот протокол.",
   "terminalModelLockedRunning": "Агент работает, переключите модель или механизм мышления после его завершения.",
   "changeRecordRestoreLocalFile": "Следующие файлы будут восстановлены локально, минуя какой-либо сервер:",
-  "agentUiTaskRecord": "Запись задачи",
-  "agentUiCompleted": "Завершено",
-  "agentUiFailed": "Не удалось",
-  "agentUiCancelled": "Отменено",
-  "agentUiInterrupted": "Прервано",
-  "agentUiPlanTitle": "Список выполнения",
-  "agentUiPlanByAi": "План AI",
-  "agentUiPlanWarning": "В плане все еще есть незавершенные шаги, проверьте, все ли они выполнены",
-  "agentUiConclusion": "Заключение",
-  "agentUiVerifiedEvidence": "Имеются проверочные доказательства",
-  "agentUiAiConclusion": "Заключение AI",
-  "agentUiContinueTask": "Продолжить задачу",
-  "agentUiOperationCopied": "Порядок операций скопирован",
-  "agentUiCopyAnswer": "Скопировать ответ",
-  "agentUiCopied": "Скопировано",
-  "agentUiAnswerCopied": "Ответ скопирован в буфер обмена",
-  "agentUiChangesAndRollback": "Изменения и откаты",
-  "agentUiAuditLog": "Записи аудита",
-  "agentUiProcessAndEvidence": "Процесс и доказательства",
-  "agentUiFullSummary": "Полное резюме",
-  "agentUiNoEvidence": "Нет расширяемых записей выполнения",
-  "agentUiContextHint": "Контекст занят; более 70% После этого система начнет удалять самые старые сообщения",
-  "agentUiGoalRunning": "Цель выполняется",
-  "agentUiGoalPaused": "Цель приостановлена ​​",
-  "agentUiGoalFinished": "Цель завершена",
-  "agentUiGoalEditAction": "Изменить цель",
-  "agentUiGoalFinishAction": "Завершить цель",
-  "agentUiGoalClearAction": "Очистить запись",
-  "agentUiGoalEditTitle": "Изменить цель",
-  "agentUiGoalFinishTitle": "Завершить эту цель?",
-  "agentUiGoalFinishBody": "Цель будет помечена как выполненная, и запущенные задачи не будут затронуты.",
-  "agentUiGoalBudgetExhausted": "Раунды исчерпаны",
-  "agentUiThinkingAndExecution": "Запись обдумывания и выполнения",
-  "agentUiLessThanOneSecond": "Меньше 1 секунды",
-  "agentUiAgentTask": "Задача агента",
-  "agentUiOpenInTerminal": "Просмотр в терминале",
-  "agentUiResume": "Возобновление",
-  "agentUiPause": "Пауза",
-  "agentUiStop": "Стоп",
-  "agentUiThinking": "Обдумывание",
-  "agentUiExecuting": "Выполнение",
-  "agentUiWaitingConfirm": "Ожидание подтверждения",
-  "agentUiPaused": "Приостановлено",
-  "agentUiIdle": "Готово",
-  "agentUiToolCall": "Вызов инструмента",
-  "agentUiBlocked": "Перехвачено",
-  "agentUiNeedsConfirm": "Требуется подтверждение",
-  "agentUiExecutedLabel": "Выполняется",
-  "agentUiExecutable": "Исполняемый файл",
-  "agentUiRiskBlocked": "Команда защищена Перехват политики",
-  "agentUiChangeImpact": "Влияние изменения",
-  "agentUiConfirmImpact": "Подтвердите влияние перед выполнением",
-  "agentUiNoRollbackSnapshot": "Откат: автоматический откат не предусмотрен, рекомендуется сначала сделать снимок",
-  "agentUiCancel": "Отмена",
-  "agentUiConfirmExecute": "Подтвердить выполнение",
-  "agentUiConfirmedLabel": "Подтверждено",
-  "agentUiConfirmedRecord": "Подтверждено перед выполнением",
-  "agentUiResultSuccess": "Выполнение успешно",
-  "agentUiLocalFileSection": "Доступ к локальному файлу",
-  "agentUiLocalFileEnable": "Разрешено Агент читает и записывает локальные файлы",
-  "agentUiLocalFileDirs": "Авторизовать каталог",
-  "agentUiLocalFileAddDir": "Добавить каталог",
-  "agentUiLocalFileRemoveDir": "Удалить каталог",
-  "agentUiLocalFilePickTitle": "Выберите каталог, к которому агенту разрешен доступ",
-  "agentUiLocalFileNoDirs": "Авторизованного каталога пока нет",
-  "agentUiLocalFileBlacklistHint": "Файлы ключей и учетных данных (~/.ssh, *.key, *.pem, .env) всегда недоступны",
-  "agentUiLocalFileTrashEmpty": "Область корзины пуста",
-  "agentUiLocalFileTrashClear": "Очистите область корзины",
-  "agentUiLocalFileTrashClearRefused": "Существуют пути, которые не входят в область корзины, которые были пропущены и не удалены",
-  "agentUiLocalExecAuthTitle": "Разрешить доступ к локальному каталогу?",
-  "agentUiLocalExecAuthNote": "Конфиденциальные пути (~/.ssh, .env, ключи и т. д.) остаются закрытыми.",
-  "agentUiLocalExecAuthAllow": "Разрешить и продолжить",
-  "agentUiCommandLabel": "Команда терминала",
-  "agentUiPendingLabel": "ожидается",
-  "agentUiToolDoneLabel": "Вызвано",
-  "agentUiFailedLabel": "Сбой",
-  "agentUiProcessFolded": "Процесс свернут",
-  "agentUiCollapseProcess": "Развернуть процесс",
-  "agentUiExpandProcess": "Развернуть",
-  "agentUiCollapse": "Свернуть",
-  "agentUiExpandText": "Развернуть",
-  "agentUiViewFullOutput": "Просмотр полного вывода",
-  "agentUiExpandEach": "Поэлементно",
-  "agentUiPermissionModeTitle": "Разрешения на выполнение",
-  "agentUiPermissionAllowed": "Выпущено",
-  "agentUiPermissionNotExecuted": "Не выполнено",
-  "agentUiPermFullAutoWarningTitle": "Полностью автоматический режим включен?",
-  "agentUiPermFullAutoWarningBody": "Агент больше не будет подтверждать одну за другой и напрямую выполнять все команды, включая удаление конфигурации системы и форматирование диска. Некоторые операции невозможно восстановить; период отключения сети и ограничения на конфиденциальные файлы останутся в силе. Пожалуйста, убедитесь, что вы понимаете масштабы воздействия.",
-  "agentUiPermissionEnable": "Включить",
-  "agentUiPermissionModeUsage": "Использование: /permission <только для чтения|спрашивать|авто|полностью автоматический>",
-  "agentUiCacheHit": "попадание в кэш {percent}%",
-  "@agentUiCacheHit": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiChangesCount": "{n} изменения",
-  "@agentUiChangesCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCallsCount": "Команды {n}",
-  "@agentUiCommandCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCount": "{n} команды",
-  "@agentUiCommandCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCountOne": "1 команда",
-  "agentUiContextUsed": "контекст {percent}%",
-  "@agentUiContextUsed": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExitCode": "Код выхода {n}",
-  "@agentUiExitCode": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExpandAll": "развернуть все элементы {n}",
-  "@agentUiExpandAll": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailedCommands": "{n} не удалось выполнить команды",
-  "@agentUiFailedCommands": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureCount": "{n} не удалось",
-  "@agentUiFailureCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureHintCancelled": "Выполнение отменено. Вы можете перезапустить этот шаг.",
-  "agentUiFailureHintDisconnected": "Соединение прервано. Рекомендуется сначала повторно подключиться к серверу, а затем повторить этот шаг еще раз.",
-  "agentUiFailureHintInteractivePrompt": "Команда ожидает ввода. Рекомендуется использовать неинтерактивные параметры (например, -y/--batch) и повторить попытку.",
-  "agentUiFailureHintPermissionDenied": "Недостаточно разрешений. Рекомендуется использовать sudo, чтобы повторить попытку, или сменить пользователя с разрешениями.",
-  "agentUiFailureHintSyntaxError": "Ошибка синтаксиса команды, она не выполнена. Рекомендуется исправить команду и повторить попытку.",
-  "agentUiFailureHintTimeout": "Тайм-аут выполнения. Рекомендуется продлить тайм-аут или разделить команду на более мелкие части и повторить попытку.",
-  "agentUiFailureHintUnknown": "Выполнение не удалось. Рекомендуется проверить вывод, исправить его и повторить попытку.",
-  "agentUiFailureLabelCancelled": "Отменено",
-  "agentUiFailureLabelDisconnected": "Соединение разорвано",
-  "agentUiFailureLabelInteractivePrompt": "Ожидание ввода",
-  "agentUiFailureLabelPermissionDenied": "Недостаточно разрешений",
-  "agentUiFailureLabelSyntaxError": "Ошибка синтаксиса команды.",
-  "agentUiFailureLabelTimeout": "Тайм-аут выполнения.",
-  "agentUiGoalRounds": "round {used}/{max}",
-  "@agentUiGoalRounds": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiGoalRoundsLeft": "{n} Раунд",
-  "@agentUiGoalRoundsLeft": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiItemsCount": "{n} элементы",
-  "@agentUiItemsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalExecAuthCreateLine": "Каталог не существует. Он будет создан с разрешения.\n",
-  "agentUiLocalExecAuthGrant": "После разрешения будет включен доступ к локальному файлу и каталог будет авторизован.",
-  "agentUiLocalExecAuthHead": "Агенту необходимо выполнить команду в локальном каталоге:\n{path}\n\n",
-  "@agentUiLocalExecAuthHead": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthReason": "Причина: {reason}\n\n",
-  "@agentUiLocalExecAuthReason": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthorized": "Авторизованный локальный каталог: {path}",
-  "@agentUiLocalExecAuthorized": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearBody": "При очистке копии этих элементов {count} будут удалены без возможности восстановления (прибл. {size}). После этого записи изменений {records} больше не будут восстановлены (сами записи сохраняются, но файлы получить невозможно).",
-  "@agentUiLocalFileTrashClearBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      },
-      "records": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearFailed": "{n} удаление элемента не удалось (может быть занято другими программами)",
-  "@agentUiLocalFileTrashClearFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashCleared": "Область переработки очищена: удалите элемент {count} и отпустите около {size}",
-  "@agentUiLocalFileTrashCleared": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashLabel": "область переработки: {count} элементов · Приблизительно {size}",
-  "@agentUiLocalFileTrashLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLogCount": "{n} системные журналы",
-  "@agentUiLogCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLogCountOne": "1 системные журналы",
-  "agentUiMoreActions": "и {n}",
-  "@agentUiMoreActions": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreChanges": "и {n} изменения, подробности см. в записи аудита",
-  "@agentUiMoreChanges": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreOutputLines": "и {n} Строка",
-  "@agentUiMoreOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreSteps": "предыдущие шаги {n}",
-  "@agentUiMoreSteps": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiOutputLines": "{n} Строка",
-  "@agentUiOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPermDescAsk": "Изменения и команды высокого риска будут запрашиваться в первую очередь",
-  "agentUiPermDescAuto": "Обычные модификации будут выполняться автоматически, команды высокого риска по-прежнему будут запрашиваться",
-  "agentUiPermDescFullAuto": "Команды высокого риска также будут выполняться автоматически; период отключения сети и ограничения на конфиденциальные файлы все еще действуют",
-  "agentUiPermDescReadOnly": "Разрешены только команды только для чтения, любые изменения будут отклонены.",
-  "agentUiPermLabelAsk": "Спрашивать",
-  "agentUiPermLabelAuto": "Автоматически",
-  "agentUiPermLabelFullAuto": "Полностью автоматически",
-  "agentUiPermLabelReadOnly": "Только чтение",
-  "agentUiPermissionModeCurrent": "Текущий режим разрешений: {mode}",
-  "@agentUiPermissionModeCurrent": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPermissionModeSwitched": "Переключился на «{mode}»: {desc}",
-  "@agentUiPermissionModeSwitched": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      },
-      "desc": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPhaseCancel": "Отменено",
-  "agentUiPhaseExec": "Выполнить команду",
-  "agentUiPhaseFail": "Выполнение не удалось",
-  "agentUiPhasePause": "Приостановлено",
-  "agentUiPhaseResume": "Продолжить выполнение",
-  "agentUiPhaseSummarize": "Организовать вывод",
-  "agentUiPhaseThink": "Обдумать",
-  "agentUiPhaseTool": "Выполнить инструмент",
-  "agentUiPhaseUnderstand": "Понять требования",
-  "agentUiPhaseVerify": "Результат проверки",
-  "agentUiPhaseWaitChoice": "Ожидать выбора",
-  "agentUiPhaseWaitConfirm": "Ожидать подтверждения",
-  "agentUiPlanDone": "{n} завершено",
-  "@agentUiPlanDone": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanFailed": "{n} не удалось",
-  "@agentUiPlanFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanInProgress": "{n} в процессе",
-  "@agentUiPlanInProgress": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanItems": "{n} элементы",
-  "@agentUiPlanItems": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanPending": "{n} в ожидании",
-  "@agentUiPlanPending": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanProgress": "План {done}/{total}",
-  "@agentUiPlanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanSkipped": "{n} пропущено",
-  "@agentUiPlanSkipped": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiProgressLines": "{n} элементы",
-  "@agentUiProgressLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiRiskPrefix": "Риск: {reason}",
-  "@agentUiRiskPrefix": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRollbackPrefix": "Откат: {command}",
-  "@agentUiRollbackPrefix": {
-    "placeholders": {
-      "command": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRoundsCount": "{n} раунд",
-  "@agentUiRoundsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStep": "{n} шаг",
-  "@agentUiStep": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStepsCount": "{n} шаг",
-  "@agentUiStepsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiSuccessCount": "{n} Успешно",
-  "@agentUiSuccessCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCount": "{n} выводы",
-  "@agentUiThoughtCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCountOne": "1 выводы",
-  "agentUiTokPerSec": "{n} ток/с",
-  "@agentUiTokPerSec": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTokensCount": "{estimated}{value} tok",
-  "@agentUiTokensCount": {
-    "placeholders": {
-      "estimated": {
-        "type": "String"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiToolCallsCount": "Инструмент вызывался {n} раз.",
-  "@agentUiToolCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTruncated": "Усечена",
-  "agentUiTruncatedChars": "Усеченные символы {n}",
-  "@agentUiTruncatedChars": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTurnLabel": "-й раунд {n}",
-  "@agentUiTurnLabel": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "ut_9dd16b4310": "Отмена",
-  "ut_2439c9088c": "закрыть",
-  "ut_12b4ff78f0": "Удалить",
-  "ut_375761b903": "Редактировать",
   "ut_929f88c953": "сохранить",
-  "ut_fe22bfe107": "Обновить",
+  "ut_375761b903": "Редактировать",
+  "ut_12b4ff78f0": "Удалить",
+  "ut_2439c9088c": "закрыть",
   "ut_8d8a263df0": "Имя",
-  "ut_c96baaaa38": "команда",
   "ut_dd3bec10ce": "ОК",
   "ut_2bbaf6e153": "Скопировано",
-  "ut_fda3f94089": "выполнять",
   "ut_7713abebb3": "история команд",
+  "ut_c96baaaa38": "команда",
   "ut_bed1bc3d9f": "Ярлыки команд",
   "ut_4064dc0579": "общая ситуация",
   "ut_8b97bab772": "группа хостов",
   "ut_c53688e21a": "Хост",
   "ut_b996bd3d08": "Настроить",
   "ut_400ef8d1c1": "Все инструменты",
-  "ut_aa56ccc31c": "только чтение",
   "ut_5ea95f868c": "Новый MCP-сервер",
   "ut_fb999767e8": "переадресация портов",
-  "ut_6ea2ce2fe7": "Подтвердить откат",
   "ut_ee627300a6": "Агент выполняется, повторите попытку позже.",
   "ut_8fa7ec1798": "мышление",
+  "ut_19a5b5ad85": "Очистить",
   "ut_5dc39ef856": "Пожалуйста, выберите",
-  "ut_8bcebbb092": "откат",
   "ut_c4b7d3a09f": "Закрыть (Esc)",
-  "ut_c31fd08687": "Копировать",
+  "ut_fda3f94089": "выполнять",
   "ut_6e269868a4": "1 тысяча строк",
   "ut_60a303a337": "50 000 строк",
   "ut_386ffb419a": "100 000 строк",
@@ -1885,12 +1325,8 @@
   "ut_cf99c7c571": "Рабочий процесс эксплуатации и технического обслуживания",
   "ut_422db29f9c": "Журнал аудита",
   "ut_b671baec90": "Изменить регистр",
-  "ut_71894cd635": "Host profiles",
-  "ut_f3bf0272eb": "Managed jobs",
-  "ut_df58feb710": "Scheduled runbooks",
+  "ut_abcdfedd3e": "Автоматический ответ на запрос подтверждения",
   "ut_760a393290": "Импортировать конфигурацию SSH",
-  "ut_f1f92af8d5": "Reload",
-  "ut_884a375253": "services",
   "ut_cce7c556ba": "Редакционные правила",
   "ut_1982929432": "Новые характеристики",
   "ut_f996de5ff9": "Название",
@@ -1904,9 +1340,8 @@
   "ut_56c43b3c1f": "строго следовать",
   "ut_223ebc733a": "ИИ должен работать как есть и не может настраиваться самостоятельно.",
   "ut_4ba4d0c89f": "Разрешить ИИ корректировать параметры, не нарушая контракт",
-  "ut_33f20843ef": "Host is not connected: open its terminal first",
-  "ut_66197bd48d": "Возврат",
   "ut_4c7c042a46": "Добавить сервер",
+  "ut_aa56ccc31c": "только чтение",
   "ut_2c94b3027b": "Подключено",
   "ut_e5e228e9d3": "Добавить MCP-сервер",
   "ut_e7c0c60a9b": "Редактировать MCP-сервер",
@@ -1914,7 +1349,6 @@
   "ut_3062040662": "Команда запуска",
   "ut_635c6ac2e8": "Параметры (по одному в строке)",
   "ut_86e6b6dae2": "URL-адрес сервера",
-  "ut_4ad1ca4105": "Исходящий прокси (необязательно)",
   "ut_7c1909ae8d": "тайм-аут (мс)",
   "ut_f3f63f65a0": "Крышка инструмента",
   "ut_78a04cd0e0": "Доступные инструменты агента",
@@ -1932,31 +1366,28 @@
   "ut_765400571f": "Ограничение инструмента должно быть в пределах 1-40.",
   "ut_e43ff18e6b": "HTTP + SSE (устаревший)",
   "ut_6c1dbbd423": "stdio (локальный процесс)",
-  "ut_78a0d3a24e": "New schedule",
-  "ut_9f881921f9": "hosts",
   "ut_1ce1d6c086": "О",
-  "ut_6582d682ca": "Палитра команд (Ctrl+K)",
-  "ut_422f8e1f4e": "Цвет терминала и размер шрифта",
   "ut_451a175be9": "Управление хостом",
   "ut_42d62d0f0e": "настройки",
-  "ut_02fc9755f6": "Панель файлов SFTP",
   "ut_85c1206607": "режим фокусировки",
   "ut_20d2782c72": "местный",
-  "ut_ae7f0253b5": "Соединение с хостом было разорвано и откат не был выполнен.",
+  "ut_6ea2ce2fe7": "Подтвердить откат",
   "ut_78d92a1509": "Пожалуйста, сначала подключитесь к хосту, прежде чем продолжить задачу.",
+  "ut_9f7bc31ffe": "независимый индекс",
   "ut_ac8a126fc3": "Выполнение не удалось",
+  "ut_e56e69b4b9": "Отменено",
   "ut_278fcd681d": "Написание завершено",
   "ut_ae9a95fec3": "Пользователь отменяет задачу, запись PTY прервана",
   "ut_0bb0be16b3": "Замена завершена",
+  "ut_1aa59da0cf": "Запись не удалась, откат...",
   "ut_b79b73a254": "Отсутствует параметр: требуется путь.",
-  "ut_7e1cc53dfe": "Не выполнено",
   "ut_b48a9bcd4c": "Подтвердить",
   "ut_fa7ae42a25": "услуга",
-  "ut_b31e90861f": "(нет вывода)",
   "ut_f71cf695fe": "Задача отменена",
   "ut_dec92d98dd": "Задача прервана",
   "ut_a8046742ba": "необработанный выходной хвост",
   "ut_fc6ff4c8fb": "Все теги",
+  "ut_c31fd08687": "Копировать",
   "ut_68caa1b369": "только что",
   "ut_de0e9433a3": "Описание",
   "ut_a53a6efe91": "Отображаемое имя не может быть пустым.",
@@ -1964,7 +1395,6 @@
   "ut_d4387b2009": "поставщик услуг",
   "ut_7a9886373c": "API-ключ",
   "ut_1bd24257e4": "добавить",
-  "ut_a1490afb10": "Прокси поддерживает только http://host:port.",
   "ut_5f7dd28505": "Изменить хост",
   "ut_cad33d6032": "Добавить хост",
   "ut_4b91f1393e": "Создайте новую команду быстрого доступа",
@@ -1972,23 +1402,13 @@
   "ut_35448c521f": "Уже включено",
   "ut_dbddf26277": "Максимальное количество шагов выполнения",
   "ut_a18400490f": "блокировка приложения",
-  "ut_4e9cdbd7a8": "Откатился назад",
-  "ut_209a3ee99a": "Откат назад",
   "ut_f9aea8cf2e": "Попробуйте еще раз",
-  "ut_3779abda15": "Да",
-  "ut_e812fd5dbb": "Нет",
-  "ut_19a5b5ad85": "Очистить",
   "ut_ec5739654b": "Не удалось открыть ссылку, скопировано в буфер обмена.",
   "ut_72cb33e8c2": "Сочетания клавиш терминала",
   "ut_dc29b2f27f": "закрыть",
   "ut_9a7f4df03a": "Пользовательские слова-подсказки",
-  "ut_1698ffade9": "SSH host trust",
-  "ut_28bd2b7489": "Протестируйте сейчас",
-  "ut_fd7c3540b7": "Сохранить и включить",
   "ut_df02f06fa2": "Переименовать",
   "ut_035134b18f": "Создать новый каталог",
-  "ut_8411943202": "Импорт не удался",
-  "ut_93c9f56b25": "Revoke",
   "ut_7025e8166d": "Вставить",
   "ut_e45556d8c1": "команда безопасности",
   "ut_7a4c7fc5d7": "Эта операция включает в себя настройку системы или загрузку по сети. Подтвердите операцию.",
@@ -2014,27 +1434,14 @@
   "ut_2d8f504c07": "Многоэтапный контрольный список",
   "ut_f53531d72c": "Источник и результат каждой команды",
   "ut_5aa2535411": "Кто и что когда изменил?",
-  "ut_7fb0a253e3": "OS/services/ports/cron baseline",
-  "ut_5e4d438ef3": "Status and logs of long-running jobs",
-  "ut_64ac809ab1": "Scheduled inspections and backups",
   "ut_49efe264bb": "Таймаут команды кратный",
   "ut_b1eedc7da7": "Увеличьте скорость для медленных сетей и уменьшите ее для устранения застрявших соединений.",
-  "ut_2d488b187f": "Command pre-check",
-  "ut_1c175d2f4a": "Task",
   "ut_0ef39843c1": "Вставить контент",
   "ut_cfae7855b2": "Выбрать из файла",
   "ut_f77e687e7f": "Включено · Адрес для заполнения",
   "ut_bb68aeb526": "Настроено · Автоматическое внедрение искусственного интеллекта",
   "ut_1f46b82540": "Тайм-аут соединения",
   "ut_beac562f56": "Сохраненный закрытый ключ загружен.",
-  "ut_b46cab599a": "No host profiles yet",
-  "ut_134973ebfd": "Stale",
-  "ut_563cd7ec20": "ports",
-  "ut_074b0931a5": "listening",
-  "ut_ebda8c9900": "Collected",
-  "ut_47cc9a8705": "Details",
-  "ut_a9f7a5149e": "Change history",
-  "ut_9245848a82": "No change records yet",
   "ut_8b9d8a0293": "Нет канонических записей для экспорта.",
   "ut_9e0a441f63": "Экспорт внутренних спецификаций",
   "ut_393f76846d": "Импортировать внутренние спецификации",
@@ -2047,15 +1454,6 @@
   "ut_e35e26caf1": "Предложения",
   "ut_321c7d5cbd": "Например: nginx меняет только conf.d",
   "ut_c841026fad": "Четко напишите ограничения на естественном языке, и ИИ будет точно им следовать.\nНапример: внутренняя сеть использует Mirrors.corp.internal и не использует источник apt общедоступной сети.",
-  "ut_661edfd81c": "Job status refreshed",
-  "ut_0a64bf2d38": "Job logs",
-  "ut_87becba0af": "(no output yet)",
-  "ut_8562ef3a1e": "Cancel job",
-  "ut_c2e5670156": "Terminate",
-  "ut_390df88cee": "Host is not connected: cannot cancel",
-  "ut_2a31fb16a8": "Job cancelled",
-  "ut_9a40928475": "No managed jobs yet",
-  "ut_965708927c": "Logs",
   "ut_cbf092e19a": "MCP-сервер",
   "ut_3ee244446d": "Быстрое дополнение:",
   "ut_76aba21781": "Сервера MCP пока нет",
@@ -2093,53 +1491,12 @@
   "ut_8e8300886d": "Например нпх",
   "ut_9e643633f7": "Рабочий каталог (необязательно)",
   "ut_4c8483a194": "Переменные среды (KEY=VALUE в каждой строке)",
+  "ut_4ad1ca4105": "Исходящий прокси (необязательно)",
   "ut_c9270e6a1d": "Заголовки (ключ: значение в строке)",
   "ut_e249b99577": "Индивидуально (поставьте галочку в карточке после подключения)",
   "ut_3665baf413": "Области действия OAuth (разделенные пробелом/запятой, необязательно)",
   "ut_92dbcbd641": "OAuth clientId (оставьте пустым, чтобы использовать DCR)",
   "ut_87fceccd93": "OAuth clientSecret (необязательно)",
-  "ut_fc6d2f3a29": "Delete schedule",
-  "ut_f4c19e9815": "Runbook was deleted; cannot run",
-  "ut_1bd346b26b": "Confirm write operation",
-  "ut_1c249f4c9a": "Run history",
-  "ut_ff16b4c33b": "No runs yet",
-  "ut_d78131edbd": "Notified",
-  "ut_cb1f75f59a": "Not notified",
-  "ut_d0034f4258": "New",
-  "ut_838ef59d56": "No schedules yet",
-  "ut_26040b5c96": "Schedule inspection/backup/certificate runbooks; results are stored and can be pushed via webhook.",
-  "ut_ba0956d20c": "(runbook deleted)",
-  "ut_ab2711367a": "mode",
-  "ut_fd0988901c": "notify",
-  "ut_3312043df3": "catch-up",
-  "ut_36f88774b3": "next",
-  "ut_3a3a4d592f": "last",
-  "ut_f40b2430ab": "Run now",
-  "ut_cbd826d163": "History",
-  "ut_6952f6e5a4": "Select a runbook",
-  "ut_9ab42e2529": "Select at least one host",
-  "ut_b2fe6f7a9e": "Invalid cron",
-  "ut_3f5a93607f": "Interval must be a positive number of minutes",
-  "ut_9d4f6fdfb0": "Missing variables",
-  "ut_a148becb70": "Edit schedule",
-  "ut_97bcb5edc7": "Runbook",
-  "ut_f9e827c6cf": "Target hosts",
-  "ut_19d7abda14": "Local",
-  "ut_ae6381f294": "Frequency",
-  "ut_dfadef72f0": "Interval",
-  "ut_43645681ca": "Cron",
-  "ut_1042ea181c": "cron (min hour dom mon dow)",
-  "ut_2f948fbda4": "e.g. 0 3 * * * daily 03:00; */30 * * * * every 30 min",
-  "ut_4b165846be": "Interval (minutes)",
-  "ut_3d4898c619": "Permission mode",
-  "ut_3d3a22c534": "Ask before writes",
-  "ut_c69a19cc73": "Auto",
-  "ut_d588018ed9": "Full auto (risky)",
-  "ut_d51782befd": "Notify result",
-  "ut_48c0c25c00": "Push results through the configured webhook",
-  "ut_a49a050621": "Catch up missed runs",
-  "ut_5e965d151e": "Run once after startup if a slot was missed; otherwise skip and record",
-  "ut_d3ec9b4490": "Variables",
   "ut_9c3dece052": "управление",
   "ut_37ac3bf8ce": "Агент выполняется. Используйте поле ввода для получения дополнительных инструкций.",
   "ut_dcdd97ac06": "SSH-соединение не готово. Нажмите на этот экран, чтобы повторить попытку после повторного подключения.",
@@ -2151,6 +1508,8 @@
   "ut_cafa2f7cad": "локальная оболочка",
   "ut_e1fac83b32": "Сеанс для этого экрана отключен",
   "ut_13304be1df": "Открыть снова этот экран",
+  "ut_6582d682ca": "Палитра команд (Ctrl+K)",
+  "ut_422f8e1f4e": "Цвет терминала и размер шрифта",
   "ut_19d7987a04": "меню",
   "ut_c985d380db": "Перейти к",
   "ut_d4c339f3c6": "безопасный период",
@@ -2162,8 +1521,7 @@
   "ut_d170a458d4": "справа/внизу",
   "ut_23820b0802": "SFTP доступен только для удаленных сеансов.",
   "ut_ed8ab87e0e": "Закройте панель SFTP",
-  "ut_6a39e026e9": "No connection open",
-  "ut_3d5864d6e9": "Connect to a server to get started",
+  "ut_02fc9755f6": "Панель файлов SFTP",
   "ut_3d81bbe4b1": "Переключение положения панели (справа/снизу)",
   "ut_49aa3e0155": "Разрешить агенту работать на этом хосте",
   "ut_80f39c254f": "Опишите требования и шаги будут выполнены автоматически; опасные команды сначала запрашивают разрешение",
@@ -2172,15 +1530,8 @@
   "ut_12db03a03c": "Команда отката будет выполнена:",
   "ut_d9c1f090b6": "Восстановление поместит копию в область резервного копирования/переработки обратно на исходный путь локального компьютера и запишет записи аудита.",
   "ut_ba66b6920c": "Откат изменяет состояние сервера и записывает записи аудита.",
+  "ut_ae7f0253b5": "Соединение с хостом было разорвано и откат не был выполнен.",
   "ut_e79e7730e4": "Откат не выполнен: хост не подключен или нет команды отката.",
-  "ut_309cdb5e14": "Task checkpoint expired or missing",
-  "ut_1c278d9899": "This task was already rolled back",
-  "ut_92a2898894": "This task has no rollback entries",
-  "ut_9f6f46a4a2": "Confirm task rollback",
-  "ut_238d33b8d5": "Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.",
-  "ut_a3428ae447": "Task fully rolled back",
-  "ut_a8aa4581df": "Rollback finished with unresolved items",
-  "ut_c2e28d77b0": "Unresolved items require manual handling and are not marked as rolled back.",
   "ut_36ae6b14be": "Пожалуйста, сначала переключитесь на этот хост, а затем снова подключитесь.",
   "ut_f89df440af": "Локальный терминал не требует повторного подключения, проверьте процесс терминала",
   "ut_31edece655": "Конфигурация хоста не найдена, невозможно повторно подключиться",
@@ -2228,18 +1579,67 @@
   "ut_8659bce8a2": "Рабочий процесс",
   "ut_7781e2e2a1": "Дополнительные инструкции…",
   "ut_c8e527419a": "Локальный терминал не поддерживает переадресацию портов",
-  "ut_a6db458718": "Интернет-поиск",
-  "ut_803cafa663": "Full rebuild",
-  "ut_af4b5666da": "Incremental",
+  "ut_fc1fc05fcd": "Интернет-поиск",
+  "ut_1a5ebea669": "Бесключевой доступ (работает из коробки)",
+  "ut_d007a268a0": "Требуется ключ API",
+  "ut_06aab0767d": "Дополнительный ключ частного экземпляра",
+  "ut_d17f6d0537": "глобальные параметры",
+  "ut_28bd2b7489": "Протестируйте сейчас",
+  "ut_fd44505c78": "Бэкэнд включен:",
+  "ut_35fef8a980": "Выбранные бэкэнды:",
+  "ut_a7179dbf9b": "Настроенный ключ:",
+  "ut_435e2b9a3e": "обновить статус",
+  "ut_3b3bcc7a34": "Недоступно",
+  "ut_aff6cc24ed": "Требуется ключ",
+  "ut_140b926331": "Семантический поиск · Требуется ключ",
+  "ut_c8f4f082c1": "API поиска · Требуется ключ",
+  "ut_060d69c2ef": "RSS · Бесключевой доступ",
+  "ut_82fe5ca073": "HTML · Требуется местное агентство",
+  "ut_cde0d7f255": "Нужно создать свой собственный экземпляр",
+  "ut_fdb03fa75f": "Сводка по оптимизации ИИ",
+  "ut_2846d31002": "Результаты Google",
+  "ut_50265d0478": "API поиска пока нет",
+  "ut_aa998837ed": "Инструмент поиска Клода",
+  "ut_72f0d7877f": "Поиск ответов",
+  "ut_ebda0aff48": "Под проверкой",
+  "ut_7875a79d06": "переменные среды",
+  "ut_464ca43586": "настроен",
+  "ut_cdc3132e4c": "Не настроено",
+  "ut_dd2e9a0289": "Документация по развертыванию",
+  "ut_050792529a": "Получить ключ",
+  "ut_836f91fea2": "Дополнительный токен: отправляется как авторизация: носитель",
+  "ut_37cabfd93e": "Оставьте пустым, чтобы указать отсутствие изменений; вы также можете использовать переменные среды с тем же именем.",
+  "ut_60f1ed814f": "Сохраненный ключ будет удален после сохранения.",
+  "ut_246737f23c": "Адрес экземпляра SearXNG",
+  "ut_dceef0fd66": "Документация по развертыванию SearXNG →",
+  "ut_05981b84e9": "Окончательное количество возвращенных товаров (1-20)",
+  "ut_875f752532": "Количество бэкэндов, запрошенных одновременно (1–12)",
+  "ut_113e34528c": "Самое долгое ожидание одного бэкенда (3000-120000мс)",
+  "ut_d012b127eb": "исходящий прокси",
+  "ut_6a13f67dc3": "Введите запрос, например последние новости OpenAI.",
+  "ut_eeda5a24be": "Поиск",
+  "ut_7c5d801935": "Поиск",
+  "ut_3d01e59d2e": "Нет соответствующих результатов.",
+  "ut_aef246a460": "Источник:",
+  "ut_a7de20e32a": "Пожалуйста, введите ключевое слово запроса",
+  "ut_8334c9cd68": "Должно быть от 1 до 20",
+  "ut_c1fe9fa3f2": "Должно быть от 1 до 12",
+  "ut_299e9d34bb": "Должно быть от 3000 до 120000.",
+  "ut_3d127654a9": "Параметр неправильный, проверьте выделенное поле.",
+  "ut_0531ef0aec": "Сохранено, вступает в силу немедленно.",
+  "ut_c259d39a21": "Восстановлено последнее сохраненное состояние",
+  "ut_1595af9c76": "состояние сброса",
   "ut_5046a76cef": "Ожидание подтверждения",
   "ut_3a760ee340": "Выполнение",
   "ut_9b47257520": "Приостановлено",
   "ut_6bafadcb9f": "⏸️ Задача приостановлена. Чтобы продолжить, нажмите «Возобновить».",
   "ut_5384a63ffb": "▶️ Задача возобновлена, продолжайте выполнение...",
   "ut_48eb86eca2": "⚠️ ИИ заявляет о завершении без фактического выполнения команды, требуя фактической проверки.",
-  "ut_0a87e4824a": "⚠️ This task changed the target environment but has no passing verify evidence",
-  "ut_8e3172209a": "Not independently verified (declared)",
-  "ut_bf0e8189e4": "Unverified: changes without evidence",
+  "ut_c975d9cfca": "…(Ответ слишком длинный и был сокращен)",
+  "ut_c0bd0404a4": "Для собственных команд используйте вместо этого инструмент local_exec.",
+  "ut_a3621ea638": "Перехват во время блокады сети",
+  "ut_6c86646cba": "Режим только для чтения включен, и выполнение этой команды запрещено.",
+  "ut_6140f3dac8": "Текущий режим разрешений, выполнение этой команды запрещено",
   "ut_b14923e57e": "Спросить",
   "ut_287a6d5c24": "автоматический",
   "ut_64b5e22817": "✅ Пользователь подтвердил, начните выполнение...",
@@ -2260,23 +1660,22 @@
   "ut_7515f1e67e": "Ошибка записи SFTP, откат резервной копии...",
   "ut_ee8e576b01": "Исходный файл восстановлен из резервной копии",
   "ut_a3714eed7b": "Ошибка записи SFTP, попытка режима стандартного ввода PTY (cat > file)...",
+  "ut_ca59f0145f": "Резервное копирование исходных файлов...",
   "ut_ed571dc1ef": "локальный файл",
   "ut_aeff3a9157": "Не удалось выполнить прямую локальную запись, попытка записи через текущую оболочку...",
   "ut_751b0202ff": "локальный стандартный ввод PTY",
   "ut_ddd5f79db8": "Локальный стандартный ввод PTY + тройник sudo",
   "ut_e67f272887": "  Примечание. Текущий процесс не имеет разрешения на чтение исходного файла и не может создать резервную копию.",
-  "ut_1aa59da0cf": "Запись не удалась, откат...",
   "ut_d1dd8a4a86": "Текущая сессия не имеет доступа к вводу пароля. Пожалуйста, введите пароль sudo в настройках хоста.",
   "ut_cdfaed0dc5": "Подождите, пока пользователь введет пароль sudo…",
   "ut_6d06b21d26": "Пользователь не указал пароль (отмените или введите пустой). Пожалуйста, используйте Действие: вместо этого попросите пользователя подтвердить или выполните вместо этого в непривилегированном режиме.",
-  "ut_c0bd0404a4": "Для собственных команд используйте вместо этого инструмент local_exec.",
-  "ut_a3621ea638": "Перехват во время блокады сети",
-  "ut_6c86646cba": "Режим только для чтения включен, и выполнение этой команды запрещено.",
-  "ut_6140f3dac8": "Текущий режим разрешений, выполнение этой команды запрещено",
+  "ut_de63930b16": "Собственный опыт проверки",
+  "ut_587234aed7": "Эта статья была сокращена",
+  "ut_fb8896831d": "Общая сумма превышает лимит, и последующие записи были усечены.",
   "ut_89d6d1508a": "Текущая платформа не поддерживает собственное выполнение команд (только рабочий стол Windows/macOS/Linux).",
   "ut_4d2a25adb6": "Отсутствует параметр: требуется запрос.",
   "ut_039e6df512": "\nПримечание. Количество файлов достигло верхнего предела в 5000. Обход продолжаться не будет. Пожалуйста, используйте glob или более узкий путь, чтобы сузить диапазон.",
-  "ut_bfee486cf0": "content or content_b64 must not be empty: write truncates the file. Write multi-line content on a single line using \\n for newlines.",
+  "ut_4d2db00134": "Отсутствует аргумент: content или content_b64. Необходимо указать его. Пожалуйста, напишите несколько строк содержимого в одной строке и используйте \\n для обозначения разрыва строки.",
   "ut_1d0e0057ce": "[Процесс завершился]",
   "ut_80fbd0db5a": "Срок действия авторизации OAuth истек. Пожалуйста, войдите снова.",
   "ut_3212b67b4f": "(Инструмент MCP возвращает пустые результаты)",
@@ -2287,15 +1686,13 @@
   "ut_b814db8dc9": "Ожидание блокировки сборки...",
   "ut_b703554a31": "Отменено во время ожидания блокировки сборки.",
   "ut_76fa7f5bc2": "Создайте успешный",
-  "ut_c975d9cfca": "…(Ответ слишком длинный и был сокращен)",
   "ut_957091cf2f": "Проверка соединения пройдена\n",
   "ut_892c3e0946": "[ошибка]",
   "ut_d9a78ca9ae": "[Соединение закрыто]",
+  "ut_4db21d650d": "Соединение успешно",
   "ut_7038dfdb24": "Соединение не удалось:",
   "ut_3902f53eb2": "[Ошибка] Не подключено",
   "ut_8d0408fbbe": "[Отключено]",
-  "ut_430546dc76": "Confirmation timed out (no response for 10 minutes); auto-rejected",
-  "ut_75d3f1f281": "User declined to run this operation",
   "ut_87f4917a26": "Отсутствуют параметры: требуется запрос.",
   "ut_3561d2bc19": "Сканирование прошло успешно, но содержимое страницы пусто.",
   "ut_558bbf2918": "Разобрать текст...",
@@ -2321,17 +1718,7 @@
   "ut_8e89715728": "Проверка конфигурации Nginx не удалась",
   "ut_3e37edb32c": "Ни одна кнопка не подошла? Просто введите свой ответ…",
   "ut_1cb11a152d": "Отправить индивидуальный ответ",
-  "ut_a6fe70cb89": "Dry-run unavailable",
-  "ut_f628f3c4cc": "Dry-run passed",
-  "ut_c731f07501": "Dry-run failed",
-  "ut_5738af3f81": "Change plan",
-  "ut_52cadc88a0": "Impact",
-  "ut_6d7e40afc6": "files",
-  "ut_dd0a242773": "Impact inferred from paths; not verified against host profile",
-  "ut_6128b8d4d7": "Diff",
-  "ut_b97b0029ad": "(no content difference)",
-  "ut_a5590b09d7": "Verify",
-  "ut_d9a3c5a4be": "Validator",
+  "ut_b31e90861f": "(нет вывода)",
   "ut_c06a19b387": "Восстановить соединение",
   "ut_e3d0732b84": "Пусть ИИ попробует еще раз",
   "ut_73c881e205": "Миссия выполнена",
@@ -2397,33 +1784,21 @@
   "ut_02259f1272": "Не установлено",
   "ut_ea6cf493d2": "Подключить терминал",
   "ut_57d80443c9": "Повторить неудачную попытку хоста",
-  "ut_eb12d8ec49": "Health gate",
-  "ut_2e8704d117": "batch",
   "ut_9e541c6382": "успех",
+  "ut_e35dddb0b4": "не удалось",
   "ut_ec4c29ca9a": "Потеряно соединение",
   "ut_a1e91f6981": "тайм-аут",
   "ut_7d4af9fef1": "Недостаточно разрешений",
   "ut_9927a13579": "ожидание ввода",
   "ut_b3d243fdfd": "синтаксическая ошибка",
-  "ut_e56e69b4b9": "Отменено",
-  "ut_7964448cce": "Skipped",
-  "ut_066bbc55a3": "Health check failed",
-  "ut_751812a81e": "Health check unsupported",
-  "ut_8be04c0abc": "healthy",
-  "ut_99bfd40654": "unhealthy",
-  "ut_73c4d4048a": "health unsupported",
-  "ut_e18ca6b847": "rolled back",
-  "ut_0ff7a4d008": "rollback failed",
-  "ut_3410e4dc5a": "rollback skipped",
+  "ut_66197bd48d": "Возврат",
   "ut_58851eb751": "Запись выполнения сохранена и может быть завершена.",
   "ut_e6b33fe91a": "продолжить задачу",
   "ut_5e6e54121d": "Восстановить настройки по умолчанию",
   "ut_9aa0cecb52": "Нажмите, чтобы войти повторно",
   "ut_1f0be4879d": "Пожалуйста, нажмите комбинацию клавиш…",
   "ut_5a1aea8730": "ОК",
-  "ut_372675b35c": "read",
-  "ut_7df4b4478f": "write",
-  "ut_6f21f82cb2": "execute commands",
+  "ut_a1490afb10": "Прокси поддерживает только http://host:port.",
   "ut_ffad1d8b04": "Рабочий каталог (необязательно)",
   "ut_205492caf2": "Переменные среды (KEY=VALUE в каждой строке)",
   "ut_acce8b3510": "Исходящий прокси (необязательно)",
@@ -2452,11 +1827,11 @@
   "ut_cacce52f6d": "Нет записей для копирования",
   "ut_a50d8711f5": "Журнал аудита терминала AI",
   "ut_6200fddf68": "локальная машина",
+  "ut_2f5e0aff16": "Нет вывода",
   "ut_f943d2ce6c": "перехватывать",
   "ut_740618ad3b": "выпуск",
-  "ut_e02a1e3922": "Not run",
-  "ut_2f5e0aff16": "Нет вывода",
   "ut_311d08fee0": "Выполнено",
+  "ut_7e1cc53dfe": "Не выполнено",
   "ut_d6834ac586": "Скопируйте это",
   "ut_4a647e404a": "Настройки поиска",
   "ut_8ad11edf4e": "Модифицированный",
@@ -2467,16 +1842,13 @@
   "ut_fac7fadb45": "Таймаут команды кратный",
   "ut_48274233a0": "сегодня",
   "ut_98427f593c": "Задача завершена, подробности смотрите в протоколе выполнения.",
-  "ut_a1de1eee0e": "Verification",
-  "ut_34654dc2a6": "expected",
-  "ut_856f5ce828": "actual",
   "ut_9caaf88e9c": "Откат выполнен",
   "ut_aee33bbe51": "Нет автоматического отката, рекомендуется использовать снимок перед выполнением.",
+  "ut_4e9cdbd7a8": "Откатился назад",
   "ut_730ed00d8e": "Можно откатить назад",
   "ut_4f069ae310": "Требуется рабочая сила",
-  "ut_a922d1d4b3": "Task checkpoint",
-  "ut_d6fce34b07": "All changes in this task were rolled back in reverse order",
-  "ut_ad70045376": "Roll back task",
+  "ut_209a3ee99a": "Откат назад",
+  "ut_8bcebbb092": "откат",
   "ut_3459fead8a": "Установка",
   "ut_ad620f1593": "Удалить",
   "ut_0e0e2a9a73": "Изменить конфигурацию",
@@ -2513,6 +1885,8 @@
   "ut_065917e680": "SSH-соединение с пулом",
   "ut_4927752a48": "мертвое соединение",
   "ut_46d9b304c4": "Диск доступен для записи",
+  "ut_3779abda15": "Да",
+  "ut_e812fd5dbb": "Нет",
   "ut_2e81ddc87a": "Проверить время",
   "ut_234f4f27c8": "Журнал сбоев пуст",
   "ut_d10e283a81": "Копировать журнал сбоев",
@@ -2525,7 +1899,6 @@
   "ut_32142192ac": "Уже последняя версия",
   "ut_7dc8c0869d": "версия",
   "ut_610ddf67b9": "Количество строк буфера отката",
-  "ut_ffb1ba630f": "Copy on select",
   "ut_8a70b91e29": "Автоматическая регистрация сеансов",
   "ut_050de7d897": "Используемая модель",
   "ut_626fb86214": "Модели пока нет. Сначала добавьте конечную точку, затем добавьте модель.",
@@ -2554,13 +1927,7 @@
   "ut_a4b4f07ab5": "Разрешить ИИ-поиск в Интернете",
   "ut_704bcb4a34": "серверная часть",
   "ut_2acaddf4df": "Если ни один из бэкэндов не включен, это означает, что они не включены.",
-  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
-  "ut_4a24bb1f5c": "Hide advanced",
-  "ut_b8b2d87880": "Advanced · proxy / results / concurrency / timeout",
   "ut_d40fdc917f": "Вернуть количество элементов",
-  "ut_a698fef8df": "Concurrent backends",
-  "ut_9efbbcb09d": "Per-backend timeout",
-  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
   "ut_b00662826d": "Правил пока нет.",
   "ut_078781c029": "Добавить правила",
   "ut_19b85efbe5": "Все хосты",
@@ -2573,16 +1940,7 @@
   "ut_968538bf30": "Введите DELETE для подтверждения.",
   "ut_3da0e76468": "Добавить серверную часть поиска",
   "ut_402165c066": "Добавлены все доступные бэкэнды.",
-  "ut_73d855601e": "Copy the URL to get a key →",
-  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
-  "ut_246737f23c": "Адрес экземпляра SearXNG",
-  "ut_c73975e022": "Copy the deployment guide URL →",
-  "ut_ce0b4d5dcc": "Token (optional)",
-  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
-  "ut_53648e3fea": "Remove this backend",
-  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
-  "ut_26b5af11a5": "Test",
-  "ut_e4ecd4b6a5": "Test query",
+  "ut_fd7c3540b7": "Сохранить и включить",
   "ut_ed57742e6a": "Открыть полные настройки",
   "ut_5208f9bddf": "Хост не существует",
   "ut_bc683a74fa": "открыть",
@@ -2601,12 +1959,14 @@
   "ut_436d7985a6": "размер",
   "ut_cac0b492e4": "время модификации",
   "ut_125f95f8d1": "загрузить",
+  "ut_fe22bfe107": "Обновить",
   "ut_2b1e2ceb1b": "Введите путь",
   "ut_cfd5be4925": "корневой каталог",
   "ut_9dc11a1d64": "Подключение...",
   "ut_98d1c295e4": "Пустой каталог",
   "ut_a64c884da9": "Невозможно прочитать файл конфигурации",
   "ut_91d4c887bb": "Файл конфигурации не найден",
+  "ut_8411943202": "Импорт не удался",
   "ut_c4bdcb7bb4": "В конфигурации нет хоста, который можно импортировать.",
   "ut_ee82429005": "Советы по парсингу",
   "ut_ffb911cc34": "импортировать",
@@ -2614,36 +1974,6 @@
   "ut_35660d6755": "Требуется закрытый ключ",
   "ut_94376a7210": "Товар не импортирован",
   "ut_793cb65e3d": "Уже существует",
-  "ut_198e76c5fd": "Verify SSH host identity",
-  "ut_d2aa650bdc": "Connection",
-  "ut_5ee845a336": "Address",
-  "ut_de79d82cab": "Jump host",
-  "ut_cdee6843e5": "Key type",
-  "ut_b1ed9d59e4": "New fingerprint",
-  "ut_d936761284": "Trusted fingerprint",
-  "ut_c0d9026d9c": "Last successful verification",
-  "ut_178f3ded5b": "Verified, replace key",
-  "ut_64bce25031": "Verified, trust host",
-  "ut_1192b52124": "Load failed",
-  "ut_caa8f8bdb0": "Preview failed",
-  "ut_c9f446bd3b": "Revoke host trust",
-  "ut_fbc5984f25": "Revoke",
-  "ut_3620af9875": "Revoke failed",
-  "ut_1d2137745e": "Select hosts to export",
-  "ut_e69c202b2c": "known_hosts generated; copy or save it",
-  "ut_7245054dcc": "Export known_hosts",
-  "ut_91f9ab2cce": "Import OpenSSH known_hosts",
-  "ut_9b9e4ff808": "Route (direct or jump[...])",
-  "ut_6bf445379e": "Preview",
-  "ut_59e1b300c6": "Import selected",
-  "ut_3f678a7009": "Saved trust",
-  "ut_0f30422e35": "Export selected",
-  "ut_2d8e0277c5": "No records",
-  "ut_c9ad63b58a": "Revoked",
-  "ut_8927b84e08": "Trusted",
-  "ut_3762d24015": "Add",
-  "ut_626db8cd02": "Existing",
-  "ut_debda28b94": "Conflict, skipped",
   "ut_61181b84f1": "режим темы",
   "ut_33bd0353d6": "Размер шрифта",
   "ut_5fb0f8f4a5": "Настройки терминала",
@@ -2685,15 +2015,16 @@
   "ut_3a1c210c39": "Выполнить эту команду в терминале?",
   "ut_a28740df5a": "Сохранить вывод терминала",
   "ut_8a039d57ca": "Ожидание соединения...",
-  "ut_aa865c9773": "предмет",
-  "ut_75282877a3": "Статья · Внедрение контекста ИИ",
-  "ut_35f3bcac7a": "Станция сохранена",
-  "ut_c32994dbf5": "Тайвань",
-  "ut_2cdff50b37": "группа",
-  "ut_f7826628c0": "минут назад",
-  "ut_bfa2c2000f": "часов назад",
-  "ut_15e2558649": "дней назад",
-  "ut_e7b73487d7": "персонаж",
+  "ut_364a8e7d72": "Терминал",
+  "ut_6b4426c1f7": "Модель искусственного интеллекта",
+  "ut_47436bc8ab": "Агент",
+  "ut_ed3461341d": "MCP-сервер",
+  "ut_a6db458718": "Интернет-поиск",
+  "ut_83d66464a0": "внутренние правила",
+  "ut_dc4a75d976": "Уведомления",
+  "ut_6dbcd29d76": "аудит",
+  "ut_2e90894c9a": "только не удалось",
+  "ut_ec50bedaa8": "напоминай каждый раз",
   "ut_e39887dfed": "Не удалось создать резервную копию исходного файла: {e}. Запись была прервана, а исходный файл не был изменен.",
   "@ut_e39887dfed": {
     "placeholders": {
@@ -3722,14 +3053,6 @@
       }
     }
   },
-  "ut_00cd1c4300": "Поиск в базе знаний: {query}",
-  "@ut_00cd1c4300": {
-    "placeholders": {
-      "query": {
-        "type": "Object"
-      }
-    }
-  },
   "ut_5c0b2e0370": "\n…({label}, исходный текст содержит символы {length})",
   "@ut_5c0b2e0370": {
     "placeholders": {
@@ -4347,6 +3670,14 @@
       }
     }
   },
+  "ut_7c5becde1e": "{value} инструментов",
+  "@ut_7c5becde1e": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
   "ut_3d787403e1": "Группа хостов · {group}",
   "@ut_3d787403e1": {
     "placeholders": {
@@ -4492,18 +3823,22 @@
       }
     }
   },
-  "ut_3330b55acf": "{value} ресурсов",
-  "@ut_3330b55acf": {
+  "ut_aa865c9773": "предмет",
+  "ut_75282877a3": "Статья · Внедрение контекста ИИ",
+  "ut_35f3bcac7a": "Станция сохранена",
+  "ut_c32994dbf5": "Тайвань",
+  "ut_2cdff50b37": "группа",
+  "ut_f7826628c0": "минут назад",
+  "ut_bfa2c2000f": "часов назад",
+  "ut_15e2558649": "дней назад",
+  "ut_e7b73487d7": "персонаж",
+  "ut_babe4e8237": "{connected}/{total} серверов",
+  "@ut_babe4e8237": {
     "placeholders": {
-      "value": {
+      "connected": {
         "type": "Object"
-      }
-    }
-  },
-  "ut_7c5becde1e": "{value} инструментов",
-  "@ut_7c5becde1e": {
-    "placeholders": {
-      "value": {
+      },
+      "total": {
         "type": "Object"
       }
     }
@@ -4519,14 +3854,6 @@
       }
     }
   },
-  "ut_cf674ef0f8": "{value} подсказок",
-  "@ut_cf674ef0f8": {
-    "placeholders": {
-      "value": {
-        "type": "Object"
-      }
-    }
-  },
   "ut_e12efa5ddb": "{connected}/{total} серверов · {tools} инструментов доступно агенту",
   "@ut_e12efa5ddb": {
     "placeholders": {
@@ -4537,6 +3864,757 @@
         "type": "Object"
       },
       "tools": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3330b55acf": "{value} ресурсов",
+  "@ut_3330b55acf": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cf674ef0f8": "{value} подсказок",
+  "@ut_cf674ef0f8": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "agentUiTaskRecord": "Запись задачи",
+  "agentUiCompleted": "Завершено",
+  "agentUiFailed": "Не удалось",
+  "agentUiCancelled": "Отменено",
+  "agentUiInterrupted": "Прервано",
+  "agentUiPlanTitle": "Список выполнения",
+  "agentUiPlanByAi": "План AI",
+  "agentUiPlanWarning": "В плане все еще есть незавершенные шаги, проверьте, все ли они выполнены",
+  "agentUiConclusion": "Заключение",
+  "agentUiVerifiedEvidence": "Имеются проверочные доказательства",
+  "agentUiAiConclusion": "Заключение AI",
+  "agentUiContinueTask": "Продолжить задачу",
+  "agentUiOperationCopied": "Порядок операций скопирован",
+  "agentUiCopyAnswer": "Скопировать ответ",
+  "agentUiCopied": "Скопировано",
+  "agentUiAnswerCopied": "Ответ скопирован в буфер обмена",
+  "agentUiChangesAndRollback": "Изменения и откаты",
+  "agentUiAuditLog": "Записи аудита",
+  "agentUiProcessAndEvidence": "Процесс и доказательства",
+  "agentUiFullSummary": "Полное резюме",
+  "agentUiNoEvidence": "Нет расширяемых записей выполнения",
+  "agentUiContextHint": "Контекст занят; более 70% После этого система начнет удалять самые старые сообщения",
+  "agentUiGoalRunning": "Цель выполняется",
+  "agentUiGoalPaused": "Цель приостановлена ​​",
+  "agentUiGoalFinished": "Цель завершена",
+  "agentUiGoalEditAction": "Изменить цель",
+  "agentUiGoalFinishAction": "Завершить цель",
+  "agentUiGoalClearAction": "Очистить запись",
+  "agentUiGoalEditTitle": "Изменить цель",
+  "agentUiGoalFinishTitle": "Завершить эту цель?",
+  "agentUiGoalFinishBody": "Цель будет помечена как выполненная, и запущенные задачи не будут затронуты.",
+  "agentUiGoalBudgetExhausted": "Раунды исчерпаны",
+  "agentUiThinkingAndExecution": "Запись обдумывания и выполнения",
+  "agentUiLessThanOneSecond": "Меньше 1 секунды",
+  "agentUiAgentTask": "Задача агента",
+  "agentUiOpenInTerminal": "Просмотр в терминале",
+  "agentUiResume": "Возобновление",
+  "agentUiPause": "Пауза",
+  "agentUiStop": "Стоп",
+  "agentUiThinking": "Обдумывание",
+  "agentUiExecuting": "Выполнение",
+  "agentUiWaitingConfirm": "Ожидание подтверждения",
+  "agentUiPaused": "Приостановлено",
+  "agentUiIdle": "Готово",
+  "agentUiToolCall": "Вызов инструмента",
+  "agentUiBlocked": "Перехвачено",
+  "agentUiNeedsConfirm": "Требуется подтверждение",
+  "agentUiExecutedLabel": "Выполняется",
+  "agentUiExecutable": "Исполняемый файл",
+  "agentUiRiskBlocked": "Команда защищена Перехват политики",
+  "agentUiChangeImpact": "Влияние изменения",
+  "agentUiConfirmImpact": "Подтвердите влияние перед выполнением",
+  "agentUiNoRollbackSnapshot": "Откат: автоматический откат не предусмотрен, рекомендуется сначала сделать снимок",
+  "agentUiCancel": "Отмена",
+  "agentUiConfirmExecute": "Подтвердить выполнение",
+  "agentUiConfirmedLabel": "Подтверждено",
+  "agentUiConfirmedRecord": "Подтверждено перед выполнением",
+  "agentUiResultSuccess": "Выполнение успешно",
+  "agentUiLocalFileSection": "Доступ к локальному файлу",
+  "agentUiLocalFileEnable": "Разрешено Агент читает и записывает локальные файлы",
+  "agentUiLocalFileDirs": "Авторизовать каталог",
+  "agentUiLocalFileAddDir": "Добавить каталог",
+  "agentUiLocalFileRemoveDir": "Удалить каталог",
+  "agentUiLocalFilePickTitle": "Выберите каталог, к которому агенту разрешен доступ",
+  "agentUiLocalFileNoDirs": "Авторизованного каталога пока нет",
+  "agentUiLocalFileBlacklistHint": "Файлы ключей и учетных данных (~/.ssh, *.key, *.pem, .env) всегда недоступны",
+  "agentUiLocalFileTrashEmpty": "Область корзины пуста",
+  "agentUiLocalFileTrashClear": "Очистите область корзины",
+  "agentUiLocalFileTrashClearRefused": "Существуют пути, которые не входят в область корзины, которые были пропущены и не удалены",
+  "agentUiLocalExecAuthTitle": "Разрешить доступ к локальному каталогу?",
+  "agentUiLocalExecAuthNote": "Конфиденциальные пути (~/.ssh, .env, ключи и т. д.) остаются закрытыми.",
+  "agentUiLocalExecAuthAllow": "Разрешить и продолжить",
+  "agentUiCommandLabel": "Команда терминала",
+  "agentUiPendingLabel": "ожидается",
+  "agentUiToolDoneLabel": "Вызвано",
+  "agentUiFailedLabel": "Сбой",
+  "agentUiProcessFolded": "Процесс свернут",
+  "agentUiCollapseProcess": "Развернуть процесс",
+  "agentUiExpandProcess": "Развернуть",
+  "agentUiCollapse": "Свернуть",
+  "agentUiExpandText": "Развернуть",
+  "agentUiViewFullOutput": "Просмотр полного вывода",
+  "agentUiExpandEach": "Поэлементно",
+  "agentUiPermissionModeTitle": "Разрешения на выполнение",
+  "agentUiPermissionAllowed": "Выпущено",
+  "agentUiPermissionNotExecuted": "Не выполнено",
+  "agentUiPermFullAutoWarningTitle": "Полностью автоматический режим включен?",
+  "agentUiPermFullAutoWarningBody": "Агент больше не будет подтверждать одну за другой и напрямую выполнять все команды, включая удаление конфигурации системы и форматирование диска. Некоторые операции невозможно восстановить; период отключения сети и ограничения на конфиденциальные файлы останутся в силе. Пожалуйста, убедитесь, что вы понимаете масштабы воздействия.",
+  "agentUiPermissionEnable": "Включить",
+  "agentUiPermissionModeUsage": "Использование: /permission <только для чтения|спрашивать|авто|полностью автоматический>",
+  "agentUiCacheHit": "попадание в кэш {percent}%",
+  "@agentUiCacheHit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiChangesCount": "{n} изменения",
+  "@agentUiChangesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCallsCount": "Команды {n}",
+  "@agentUiCommandCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCount": "{n} команды",
+  "@agentUiCommandCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCountOne": "1 команда",
+  "agentUiContextUsed": "контекст {percent}%",
+  "@agentUiContextUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExitCode": "Код выхода {n}",
+  "@agentUiExitCode": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExpandAll": "развернуть все элементы {n}",
+  "@agentUiExpandAll": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailedCommands": "{n} не удалось выполнить команды",
+  "@agentUiFailedCommands": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureCount": "{n} не удалось",
+  "@agentUiFailureCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureHintCancelled": "Выполнение отменено. Вы можете перезапустить этот шаг.",
+  "agentUiFailureHintDisconnected": "Соединение прервано. Рекомендуется сначала повторно подключиться к серверу, а затем повторить этот шаг еще раз.",
+  "agentUiFailureHintInteractivePrompt": "Команда ожидает ввода. Рекомендуется использовать неинтерактивные параметры (например, -y/--batch) и повторить попытку.",
+  "agentUiFailureHintPermissionDenied": "Недостаточно разрешений. Рекомендуется использовать sudo, чтобы повторить попытку, или сменить пользователя с разрешениями.",
+  "agentUiFailureHintSyntaxError": "Ошибка синтаксиса команды, она не выполнена. Рекомендуется исправить команду и повторить попытку.",
+  "agentUiFailureHintTimeout": "Тайм-аут выполнения. Рекомендуется продлить тайм-аут или разделить команду на более мелкие части и повторить попытку.",
+  "agentUiFailureHintUnknown": "Выполнение не удалось. Рекомендуется проверить вывод, исправить его и повторить попытку.",
+  "agentUiFailureLabelCancelled": "Отменено",
+  "agentUiFailureLabelDisconnected": "Соединение разорвано",
+  "agentUiFailureLabelInteractivePrompt": "Ожидание ввода",
+  "agentUiFailureLabelPermissionDenied": "Недостаточно разрешений",
+  "agentUiFailureLabelSyntaxError": "Ошибка синтаксиса команды.",
+  "agentUiFailureLabelTimeout": "Тайм-аут выполнения.",
+  "agentUiGoalRounds": "round {used}/{max}",
+  "@agentUiGoalRounds": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiGoalRoundsLeft": "{n} Раунд",
+  "@agentUiGoalRoundsLeft": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiItemsCount": "{n} элементы",
+  "@agentUiItemsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalExecAuthCreateLine": "Каталог не существует. Он будет создан с разрешения.\n",
+  "agentUiLocalExecAuthGrant": "После разрешения будет включен доступ к локальному файлу и каталог будет авторизован.",
+  "agentUiLocalExecAuthHead": "Агенту необходимо выполнить команду в локальном каталоге:\n{path}\n\n",
+  "@agentUiLocalExecAuthHead": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthReason": "Причина: {reason}\n\n",
+  "@agentUiLocalExecAuthReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthorized": "Авторизованный локальный каталог: {path}",
+  "@agentUiLocalExecAuthorized": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearBody": "При очистке копии этих элементов {count} будут удалены без возможности восстановления (прибл. {size}). После этого записи изменений {records} больше не будут восстановлены (сами записи сохраняются, но файлы получить невозможно).",
+  "@agentUiLocalFileTrashClearBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      },
+      "records": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearFailed": "{n} удаление элемента не удалось (может быть занято другими программами)",
+  "@agentUiLocalFileTrashClearFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashCleared": "Область переработки очищена: удалите элемент {count} и отпустите около {size}",
+  "@agentUiLocalFileTrashCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashLabel": "область переработки: {count} элементов · Приблизительно {size}",
+  "@agentUiLocalFileTrashLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLogCount": "{n} системные журналы",
+  "@agentUiLogCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLogCountOne": "1 системные журналы",
+  "agentUiMoreActions": "и {n}",
+  "@agentUiMoreActions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreChanges": "и {n} изменения, подробности см. в записи аудита",
+  "@agentUiMoreChanges": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreOutputLines": "и {n} Строка",
+  "@agentUiMoreOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreSteps": "предыдущие шаги {n}",
+  "@agentUiMoreSteps": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiOutputLines": "{n} Строка",
+  "@agentUiOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPermDescAsk": "Изменения и команды высокого риска будут запрашиваться в первую очередь",
+  "agentUiPermDescAuto": "Обычные изменения выполняются автоматически, но перезапись, массовые действия, а также рискованные и необратимые операции по-прежнему требуют подтверждения",
+  "agentUiPermDescFullAuto": "Команды высокого риска также будут выполняться автоматически; период отключения сети и ограничения на конфиденциальные файлы все еще действуют",
+  "agentUiPermDescReadOnly": "Разрешены только команды только для чтения, любые изменения будут отклонены.",
+  "agentUiPermLabelAsk": "Спрашивать",
+  "agentUiPermLabelAuto": "Автоматически",
+  "agentUiPermLabelFullAuto": "Полностью автоматически",
+  "agentUiPermLabelReadOnly": "Только чтение",
+  "agentUiPermissionModeCurrent": "Текущий режим разрешений: {mode}",
+  "@agentUiPermissionModeCurrent": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPermissionModeSwitched": "Переключился на «{mode}»: {desc}",
+  "@agentUiPermissionModeSwitched": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "desc": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPhaseCancel": "Отменено",
+  "agentUiPhaseExec": "Выполнить команду",
+  "agentUiPhaseFail": "Выполнение не удалось",
+  "agentUiPhasePause": "Приостановлено",
+  "agentUiPhaseResume": "Продолжить выполнение",
+  "agentUiPhaseSummarize": "Организовать вывод",
+  "agentUiPhaseThink": "Обдумать",
+  "agentUiPhaseTool": "Выполнить инструмент",
+  "agentUiPhaseUnderstand": "Понять требования",
+  "agentUiPhaseVerify": "Результат проверки",
+  "agentUiPhaseWaitChoice": "Ожидать выбора",
+  "agentUiPhaseWaitConfirm": "Ожидать подтверждения",
+  "agentUiPlanDone": "{n} завершено",
+  "@agentUiPlanDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanFailed": "{n} не удалось",
+  "@agentUiPlanFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanInProgress": "{n} в процессе",
+  "@agentUiPlanInProgress": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanItems": "{n} элементы",
+  "@agentUiPlanItems": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanPending": "{n} в ожидании",
+  "@agentUiPlanPending": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanProgress": "План {done}/{total}",
+  "@agentUiPlanProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanSkipped": "{n} пропущено",
+  "@agentUiPlanSkipped": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiProgressLines": "{n} элементы",
+  "@agentUiProgressLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiRiskPrefix": "Риск: {reason}",
+  "@agentUiRiskPrefix": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRollbackPrefix": "Откат: {command}",
+  "@agentUiRollbackPrefix": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRoundsCount": "{n} раунд",
+  "@agentUiRoundsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStep": "{n} шаг",
+  "@agentUiStep": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStepsCount": "{n} шаг",
+  "@agentUiStepsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiSuccessCount": "{n} Успешно",
+  "@agentUiSuccessCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCount": "{n} выводы",
+  "@agentUiThoughtCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCountOne": "1 выводы",
+  "agentUiTokPerSec": "{n} ток/с",
+  "@agentUiTokPerSec": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTokensCount": "{estimated}{value} tok",
+  "@agentUiTokensCount": {
+    "placeholders": {
+      "estimated": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiToolCallsCount": "Инструмент вызывался {n} раз.",
+  "@agentUiToolCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTruncated": "Усечена",
+  "agentUiTruncatedChars": "Усеченные символы {n}",
+  "@agentUiTruncatedChars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTurnLabel": "-й раунд {n}",
+  "@agentUiTurnLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
+  "ut_ce0b4d5dcc": "Токен (необязательно)",
+  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
+  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
+  "ut_adb6e13bd8": "Public instances (including searx.be) usually disable format=json and only return HTML, so host your own: docker run -d -p 8080:8080 searxng/searxng, then enable search.formats: [html, json] in settings.yml.",
+  "ut_9efbbcb09d": "Тайм-аут на бэкенд",
+  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
+  "ut_73d855601e": "Copy the URL to get a key →",
+  "ut_c73975e022": "Copy the deployment guide URL →",
+  "ut_a698fef8df": "Параллельных бэкендов",
+  "ut_4a24bb1f5c": "Скрыть расширенные",
+  "ut_26b5af11a5": "Тест",
+  "ut_e4ecd4b6a5": "Тестовый запрос",
+  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
+  "ut_53648e3fea": "Удалить этот бэкенд",
+  "ut_b8b2d87880": "Расширенные · прокси / результаты / параллелизм / тайм-аут",
+  "compactNotice": "Сжато {absorbed} сообщений: {pinnedLines} строк только для чтения, сводка прогресса {progressKb} кБ ({mode}). Исходный текст остаётся в журнале сеанса.",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": {
+        "type": "int"
+      },
+      "pinnedLines": {
+        "type": "int"
+      },
+      "progressKb": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "connErrHostKey": "Ключ хоста не прошёл проверку (вы отклонили его или он не совпадает с сохранённым)",
+  "@aiBaseUrlReplacedByPreset": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "monitorCpuScopeProcess": "Только это приложение",
+  "aiBaseUrlReplacedByPreset": "Base URL заменён адресом из пресета. Прежний: {url}",
+  "ut_71894cd635": "Host profiles",
+  "ut_f3bf0272eb": "Managed jobs",
+  "ut_df58feb710": "Scheduled runbooks",
+  "ut_f1f92af8d5": "Reload",
+  "ut_884a375253": "services",
+  "ut_33f20843ef": "Host is not connected: open its terminal first",
+  "ut_78a0d3a24e": "New schedule",
+  "ut_9f881921f9": "hosts",
+  "ut_1698ffade9": "SSH host trust",
+  "ut_93c9f56b25": "Revoke",
+  "ut_7fb0a253e3": "OS/services/ports/cron baseline",
+  "ut_5e4d438ef3": "Status and logs of long-running jobs",
+  "ut_64ac809ab1": "Scheduled inspections and backups",
+  "ut_2d488b187f": "Command pre-check",
+  "ut_1c175d2f4a": "Task",
+  "ut_b46cab599a": "No host profiles yet",
+  "ut_134973ebfd": "Stale",
+  "ut_563cd7ec20": "ports",
+  "ut_074b0931a5": "listening",
+  "ut_ebda8c9900": "Collected",
+  "ut_47cc9a8705": "Details",
+  "ut_a9f7a5149e": "Change history",
+  "ut_9245848a82": "No change records yet",
+  "ut_661edfd81c": "Job status refreshed",
+  "ut_0a64bf2d38": "Job logs",
+  "ut_87becba0af": "(no output yet)",
+  "ut_8562ef3a1e": "Cancel job",
+  "ut_c2e5670156": "Terminate",
+  "ut_390df88cee": "Host is not connected: cannot cancel",
+  "ut_2a31fb16a8": "Job cancelled",
+  "ut_9a40928475": "No managed jobs yet",
+  "ut_965708927c": "Logs",
+  "ut_fc6d2f3a29": "Delete schedule",
+  "ut_f4c19e9815": "Runbook was deleted; cannot run",
+  "ut_1bd346b26b": "Confirm write operation",
+  "ut_1c249f4c9a": "Run history",
+  "ut_ff16b4c33b": "No runs yet",
+  "ut_d78131edbd": "Notified",
+  "ut_cb1f75f59a": "Not notified",
+  "ut_d0034f4258": "New",
+  "ut_838ef59d56": "No schedules yet",
+  "ut_26040b5c96": "Schedule inspection/backup/certificate runbooks; results are stored and can be pushed via webhook.",
+  "ut_ba0956d20c": "(runbook deleted)",
+  "ut_ab2711367a": "mode",
+  "ut_fd0988901c": "notify",
+  "ut_3312043df3": "catch-up",
+  "ut_36f88774b3": "next",
+  "ut_3a3a4d592f": "last",
+  "ut_f40b2430ab": "Run now",
+  "ut_cbd826d163": "History",
+  "ut_6952f6e5a4": "Select a runbook",
+  "ut_9ab42e2529": "Select at least one host",
+  "ut_b2fe6f7a9e": "Invalid cron",
+  "ut_3f5a93607f": "Interval must be a positive number of minutes",
+  "ut_9d4f6fdfb0": "Missing variables",
+  "ut_a148becb70": "Edit schedule",
+  "ut_97bcb5edc7": "Runbook",
+  "ut_f9e827c6cf": "Target hosts",
+  "ut_19d7abda14": "Local",
+  "ut_ae6381f294": "Frequency",
+  "ut_dfadef72f0": "Interval",
+  "ut_43645681ca": "Cron",
+  "ut_1042ea181c": "cron (min hour dom mon dow)",
+  "ut_2f948fbda4": "e.g. 0 3 * * * daily 03:00; */30 * * * * every 30 min",
+  "ut_4b165846be": "Interval (minutes)",
+  "ut_3d4898c619": "Permission mode",
+  "ut_3d3a22c534": "Ask before writes",
+  "ut_c69a19cc73": "Auto",
+  "ut_d588018ed9": "Full auto (risky)",
+  "ut_d51782befd": "Notify result",
+  "ut_48c0c25c00": "Push results through the configured webhook",
+  "ut_a49a050621": "Catch up missed runs",
+  "ut_5e965d151e": "Run once after startup if a slot was missed; otherwise skip and record",
+  "ut_d3ec9b4490": "Variables",
+  "ut_6a39e026e9": "No connection open",
+  "ut_3d5864d6e9": "Connect to a server to get started",
+  "ut_309cdb5e14": "Task checkpoint expired or missing",
+  "ut_1c278d9899": "This task was already rolled back",
+  "ut_92a2898894": "This task has no rollback entries",
+  "ut_9f6f46a4a2": "Confirm task rollback",
+  "ut_238d33b8d5": "Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.",
+  "ut_a3428ae447": "Task fully rolled back",
+  "ut_a8aa4581df": "Rollback finished with unresolved items",
+  "ut_c2e28d77b0": "Unresolved items require manual handling and are not marked as rolled back.",
+  "ut_803cafa663": "Full rebuild",
+  "ut_af4b5666da": "Incremental",
+  "ut_0a87e4824a": "⚠️ This task changed the target environment but has no passing verify evidence",
+  "ut_8e3172209a": "Not independently verified (declared)",
+  "ut_bf0e8189e4": "Unverified: changes without evidence",
+  "ut_bfee486cf0": "content or content_b64 must not be empty: write truncates the file. Write multi-line content on a single line using \\n for newlines.",
+  "ut_430546dc76": "Confirmation timed out (no response for 10 minutes); auto-rejected",
+  "ut_75d3f1f281": "User declined to run this operation",
+  "ut_a6fe70cb89": "Dry-run unavailable",
+  "ut_f628f3c4cc": "Dry-run passed",
+  "ut_c731f07501": "Dry-run failed",
+  "ut_5738af3f81": "Change plan",
+  "ut_52cadc88a0": "Impact",
+  "ut_6d7e40afc6": "files",
+  "ut_dd0a242773": "Impact inferred from paths; not verified against host profile",
+  "ut_6128b8d4d7": "Diff",
+  "ut_b97b0029ad": "(no content difference)",
+  "ut_a5590b09d7": "Verify",
+  "ut_d9a3c5a4be": "Validator",
+  "ut_eb12d8ec49": "Health gate",
+  "ut_2e8704d117": "batch",
+  "ut_7964448cce": "Skipped",
+  "ut_066bbc55a3": "Health check failed",
+  "ut_751812a81e": "Health check unsupported",
+  "ut_8be04c0abc": "healthy",
+  "ut_99bfd40654": "unhealthy",
+  "ut_73c4d4048a": "health unsupported",
+  "ut_e18ca6b847": "rolled back",
+  "ut_0ff7a4d008": "rollback failed",
+  "ut_3410e4dc5a": "rollback skipped",
+  "ut_372675b35c": "read",
+  "ut_7df4b4478f": "write",
+  "ut_6f21f82cb2": "execute commands",
+  "ut_e02a1e3922": "Not run",
+  "ut_a1de1eee0e": "Verification",
+  "ut_34654dc2a6": "expected",
+  "ut_856f5ce828": "actual",
+  "ut_a922d1d4b3": "Task checkpoint",
+  "ut_d6fce34b07": "All changes in this task were rolled back in reverse order",
+  "ut_ad70045376": "Roll back task",
+  "ut_ffb1ba630f": "Copy on select",
+  "ut_198e76c5fd": "Verify SSH host identity",
+  "ut_d2aa650bdc": "Connection",
+  "ut_5ee845a336": "Address",
+  "ut_de79d82cab": "Jump host",
+  "ut_cdee6843e5": "Key type",
+  "ut_b1ed9d59e4": "New fingerprint",
+  "ut_d936761284": "Trusted fingerprint",
+  "ut_c0d9026d9c": "Last successful verification",
+  "ut_178f3ded5b": "Verified, replace key",
+  "ut_64bce25031": "Verified, trust host",
+  "ut_1192b52124": "Load failed",
+  "ut_caa8f8bdb0": "Preview failed",
+  "ut_c9f446bd3b": "Revoke host trust",
+  "ut_fbc5984f25": "Revoke",
+  "ut_3620af9875": "Revoke failed",
+  "ut_1d2137745e": "Select hosts to export",
+  "ut_e69c202b2c": "known_hosts generated; copy or save it",
+  "ut_7245054dcc": "Export known_hosts",
+  "ut_91f9ab2cce": "Import OpenSSH known_hosts",
+  "ut_9b9e4ff808": "Route (direct or jump[...])",
+  "ut_6bf445379e": "Preview",
+  "ut_59e1b300c6": "Import selected",
+  "ut_3f678a7009": "Saved trust",
+  "ut_0f30422e35": "Export selected",
+  "ut_2d8e0277c5": "No records",
+  "ut_c9ad63b58a": "Revoked",
+  "ut_8927b84e08": "Trusted",
+  "ut_3762d24015": "Add",
+  "ut_626db8cd02": "Existing",
+  "ut_debda28b94": "Conflict, skipped",
+  "ut_00cd1c4300": "Поиск в базе знаний: {query}",
+  "@ut_00cd1c4300": {
+    "placeholders": {
+      "query": {
         "type": "Object"
       }
     }

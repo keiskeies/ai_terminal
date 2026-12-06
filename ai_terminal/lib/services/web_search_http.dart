@@ -16,3 +16,8 @@ Dio createSearchDio({
     headers: headers,
   );
 }
+
+/// 解析主机名的全部 IP，供 `fetch_url` 做 SSRF 段校验。
+///
+/// Web 平台无法做 DNS 解析，实现返回空列表（由调用方决定如何处理）。
+Future<List<String>> resolveHostIps(String host) => impl.resolveHostIps(host);

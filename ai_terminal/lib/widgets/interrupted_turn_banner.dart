@@ -10,16 +10,25 @@ class InterruptedTurnBanner extends StatelessWidget {
   final String? goal;
   final VoidCallback? onContinue;
 
+  /// 中断的具体原因（如"等待确认超时，已自动取消"）
+  ///
+  /// 有原因时优先显示原因：只说"任务已中断"会让用户以为是点了取消或系统故障，
+  /// 而实际上是他离开屏幕 10 分钟 —— 归因错了，下次还会犯。
+  final String? reason;
+
   const InterruptedTurnBanner({
     super.key,
     required this.tc,
     this.goal,
     this.onContinue,
+    this.reason,
   });
 
   @override
   Widget build(BuildContext context) {
+    final reasonText = (reason ?? '').trim();
     final goalText = (goal ?? '').trim();
+    final subtitle = reasonText.isNotEmpty ? reasonText : goalText;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -46,11 +55,11 @@ class InterruptedTurnBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  goalText.isEmpty
+                  subtitle.isEmpty
                       ? UiText.t('执行记录已保留，可以继续完成',
                           'Execution records were kept — you can pick this up')
-                      : goalText,
-                  maxLines: 1,
+                      : subtitle,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: tc.textSub, fontSize: fMicro),
                 ),

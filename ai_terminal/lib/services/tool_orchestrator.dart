@@ -148,6 +148,41 @@ class ToolAliasRouter {
 class ToolDisplayFormatter {
   const ToolDisplayFormatter._();
 
+  /// 批量工具的影响面："将在 N 台主机上执行：a、b、c 等 N 台"。
+  ///
+  /// 三个决定都对应一次真实的误读：
+  /// - **去重**：`exec_batch` 会跳过重复主机，显示重复会让"几台"虚高；
+  /// - **用名字不用 id**：hostId 是 UUID，列出来等于没说（见 [nameOf]）；
+  /// - **单机返回 null**：一台机器不需要"影响面"，多一行字只会盖住真正的风险。
+  static String? hostContext(
+    List<String> hostIds, {
+    String Function(String id)? nameOf,
+  }) {
+    final ids = <String>[];
+    for (final raw in hostIds) {
+      final id = raw.trim();
+      if (id.isNotEmpty && !ids.contains(id)) ids.add(id);
+    }
+    if (ids.length <= 1) return null;
+
+    String nameFor(String id) {
+      final name = nameOf?.call(id).trim();
+      // 名字取不到就退回 id：宁可难看，也不假装认识这台机器
+      return (name == null || name.isEmpty) ? id : name;
+    }
+
+    final names = ids.map(nameFor).toList(growable: false);
+    final sep = UiText.zh ? '、' : ', ';
+    final head = names.take(3).join(sep);
+    final tail = names.length > 3
+        ? UiText.t(' 等 ${names.length} 台', ' and ${names.length} in total')
+        : '';
+    return UiText.t(
+      '将在 ${names.length} 台主机上执行：$head$tail',
+      'Runs on ${names.length} hosts: $head$tail',
+    );
+  }
+
   static String describe(
     String toolName,
     ToolArgs args, {
@@ -268,8 +303,17 @@ class ToolBlock {
 class ToolGate {
   const ToolGate._();
 
-  static const String readOnlyObservation = '观测: 当前为只读模式，禁止调用会产生变更的工具。'
-      '请改用只读工具/命令收集信息，或用 finish 告知用户"当前为只读模式，请关闭后重试"。';
+  /// 给模型看的观测：必须讲**真实**原因。
+  ///
+  /// 原文案写的是"禁止调用会产生变更的工具"，但被这条门控拦下的工具里有
+  /// 一大类根本不产生变更 —— 外部 MCP 工具、`fetch_url`、`web_search` 被拦
+  /// 是因为只读档不放行联网/外部通道。错误解释会让模型反复重试"换一个
+  /// 只读工具"，而正确的动作是停止重试并告知用户。
+  static const String readOnlyObservation =
+      '观测: 当前为只读模式，只放行本地只读工具。'
+      '变更类、联网类、以及外部服务器（MCP）提供的工具在只读档一律不放行。'
+      '不要重复尝试：请改用本地只读工具收集信息，或用 finish 告知用户'
+      '"当前为只读模式，请切换权限档后重试"。';
 
   /// 返回 null 表示放行。
   ///
@@ -295,8 +339,13 @@ class ToolGate {
     }
 
     // 只读档过去只拦 shell 命令，工具路径可以绕过它改文件（设计稿 D3）。
-    // 判据由 ToolKind 派生，新增写类工具自动受管，不需要再维护第二份名单。
-    if (permissionMode == AgentPermissionMode.readOnly && !tool.isReadOnly) {
+    //
+    // 判据默认由 ToolKind 派生（新增写类工具自动受管，不需要第二份名单），
+    // 但外部工具可覆写 [AgentTool.readOnlyModeAllowed]：MCP 工具的 kind 必须
+    // 保持非 read（否则对外注解会谎报），而用户在只读档放行它是真实需求。
+    // 未获用户授权时该 getter 恒为 false，与只读档语义一致。
+    if (permissionMode == AgentPermissionMode.readOnly &&
+        !tool.readOnlyModeAllowed) {
       return ToolBlock(
         reason: ToolGateReason.readOnlyBlocked,
         notice: AgentEvent.info(L10n.str.ut_21239ba62c(toolName)),
@@ -334,9 +383,12 @@ class ToolConfirmation {
   static String reason(bool timedOut) =>
       timedOut ? '确认超时（10 分钟无响应），已自动拒绝' : '用户拒绝执行该操作';
 
-  static AgentEvent notice(bool timedOut) => AgentEvent.info(timedOut
-      ? '⏱ ${UiText.t('确认超时（10 分钟无响应），已自动拒绝', 'Confirmation timed out (no response for 10 minutes); auto-rejected')}'
-      : '❌ ${UiText.t('用户拒绝执行该操作', 'User declined to run this operation')}');
+  static AgentEvent notice(bool timedOut) => AgentEvent.info(
+        timedOut
+            ? '⏱ ${UiText.t('确认超时（10 分钟无响应），已自动拒绝', 'Confirmation timed out (no response for 10 minutes); auto-rejected')}'
+            : '❌ ${UiText.t('用户拒绝执行该操作', 'User declined to run this operation')}',
+        noticeKind: timedOut ? 'confirm_timeout' : 'user_declined',
+      );
 
   static String observation(bool timedOut) {
     final reasonText = reason(timedOut);

@@ -112,7 +112,7 @@ class _FakePosixExecutor implements CommandExecutor {
 /// 以内存状态模拟一个 Windows 远端：
 /// 解析 PowerShell `-EncodedCommand`，按脚本关键字返回 USERPROFILE / pid / 状态。
 class _FakeWindowsExecutor implements CommandExecutor {
-  _FakeWindowsExecutor({this.exitCodeOnPoll});
+  _FakeWindowsExecutor();
 
   bool running = true;
   int? exitCodeOnPoll;

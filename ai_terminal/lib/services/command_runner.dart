@@ -3,6 +3,7 @@ import 'dart:io';
 import '../core/l10n_holder.dart';
 import '../core/permission_policy.dart';
 import '../core/safety_guard.dart';
+import '../core/secret_redactor.dart';
 import '../core/ui_text.dart';
 import '../models/agent_event.dart';
 import '../models/agent_model.dart';
@@ -31,12 +32,14 @@ class CommandRunner {
   const CommandRunner._();
 
   /// 日志里只放命令首行并限长：整条命令可能是多行脚本，原样打会把日志撑爆
+  ///
+  /// 安全审查 P3：控制台日志同样是凭据泄漏面。先脱敏再截断 ——
+  /// 若先截断，可能把 `--password` 的键留下而值被截掉，让读者误以为无凭据。
   static String logCommand(String command) {
     final firstLine = command.split('\n').first.trim();
     if (firstLine.isEmpty) return '(空命令)';
-    return firstLine.length <= 80
-        ? firstLine
-        : '${firstLine.substring(0, 80)}…';
+    final safe = SecretRedactor.redact(firstLine);
+    return safe.length <= 80 ? safe : '${safe.substring(0, 80)}…';
   }
 
   /// 审计日志输出截断（避免 MB 级日志膨胀审计 box）
@@ -121,6 +124,7 @@ class CommandBlock {
     required this.observation,
     this.auditOutput,
     this.auditTag,
+    this.errorText,
   });
 
   /// 拦截原因码（`onSuccess` 的第二参）
@@ -134,6 +138,12 @@ class CommandBlock {
 
   /// 审计失败日志里的分支标记，便于定位
   final String? auditTag;
+
+  /// 结果卡「错误」段要显示的拦截原因（不含格式化前缀）。
+  ///
+  /// 为什么单独带一个字段：`observation` 是给模型的整段格式化文本，直接塞进
+  /// 结果卡的 error 会把「观测: 命令 xxx 执行失败」这类标题也画到卡片上。
+  final String? errorText;
 }
 
 /// 执行前的五道守卫，**顺序不可变**。
@@ -172,13 +182,20 @@ class CommandPreflight {
     if (syntaxReason != null) {
       emitInfo(AgentEvent.info(
           '🧩 ${UiText.t('命令无法可靠执行: $syntaxReason', 'Command cannot be executed reliably: $syntaxReason')}\n${UiText.t('命令', 'Command')}: `$command`'));
+      // 未闭合命令的完整说法：只写「双引号未闭合」时，模型与用户都看不出
+      // "命令根本没进 shell"，下一轮很可能原样再交一遍。
+      final unclosedReason = unclosed == null
+          ? null
+          : '命令未闭合：$unclosed。命令未进入 shell，请补全后再提交'
+              '（引号/圆括号必须成对）';
       return CommandBlock(
         reasonCode: 'command_syntax_error',
+        errorText: unclosedReason ?? reliability,
         observation: ReActObservation(
           command: command,
           output: '命令无法可靠执行: $syntaxReason',
           success: false,
-          error: syntaxReason,
+          error: unclosedReason ?? syntaxReason,
         ).format(),
       );
     }

@@ -9,7 +9,12 @@ enum AgentPermissionMode {
   /// 修改类命令（warn）与高危命令（blocked）都需要用户确认。
   ask,
 
-  /// 修改类命令自动执行；高危命令仍需确认。
+  /// 普通修改自动执行；覆盖、批量、高危与不可还原的操作仍需确认。
+  ///
+  /// 命令层由 [SafetyLevel] 判定（`warn` 放行、`blocked` 询问），
+  /// 工具层由可逆性判定（仅 `Reversibility.full` 静默，见 `permission_policy.dart`
+  /// 的 `toolNeedsConfirm`）。两层判据不同，所以描述里必须同时提到"高危"与
+  /// "不可还原"，只写其中一条都会让用户以为某一类操作不会弹窗。
   auto,
 
   /// 所有命令与破坏性工具都自动执行，不再询问。

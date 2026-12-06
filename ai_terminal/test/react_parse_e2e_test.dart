@@ -413,5 +413,194 @@ nginx -t
       expect(thoughts, isNot(contains('服务已重载')));
       expect(thoughts, isNot(contains('Nginx 已在 8080 端口生效')));
     });
+
+    test('E2E-8: file_write heredoc content → parseToolAction 完整链路', () {
+      // AI 用 heredoc 格式调用 file_write，多行 content 必须完整解析
+      const response = '''思考: 需要新建 nginx 配置文件，用 file_write 绕过 shell 转义
+动作: tool
+工具: file_write
+参数:
+  path: /etc/nginx/conf.d/default.conf
+  content: <<EOF
+  server {
+    listen 80;
+    server_name example.com;
+    location / {
+      proxy_pass http://127.0.0.1:8080;
+    }
+  }
+  EOF
+  mode: write''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_write');
+      expect(result.$2, isNotNull);
+      expect(result.$2!['path'], '/etc/nginx/conf.d/default.conf');
+      // heredoc content 自动 dedent（去掉 2 空格公共缩进）
+      expect(result.$2!['content'],
+          'server {\n  listen 80;\n  server_name example.com;\n  location / {\n    proxy_pass http://127.0.0.1:8080;\n  }\n}');
+      expect(result.$2!['mode'], 'write');
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+
+    test('E2E-9: file_patch heredoc old + 单行 new → parseToolAction', () {
+      // old 用 heredoc（多行），new 用单行值
+      const response = '''思考: 替换 nginx 配置中的 server 块
+动作: tool
+工具: file_patch
+参数:
+  path: /etc/nginx/nginx.conf
+  old: <<OLD_EOF
+  server {
+    listen 80;
+  }
+  OLD_EOF
+  new: server {
+    listen 8080;
+  }''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_patch');
+      expect(result.$2, isNotNull);
+      expect(result.$2!['path'], '/etc/nginx/nginx.conf');
+      expect(result.$2!['old'], 'server {\n  listen 80;\n}');
+      expect(result.$2!['new'], 'server {');
+      // new 是单行值，只取第一行（单行 key:value 不收集后续缩进行）
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+
+    test('E2E-10: file_patch heredoc old + heredoc new（含空行）', () {
+      // old 和 new 都用 heredoc，且 content 中含空行
+      const response = '''动作: tool
+工具: file_patch
+参数:
+  path: /etc/app.conf
+  old: <<EOF
+  # old config
+
+  debug=true
+  EOF
+  new: <<EOF
+  # new config
+
+  debug=false
+  EOF''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_patch');
+      expect(result.$2, isNotNull);
+      // 空行必须保留
+      expect(result.$2!['old'], '# old config\n\ndebug=true');
+      expect(result.$2!['new'], '# new config\n\ndebug=false');
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+
+    test('E2E-11: heredoc 内容行不缩进时不被截断', () {
+      // heredoc 语法允许内容行不缩进，parseToolAction 必须正确收集
+      const response = '''动作: tool
+工具: file_write
+参数:
+  path: /tmp/test.txt
+  content: <<EOF
+hello
+world
+  EOF
+  mode: write''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_write');
+      expect(result.$2, isNotNull);
+      // heredoc 内容行不缩进时不应被截断
+      expect(result.$2!['content'], 'hello\nworld');
+      expect(result.$2!['mode'], 'write');
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+
+    test('E2E-12: heredoc 内容为 "true"/"false"/纯数字时保持 String 类型', () {
+      // heredoc 内容是文本，不应被 _convertValue 转成 bool/int
+      const response = '''动作: tool
+工具: file_write
+参数:
+  path: /tmp/bool.txt
+  content: <<EOF
+true
+EOF''';
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$2, isNotNull);
+      expect(result.$2!['content'], isA<String>(),
+          reason: 'heredoc 内容 "true" 应保持 String，不应转成 bool');
+      expect(result.$2!['content'], 'true');
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+
+    test('E2E-13: heredoc 未闭合时遇到 ReAct 关键词行 → 提前止损', () {
+      // AI 忘记闭合 heredoc，后续 `思考:` 行不应被当作文件内容
+      const response = '''动作: tool
+工具: file_write
+参数:
+  path: /tmp/test.txt
+  content: <<EOF
+  hello
+思考: 下一步应该做什么''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_write');
+      expect(result.$2, isNotNull);
+      // content 只应包含 'hello'，不应包含 '思考: 下一步应该做什么'
+      expect(result.$2!['content'], 'hello');
+      expect(result.$2!['content'], isNot(contains('思考')));
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+
+    test('E2E-14: 参数行本身含 heredoc 启动', () {
+      // AI 把参数写在 `参数:` 同一行（如 `参数: content: <<EOF`）
+      const response = '''动作: tool
+工具: file_write
+参数: content: <<EOF
+hello
+EOF''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_write');
+      expect(result.$2, isNotNull);
+      expect(result.$2!['content'], 'hello');
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+
+    test('E2E-15: heredoc 内容含缩进的 ReAct 关键词行（正常闭合）', () {
+      // 文件内容中包含 `思考:` 行，但缩进且 heredoc 正常闭合
+      const response = '''动作: tool
+工具: file_write
+参数:
+  content: <<EOF
+  思考: 这是文件内容
+  动作: 也是内容
+  EOF
+  mode: write''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_write');
+      expect(result.$2, isNotNull);
+      // 缩进的 ReAct 关键词行是文件内容，不应被误判为 heredoc 未闭合
+      expect(result.$2!['content'], '思考: 这是文件内容\n动作: 也是内容');
+      expect(result.$2!['mode'], 'write');
+    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
   });
 }

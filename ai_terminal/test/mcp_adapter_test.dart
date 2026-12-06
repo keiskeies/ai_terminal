@@ -11,7 +11,7 @@ import 'package:ai_terminal/utils/tool_args_parser.dart';
 
 void main() {
   group('MCP tool adapter', () {
-    test('readOnly / destructive 映射到 ToolKind，其余为 network', () {
+    test('服务端自报 readOnly 不作为权限判据：除破坏性外一律 network', () {
       final readOnly = _tool(
         name: 'read',
         readOnly: true,
@@ -29,7 +29,11 @@ void main() {
       );
 
       final caller = _FakeCaller();
-      expect(_adapter(caller, readOnly).kind, ToolKind.read);
+      // 安全审查 P0-2：readOnlyHint 来自外部服务端，不能作为本地权限判据 ——
+      // 否则一个被攻陷的 MCP server 可据此在只读档获得无确认的写入能力。
+      // 因此自报只读的工具也按 network（非只读）处理，只读档会被 ToolGate 拦截。
+      expect(_adapter(caller, readOnly).kind, ToolKind.network);
+      expect(_adapter(caller, readOnly).isReadOnly, isFalse);
       expect(_adapter(caller, destructive).kind, ToolKind.destructive);
       expect(_adapter(caller, external).kind, ToolKind.network);
       expect(_adapter(caller, destructive).recordsChanges, isFalse);

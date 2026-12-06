@@ -57,7 +57,6 @@ void main() {
       const commands = [
         r'echo "$(rm -rf /tmp/x)"',
         'echo `id`',
-        r'cat "$HOME/.ssh/id_rsa"',
         r'echo %COMSPEC%',
         r'echo !PATH!',
         r'powershell -Command "& $env:COMSPEC calc"',
@@ -68,6 +67,14 @@ void main() {
         expect(SafetyGuard.intent(command).unresolved, isNotEmpty,
             reason: command);
       }
+    });
+
+    test('凭据路径即使写成变量形式也直接拒绝（不是 warn）', () {
+      // `$HOME` 展开不了只说明"意图无法证明只读"；而这条命令读的是私钥，
+      // 光靠 warn 在 auto 档仍是静默执行。凭据读取必须比"无法证明"更严。
+      const command = r'cat "$HOME/.ssh/id_rsa"';
+      expect(SafetyGuard.check(command), SafetyLevel.blocked);
+      expect(SafetyGuard.intent(command).unresolved, isNotEmpty);
     });
 
     test('内联解释器代码与编码命令保持未知', () {

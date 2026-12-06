@@ -175,27 +175,9 @@
   "commonUnlimited": "无限制",
   "compactFailed": "对话压缩失败",
   "compacting": "会话压缩中...",
-  "compactNotice": "已压缩 {absorbed} 条消息：只读区 {pinnedLines} 条、进展摘要 {progressKb} kB（{mode}）。原文仍在会话记录中。",
-  "@compactNotice": {
-    "placeholders": {
-      "absorbed": {
-        "type": "int"
-      },
-      "pinnedLines": {
-        "type": "int"
-      },
-      "progressKb": {
-        "type": "String"
-      },
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
   "confirm": "确认",
   "connErrAuth": "认证失败，请检查用户名和密码/私钥是否正确",
   "connErrGeneric": "请检查网络连接和服务器状态",
-  "connErrHostKey": "主机密钥未通过验证（你拒绝了该密钥，或服务器密钥与已记录的不一致）",
   "connErrNoRoute": "无法到达主机，请检查服务器地址是否正确",
   "connErrRefused": "服务器拒绝连接，请检查 SSH 端口是否正确",
   "connErrTimeout": "连接超时，请检查网络或服务器是否可达",
@@ -549,13 +531,6 @@
   "thinkingNextStep": "🤔 正在思考下一步...",
   "toolRetryExhausted": "工具调用重试次数耗尽，任务终止",
   "username": "用户名",
-  "@aiBaseUrlReplacedByPreset": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "@aiModelDeleteConfirm": {
     "placeholders": {
       "name": {
@@ -985,7 +960,6 @@
   "monitorDiskColPercent": "使用率",
   "monitorCpuDetail": "CPU 详情",
   "monitorCpuTotalUsage": "总使用率",
-  "monitorCpuScopeProcess": "仅本应用进程",
   "monitorCpuUser": "用户态",
   "monitorCpuSystem": "内核态",
   "monitorCpuIdle": "空闲",
@@ -1312,7 +1286,6 @@
   "aiModelValidationModelId": "请填写模型 ID",
   "aiModelValidationBaseUrl": "请填写 API 地址",
   "aiModelValidationModels": "至少添加一个模型",
-  "aiBaseUrlReplacedByPreset": "Base URL 已替换为预设地址，原为 {url}",
   "terminalConfigureModel": "配置模型",
   "terminalModelAndReasoning": "模型与思考",
   "terminalReasoning": "思考程度",
@@ -1359,563 +1332,30 @@
   },
   "aiModelFunctionCallingHint": "原生工具调用（OpenAI tools API），仅支持该协议的模型开启",
   "terminalModelLockedRunning": "Agent 运行中，结束后再切换模型或思考档位",
-  "agentUiTaskRecord": "任务记录",
-  "agentUiCompleted": "完成",
-  "agentUiFailed": "失败",
-  "agentUiCancelled": "已取消",
-  "agentUiInterrupted": "已中断",
-  "agentUiPlanTitle": "执行清单",
-  "agentUiPlanByAi": "AI 计划",
-  "agentUiPlanWarning": "计划仍有未收尾步骤，请核对是否全部完成",
-  "agentUiConclusion": "结论",
-  "agentUiVerifiedEvidence": "有验证证据",
-  "agentUiAiConclusion": "AI 结论",
-  "agentUiContinueTask": "继续任务",
-  "agentUiOperationCopied": "操作单已复制",
-  "agentUiCopyAnswer": "复制回答",
-  "agentUiCopied": "已复制",
-  "agentUiAnswerCopied": "回答已复制到剪贴板",
-  "agentUiChangesAndRollback": "变更与回滚",
-  "agentUiAuditLog": "审计记录",
-  "agentUiProcessAndEvidence": "过程与证据",
-  "agentUiFullSummary": "完整总结",
-  "agentUiNoEvidence": "没有可展开的执行记录",
-  "agentUiContextHint": "上下文占用；超过 70% 后引擎会开始丢弃最早的消息",
-  "agentUiGoalRunning": "进行中的目标",
-  "agentUiGoalPaused": "已暂停的目标",
-  "agentUiGoalFinished": "已结束的目标",
-  "agentUiGoalEditAction": "编辑目标",
-  "agentUiGoalFinishAction": "结束目标",
-  "agentUiGoalClearAction": "清除记录",
-  "agentUiGoalEditTitle": "编辑目标",
-  "agentUiGoalFinishTitle": "结束这个目标？",
-  "agentUiGoalFinishBody": "目标会被标记为结束，正在运行的任务不受影响。",
-  "agentUiGoalBudgetExhausted": "轮次已用尽",
-  "agentUiThinkingAndExecution": "思考与执行记录",
-  "agentUiLessThanOneSecond": "不足 1s",
-  "agentUiAgentTask": "Agent 任务",
-  "agentUiOpenInTerminal": "在终端查看",
-  "agentUiResume": "恢复",
-  "agentUiPause": "暂停",
-  "agentUiStop": "停止",
-  "agentUiThinking": "思考中",
-  "agentUiExecuting": "执行中",
-  "agentUiWaitingConfirm": "等待确认",
-  "agentUiPaused": "已暂停",
-  "agentUiIdle": "就绪",
-  "agentUiToolCall": "工具调用",
-  "agentUiBlocked": "已拦截",
-  "agentUiNeedsConfirm": "需确认",
-  "agentUiExecutedLabel": "已运行",
-  "agentUiExecutable": "可执行",
-  "agentUiRiskBlocked": "该命令已被安全策略拦截",
-  "agentUiChangeImpact": "变更影响",
-  "agentUiConfirmImpact": "执行前请确认影响",
-  "agentUiNoRollbackSnapshot": "回滚：无自动回滚，建议先快照",
-  "agentUiCancel": "取消",
-  "agentUiConfirmExecute": "确认执行",
-  "agentUiConfirmedLabel": "已确认",
-  "agentUiConfirmedRecord": "执行前已确认",
-  "agentUiResultSuccess": "执行成功",
-  "agentUiLocalFileSection": "本地文件访问",
-  "agentUiLocalFileEnable": "允许 Agent 读写本机文件",
-  "agentUiLocalFileDirs": "授权目录",
-  "agentUiLocalFileAddDir": "添加目录",
-  "agentUiLocalFileRemoveDir": "移除该目录",
-  "agentUiLocalFilePickTitle": "选择允许 Agent 访问的目录",
-  "agentUiLocalFileNoDirs": "还没有授权目录",
-  "agentUiLocalFileBlacklistHint": "密钥与凭据文件（~/.ssh、*.key、*.pem、.env）始终不可访问",
-  "agentUiLocalFileTrashEmpty": "回收区为空",
-  "agentUiLocalFileTrashClear": "清空回收区",
-  "agentUiLocalFileTrashClearRefused": "有路径不在回收区内，已跳过未删除",
-  "agentUiLocalExecAuthTitle": "允许本机目录访问？",
-  "agentUiLocalExecAuthNote": "敏感路径（~/.ssh、.env、密钥等）仍然禁止访问。",
-  "agentUiLocalExecAuthAllow": "允许并继续",
-  "agentUiCommandLabel": "终端命令",
-  "agentUiPendingLabel": "待执行",
-  "agentUiToolDoneLabel": "已调用",
-  "agentUiFailedLabel": "失败",
-  "agentUiProcessFolded": "过程已折叠",
-  "agentUiCollapseProcess": "展开过程",
-  "agentUiExpandProcess": "展开",
-  "agentUiCollapse": "收起",
-  "agentUiExpandText": "展开",
-  "agentUiViewFullOutput": "查看完整输出",
-  "agentUiExpandEach": "逐条",
-  "agentUiPermissionModeTitle": "执行权限",
-  "agentUiPermissionAllowed": "已放行",
-  "agentUiPermissionNotExecuted": "未执行",
-  "agentUiPermFullAutoWarningTitle": "启用全自动模式？",
-  "agentUiPermFullAutoWarningBody": "Agent 将不再逐条确认，直接执行包括删除系统配置、格式化磁盘在内的所有命令。部分操作不可恢复；封网期与敏感文件限制仍会生效，请确认你了解影响范围。",
-  "agentUiPermissionEnable": "启用",
-  "agentUiPermissionModeUsage": "用法：/permission <只读|询问|自动|全自动>",
-  "agentUiCacheHit": "缓存命中 {percent}%",
-  "@agentUiCacheHit": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiChangesCount": "{n} 项变更",
-  "@agentUiChangesCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCallsCount": "{n} 条命令",
-  "@agentUiCommandCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCount": "{n} 条命令",
-  "@agentUiCommandCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiCommandCountOne": "1 条命令",
-  "agentUiContextUsed": "上下文 {percent}%",
-  "@agentUiContextUsed": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExitCode": "退出码 {n}",
-  "@agentUiExitCode": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiExpandAll": "展开全部 {n} 项",
-  "@agentUiExpandAll": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailedCommands": "{n} 条命令失败",
-  "@agentUiFailedCommands": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureCount": "{n} 失败",
-  "@agentUiFailureCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiFailureHintCancelled": "执行已取消。可以重新发起本步。",
-  "agentUiFailureHintDisconnected": "连接已断开。建议先重连服务器，再重试本步。",
-  "agentUiFailureHintInteractivePrompt": "命令在等待输入。建议改用非交互参数（如 -y / --batch）后重试。",
-  "agentUiFailureHintPermissionDenied": "权限不足。建议使用 sudo 重试，或更换有权限的用户。",
-  "agentUiFailureHintSyntaxError": "命令语法错误，未执行。建议修正命令后重试。",
-  "agentUiFailureHintTimeout": "执行超时。建议延长超时，或把命令拆小后重试。",
-  "agentUiFailureHintUnknown": "执行失败。建议查看输出后修正并重试。",
-  "agentUiFailureLabelCancelled": "已取消",
-  "agentUiFailureLabelDisconnected": "连接已断开",
-  "agentUiFailureLabelInteractivePrompt": "等待输入",
-  "agentUiFailureLabelPermissionDenied": "权限不足",
-  "agentUiFailureLabelSyntaxError": "命令语法错误",
-  "agentUiFailureLabelTimeout": "执行超时",
-  "agentUiGoalRounds": "轮次 {used}/{max}",
-  "@agentUiGoalRounds": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiGoalRoundsLeft": "剩 {n} 轮",
-  "@agentUiGoalRoundsLeft": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiItemsCount": "{n} 项",
-  "@agentUiItemsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalExecAuthCreateLine": "该目录不存在，允许后将创建。\n",
-  "agentUiLocalExecAuthGrant": "允许后会开启本地文件访问并授权该目录。",
-  "agentUiLocalExecAuthHead": "Agent 需要在本机目录执行命令：\n{path}\n\n",
-  "@agentUiLocalExecAuthHead": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthReason": "原因：{reason}\n\n",
-  "@agentUiLocalExecAuthReason": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalExecAuthorized": "已授权本机目录：{path}",
-  "@agentUiLocalExecAuthorized": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearBody": "清空会永久删除这 {count} 项副本（约 {size}）。之后 {records} 条改动记录将无法再还原（记录本身保留，只是捞不回文件）。",
-  "@agentUiLocalFileTrashClearBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      },
-      "records": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashClearFailed": "{n} 项删除失败（可能被其它程序占用）",
-  "@agentUiLocalFileTrashClearFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLocalFileTrashCleared": "已清空回收区：删除 {count} 项，释放约 {size}",
-  "@agentUiLocalFileTrashCleared": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLocalFileTrashLabel": "回收区：{count} 项 · 约 {size}",
-  "@agentUiLocalFileTrashLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiLogCount": "{n} 条系统日志",
-  "@agentUiLogCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiLogCountOne": "1 条系统日志",
-  "agentUiMoreActions": "还有 {n} 条",
-  "@agentUiMoreActions": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreChanges": "还有 {n} 项变更，详见审计记录",
-  "@agentUiMoreChanges": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreOutputLines": "还有 {n} 行",
-  "@agentUiMoreOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiMoreSteps": "更早 {n} 步",
-  "@agentUiMoreSteps": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiOutputLines": "{n} 行",
-  "@agentUiOutputLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPermDescAsk": "修改类与高危命令都先询问你",
-  "agentUiPermDescAuto": "普通修改自动执行，高危命令仍会询问",
-  "agentUiPermDescFullAuto": "高危命令也自动执行；封网期与敏感文件限制仍生效",
-  "agentUiPermDescReadOnly": "只允许只读命令，任何修改都会被拒绝",
-  "agentUiPermLabelAsk": "询问",
-  "agentUiPermLabelAuto": "自动",
-  "agentUiPermLabelFullAuto": "全自动",
-  "agentUiPermLabelReadOnly": "只读",
-  "agentUiPermissionModeCurrent": "当前权限模式：{mode}",
-  "@agentUiPermissionModeCurrent": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPermissionModeSwitched": "已切换到「{mode}」：{desc}",
-  "@agentUiPermissionModeSwitched": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      },
-      "desc": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiPhaseCancel": "已取消",
-  "agentUiPhaseExec": "执行命令",
-  "agentUiPhaseFail": "执行失败",
-  "agentUiPhasePause": "已暂停",
-  "agentUiPhaseResume": "继续执行",
-  "agentUiPhaseSummarize": "整理结论",
-  "agentUiPhaseThink": "思考中",
-  "agentUiPhaseTool": "执行工具",
-  "agentUiPhaseUnderstand": "理解需求",
-  "agentUiPhaseVerify": "验证结果",
-  "agentUiPhaseWaitChoice": "等待选择",
-  "agentUiPhaseWaitConfirm": "等待确认",
-  "agentUiPlanDone": "{n} 完成",
-  "@agentUiPlanDone": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanFailed": "{n} 失败",
-  "@agentUiPlanFailed": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanInProgress": "{n} 进行中",
-  "@agentUiPlanInProgress": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanItems": "{n} 项",
-  "@agentUiPlanItems": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanPending": "{n} 待处理",
-  "@agentUiPlanPending": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanProgress": "计划 {done}/{total}",
-  "@agentUiPlanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiPlanSkipped": "{n} 跳过",
-  "@agentUiPlanSkipped": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiProgressLines": "{n} 条",
-  "@agentUiProgressLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiRiskPrefix": "风险：{reason}",
-  "@agentUiRiskPrefix": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRollbackPrefix": "回滚：{command}",
-  "@agentUiRollbackPrefix": {
-    "placeholders": {
-      "command": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiRoundsCount": "{n} 轮",
-  "@agentUiRoundsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStep": "第 {n} 步",
-  "@agentUiStep": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiStepsCount": "{n} 步",
-  "@agentUiStepsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiSuccessCount": "{n} 成功",
-  "@agentUiSuccessCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCount": "{n} 条推理",
-  "@agentUiThoughtCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiThoughtCountOne": "1 条推理",
-  "agentUiTokPerSec": "{n} tok/s",
-  "@agentUiTokPerSec": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTokensCount": "{estimated}{value} tok",
-  "@agentUiTokensCount": {
-    "placeholders": {
-      "estimated": {
-        "type": "String"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "agentUiToolCallsCount": "已调用工具 {n} 次",
-  "@agentUiToolCallsCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTruncated": "已截断",
-  "agentUiTruncatedChars": "已截断 {n} 字符",
-  "@agentUiTruncatedChars": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "agentUiTurnLabel": "第 {n} 轮",
-  "@agentUiTurnLabel": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "ut_9dd16b4310": "取消",
-  "ut_2439c9088c": "关闭",
-  "ut_12b4ff78f0": "删除",
-  "ut_375761b903": "编辑",
   "ut_929f88c953": "保存",
-  "ut_fe22bfe107": "刷新",
+  "ut_375761b903": "编辑",
+  "ut_12b4ff78f0": "删除",
+  "ut_2439c9088c": "关闭",
   "ut_8d8a263df0": "名称",
-  "ut_c96baaaa38": "命令",
   "ut_dd3bec10ce": "确定",
   "ut_2bbaf6e153": "已复制",
-  "ut_fda3f94089": "执行",
   "ut_7713abebb3": "命令历史",
+  "ut_c96baaaa38": "命令",
   "ut_bed1bc3d9f": "快捷命令",
   "ut_4064dc0579": "全局",
   "ut_8b97bab772": "主机组",
   "ut_c53688e21a": "主机",
   "ut_b996bd3d08": "自定义",
   "ut_400ef8d1c1": "全部工具",
-  "ut_aa56ccc31c": "只读",
   "ut_5ea95f868c": "新 MCP 服务器",
   "ut_fb999767e8": "端口转发",
-  "ut_6ea2ce2fe7": "确认回滚",
   "ut_ee627300a6": "Agent 正在执行，请稍后再试",
   "ut_8fa7ec1798": "思考中",
+  "ut_19a5b5ad85": "清除",
   "ut_5dc39ef856": "请选择",
-  "ut_8bcebbb092": "回滚",
   "ut_c4b7d3a09f": "关闭 (Esc)",
-  "ut_c31fd08687": "复制",
+  "ut_fda3f94089": "执行",
   "ut_6e269868a4": "1 千行",
   "ut_60a303a337": "5 万行",
   "ut_386ffb419a": "10 万行",
@@ -1923,12 +1363,8 @@
   "ut_cf99c7c571": "运维工作流",
   "ut_422db29f9c": "审计日志",
   "ut_b671baec90": "变更台账",
-  "ut_71894cd635": "主机画像",
-  "ut_f3bf0272eb": "托管作业",
-  "ut_df58feb710": "定时 Runbook",
+  "ut_abcdfedd3e": "确认提示自动应答",
   "ut_760a393290": "导入 SSH 配置",
-  "ut_f1f92af8d5": "重新加载",
-  "ut_884a375253": "服务",
   "ut_cce7c556ba": "编辑规范",
   "ut_1982929432": "新增规范",
   "ut_f996de5ff9": "标题",
@@ -1942,9 +1378,8 @@
   "ut_56c43b3c1f": "严格遵循",
   "ut_223ebc733a": "AI 必须原样执行，不得自行调整",
   "ut_4ba4d0c89f": "允许 AI 在不违背约定前提下调整参数",
-  "ut_33f20843ef": "主机未连接：请先打开该主机终端",
-  "ut_66197bd48d": "返回",
   "ut_4c7c042a46": "添加服务器",
+  "ut_aa56ccc31c": "只读",
   "ut_2c94b3027b": "已连接",
   "ut_e5e228e9d3": "添加 MCP 服务器",
   "ut_e7c0c60a9b": "编辑 MCP 服务器",
@@ -1952,7 +1387,6 @@
   "ut_3062040662": "启动命令",
   "ut_635c6ac2e8": "参数（每行一个）",
   "ut_86e6b6dae2": "服务器 URL",
-  "ut_4ad1ca4105": "出站代理（可选）",
   "ut_7c1909ae8d": "超时（ms）",
   "ut_f3f63f65a0": "工具上限",
   "ut_78a04cd0e0": "Agent 可用工具",
@@ -1970,31 +1404,28 @@
   "ut_765400571f": "工具上限需在 1-40 之间",
   "ut_e43ff18e6b": "HTTP + SSE（旧版）",
   "ut_6c1dbbd423": "stdio（本地进程）",
-  "ut_78a0d3a24e": "新建定时任务",
-  "ut_9f881921f9": "主机",
   "ut_1ce1d6c086": "关于",
-  "ut_6582d682ca": "命令面板 (Ctrl+K)",
-  "ut_422f8e1f4e": "终端配色与字号",
   "ut_451a175be9": "主机管理",
   "ut_42d62d0f0e": "设置",
-  "ut_02fc9755f6": "SFTP 文件面板",
   "ut_85c1206607": "专注模式",
   "ut_20d2782c72": "本地",
-  "ut_ae7f0253b5": "主机连接已断开，回滚未执行",
+  "ut_6ea2ce2fe7": "确认回滚",
   "ut_78d92a1509": "请先连接主机再继续任务",
+  "ut_9f7bc31ffe": "独立索引",
   "ut_ac8a126fc3": "执行失败",
+  "ut_e56e69b4b9": "已取消",
   "ut_278fcd681d": "写入完成",
   "ut_ae9a95fec3": "用户取消任务，PTY 写入中止",
   "ut_0bb0be16b3": "替换完成",
+  "ut_1aa59da0cf": "写入失败，正在回滚 ...",
   "ut_b79b73a254": "参数缺失: path 为必填项",
-  "ut_7e1cc53dfe": "未执行",
   "ut_b48a9bcd4c": "确认",
   "ut_fa7ae42a25": "服务",
-  "ut_b31e90861f": "(无输出)",
   "ut_f71cf695fe": "任务已取消",
   "ut_dec92d98dd": "任务已中断",
   "ut_a8046742ba": "原始输出尾部",
   "ut_fc6ff4c8fb": "全部 tag",
+  "ut_c31fd08687": "复制",
   "ut_68caa1b369": "刚刚",
   "ut_de0e9433a3": "说明",
   "ut_a53a6efe91": "显示名称不能为空",
@@ -2002,7 +1433,6 @@
   "ut_d4387b2009": "服务商",
   "ut_7a9886373c": "API Key",
   "ut_1bd24257e4": "添加",
-  "ut_a1490afb10": "代理仅支持 http://host:port",
   "ut_5f7dd28505": "编辑主机",
   "ut_cad33d6032": "新增主机",
   "ut_4b91f1393e": "新建快捷命令",
@@ -2010,23 +1440,13 @@
   "ut_35448c521f": "已开启",
   "ut_dbddf26277": "最大执行步数",
   "ut_a18400490f": "应用锁",
-  "ut_4e9cdbd7a8": "已回滚",
-  "ut_209a3ee99a": "回滚中",
   "ut_f9aea8cf2e": "重试",
-  "ut_3779abda15": "是",
-  "ut_e812fd5dbb": "否",
-  "ut_19a5b5ad85": "清除",
   "ut_ec5739654b": "打开链接失败，已复制到剪贴板",
   "ut_72cb33e8c2": "终端快捷键",
   "ut_dc29b2f27f": "收起",
   "ut_9a7f4df03a": "自定义提示词",
-  "ut_1698ffade9": "SSH 主机信任",
-  "ut_28bd2b7489": "立即测试",
-  "ut_fd7c3540b7": "保存并启用",
   "ut_df02f06fa2": "重命名",
   "ut_035134b18f": "新建目录",
-  "ut_8411943202": "导入失败",
-  "ut_93c9f56b25": "撤销",
   "ut_7025e8166d": "粘贴",
   "ut_e45556d8c1": "安全命令",
   "ut_7a4c7fc5d7": "此操作涉及系统配置或网络下载，请确认操作",
@@ -2052,27 +1472,14 @@
   "ut_2d8f504c07": "多步骤操作清单",
   "ut_f53531d72c": "每条命令的来源与结果",
   "ut_5aa2535411": "谁在什么时候改了什么",
-  "ut_7fb0a253e3": "系统/服务/端口/计划任务基线",
-  "ut_5e4d438ef3": "后台长任务的状态与日志",
-  "ut_64ac809ab1": "按计划自动跑巡检/备份",
   "ut_49efe264bb": "命令超时倍数",
   "ut_b1eedc7da7": "慢速网络调高，排查卡死调低。",
-  "ut_2d488b187f": "命令执行预检",
-  "ut_1c175d2f4a": "任务",
   "ut_0ef39843c1": "粘贴内容",
   "ut_cfae7855b2": "从文件选择",
   "ut_f77e687e7f": "已启用 · 待填写地址",
   "ut_bb68aeb526": "已配置 · AI 自动注入",
   "ut_1f46b82540": "连接超时",
   "ut_beac562f56": "已载入保存的私钥",
-  "ut_b46cab599a": "还没有主机画像",
-  "ut_134973ebfd": "已过期",
-  "ut_563cd7ec20": "端口",
-  "ut_074b0931a5": "监听",
-  "ut_ebda8c9900": "采集于",
-  "ut_47cc9a8705": "查看详情",
-  "ut_a9f7a5149e": "变更历史",
-  "ut_9245848a82": "暂无变更记录",
   "ut_8b9d8a0293": "没有可导出的规范条目",
   "ut_9e0a441f63": "导出内部规范",
   "ut_393f76846d": "导入内部规范",
@@ -2085,15 +1492,6 @@
   "ut_e35e26caf1": "建议",
   "ut_321c7d5cbd": "例如：nginx 只改 conf.d",
   "ut_c841026fad": "用自然语言写清楚约束，AI 会原样遵循。\n例如：内网统一走 mirrors.corp.internal，不要使用公网 apt 源。",
-  "ut_661edfd81c": "已刷新作业状态",
-  "ut_0a64bf2d38": "作业日志",
-  "ut_87becba0af": "（暂无日志输出）",
-  "ut_8562ef3a1e": "取消作业",
-  "ut_c2e5670156": "终止作业",
-  "ut_390df88cee": "主机未连接：无法取消作业",
-  "ut_2a31fb16a8": "作业已取消",
-  "ut_9a40928475": "还没有托管作业",
-  "ut_965708927c": "日志",
   "ut_cbf092e19a": "MCP 服务器",
   "ut_3ee244446d": "快速添加：",
   "ut_76aba21781": "还没有 MCP 服务器",
@@ -2131,53 +1529,12 @@
   "ut_8e8300886d": "例如 npx",
   "ut_9e643633f7": "工作目录（可选）",
   "ut_4c8483a194": "环境变量（每行 KEY=VALUE）",
+  "ut_4ad1ca4105": "出站代理（可选）",
   "ut_c9270e6a1d": "Headers（每行 Key: Value）",
   "ut_e249b99577": "自定义（连接后在卡片中勾选）",
   "ut_3665baf413": "OAuth scopes（空格/逗号分隔，可选）",
   "ut_92dbcbd641": "OAuth clientId（留空走 DCR）",
   "ut_87fceccd93": "OAuth clientSecret（可选）",
-  "ut_fc6d2f3a29": "删除定时任务",
-  "ut_f4c19e9815": "Runbook 已被删除，无法执行",
-  "ut_1bd346b26b": "确认执行写操作",
-  "ut_1c249f4c9a": "执行历史",
-  "ut_ff16b4c33b": "还没有执行记录",
-  "ut_d78131edbd": "已通知",
-  "ut_cb1f75f59a": "未通知",
-  "ut_d0034f4258": "新建",
-  "ut_838ef59d56": "还没有定时任务",
-  "ut_26040b5c96": "把巡检/备份/证书检查用的 Runbook 配成定时任务，结果会写入历史并可按通知配置推送。",
-  "ut_ba0956d20c": "（Runbook 已删除）",
-  "ut_ab2711367a": "权限",
-  "ut_fd0988901c": "通知",
-  "ut_3312043df3": "补跑",
-  "ut_36f88774b3": "下次",
-  "ut_3a3a4d592f": "上次",
-  "ut_f40b2430ab": "立即运行",
-  "ut_cbd826d163": "历史",
-  "ut_6952f6e5a4": "请选择一个 Runbook",
-  "ut_9ab42e2529": "至少选择一台主机",
-  "ut_b2fe6f7a9e": "cron 无效",
-  "ut_3f5a93607f": "间隔必须是正整数分钟",
-  "ut_9d4f6fdfb0": "变量未填写",
-  "ut_a148becb70": "编辑定时任务",
-  "ut_97bcb5edc7": "Runbook",
-  "ut_f9e827c6cf": "目标主机",
-  "ut_19d7abda14": "本机",
-  "ut_ae6381f294": "频率类型",
-  "ut_dfadef72f0": "固定间隔",
-  "ut_43645681ca": "cron 表达式",
-  "ut_1042ea181c": "cron（分 时 日 月 周）",
-  "ut_2f948fbda4": "例：0 3 * * * 每天 03:00；*/30 * * * * 每 30 分钟",
-  "ut_4b165846be": "间隔（分钟）",
-  "ut_3d4898c619": "执行权限",
-  "ut_3d3a22c534": "写入前询问（推荐）",
-  "ut_c69a19cc73": "自动执行",
-  "ut_d588018ed9": "全自动（高风险）",
-  "ut_d51782befd": "结果通知",
-  "ut_48c0c25c00": "通过已配置的 webhook 推送执行结果",
-  "ut_a49a050621": "错过补跑",
-  "ut_5e965d151e": "App 未运行错过执行时，启动后补跑一次；关闭则跳过并留痕",
-  "ut_d3ec9b4490": "变量",
   "ut_9c3dece052": "管理",
   "ut_37ac3bf8ce": "Agent 执行中，补充指令请用输入框",
   "ut_dcdd97ac06": "SSH 连接未就绪，重连后点这一屏重试",
@@ -2189,6 +1546,8 @@
   "ut_cafa2f7cad": "本地 shell",
   "ut_e1fac83b32": "这一屏的会话已断开",
   "ut_13304be1df": "重开这一屏",
+  "ut_6582d682ca": "命令面板 (Ctrl+K)",
+  "ut_422f8e1f4e": "终端配色与字号",
   "ut_19d7987a04": "菜单",
   "ut_c985d380db": "前往",
   "ut_d4c339f3c6": "安全时段",
@@ -2200,8 +1559,7 @@
   "ut_d170a458d4": "右 / 底",
   "ut_23820b0802": "SFTP 仅远程会话可用",
   "ut_ed8ab87e0e": "关闭 SFTP 面板",
-  "ut_6a39e026e9": "还没有打开的连接",
-  "ut_3d5864d6e9": "连接一台服务器开始使用",
+  "ut_02fc9755f6": "SFTP 文件面板",
   "ut_3d81bbe4b1": "切换面板位置（右 / 下）",
   "ut_49aa3e0155": "让 Agent 在这台主机上干活",
   "ut_80f39c254f": "描述需求，步骤自动执行；危险命令会先征求同意",
@@ -2210,15 +1568,8 @@
   "ut_12db03a03c": "将执行回滚命令：",
   "ut_d9c1f090b6": "还原会把备份/回收区中的副本放回本机原路径，并写入审计记录。",
   "ut_ba66b6920c": "回滚会修改服务器状态，并写入审计记录。",
+  "ut_ae7f0253b5": "主机连接已断开，回滚未执行",
   "ut_e79e7730e4": "回滚未执行：主机未连接或没有回滚命令",
-  "ut_309cdb5e14": "任务快照已过期或不存在",
-  "ut_1c278d9899": "该任务已回滚",
-  "ut_92a2898894": "该任务没有可回滚的变更",
-  "ut_9f6f46a4a2": "确认回滚整个任务",
-  "ut_238d33b8d5": "回滚会修改目标环境并写入审计记录；标记为黄色的项没有自动回滚依据。",
-  "ut_a3428ae447": "任务已完全回滚",
-  "ut_a8aa4581df": "回滚完成（有未恢复项）",
-  "ut_c2e28d77b0": "未恢复项需要人工处理，系统不会把它们标记为已回滚。",
   "ut_36ae6b14be": "请先切换到该主机再重连",
   "ut_f89df440af": "本地终端不需要重连，请检查终端进程",
   "ut_31edece655": "找不到主机配置，无法重连",
@@ -2266,18 +1617,67 @@
   "ut_8659bce8a2": "工作流",
   "ut_7781e2e2a1": "补充指令…",
   "ut_c8e527419a": "本地终端不支持端口转发",
-  "ut_a6db458718": "联网搜索",
-  "ut_803cafa663": "全量重建",
-  "ut_af4b5666da": "增量",
+  "ut_fc1fc05fcd": "联网搜索",
+  "ut_1a5ebea669": "免密钥（开箱即用）",
+  "ut_d007a268a0": "需要 API Key",
+  "ut_06aab0767d": "私有实例可选 Key",
+  "ut_d17f6d0537": "全局参数",
+  "ut_28bd2b7489": "立即测试",
+  "ut_fd44505c78": "已启用后端: ",
+  "ut_35fef8a980": "已选后端: ",
+  "ut_a7179dbf9b": "已配置密钥: ",
+  "ut_435e2b9a3e": "刷新状态",
+  "ut_3b3bcc7a34": "不可用",
+  "ut_aff6cc24ed": "需 Key",
+  "ut_140b926331": "语义搜索 · 需 Key",
+  "ut_c8f4f082c1": "搜索 API · 需 Key",
+  "ut_060d69c2ef": "RSS · 免密钥",
+  "ut_82fe5ca073": "HTML · 国内需代理",
+  "ut_cde0d7f255": "需自建实例",
+  "ut_fdb03fa75f": "AI 优化摘要",
+  "ut_2846d31002": "Google 结果",
+  "ut_50265d0478": "暂无搜索 API",
+  "ut_aa998837ed": "Claude 搜索工具",
+  "ut_72f0d7877f": "Responses 搜索",
+  "ut_ebda0aff48": "检查中",
+  "ut_7875a79d06": "环境变量",
+  "ut_464ca43586": "已配置",
+  "ut_cdc3132e4c": "未配置",
+  "ut_dd2e9a0289": "部署文档",
+  "ut_050792529a": "获取 Key",
+  "ut_836f91fea2": "可选 Token：作为 Authorization: Bearer 发送",
+  "ut_37cabfd93e": "留空表示不修改；也可使用同名环境变量",
+  "ut_60f1ed814f": "保存后将清除已保存的 Key",
+  "ut_246737f23c": "SearXNG 实例地址",
+  "ut_dceef0fd66": "SearXNG 部署文档 →",
+  "ut_05981b84e9": "最终返回条数（1-20）",
+  "ut_875f752532": "同时请求的后端数（1-12）",
+  "ut_113e34528c": "单个后端最长等待（3000-120000ms）",
+  "ut_d012b127eb": "出站代理",
+  "ut_6a13f67dc3": "输入查询，例如 OpenAI latest news",
+  "ut_eeda5a24be": "搜索中",
+  "ut_7c5d801935": "搜索",
+  "ut_3d01e59d2e": "没有匹配结果。",
+  "ut_aef246a460": "来源: ",
+  "ut_a7de20e32a": "请输入查询关键词",
+  "ut_8334c9cd68": "需在 1-20 之间",
+  "ut_c1fe9fa3f2": "需在 1-12 之间",
+  "ut_299e9d34bb": "需在 3000-120000 之间",
+  "ut_3d127654a9": "参数有误，请检查高亮字段",
+  "ut_0531ef0aec": "已保存，立即生效",
+  "ut_c259d39a21": "已恢复上次保存的状态",
+  "ut_1595af9c76": "重置状态",
   "ut_5046a76cef": "等待确认",
   "ut_3a760ee340": "执行中",
   "ut_9b47257520": "已暂停",
   "ut_6bafadcb9f": "⏸️ 任务已暂停，可点击恢复继续",
   "ut_5384a63ffb": "▶️ 任务已恢复，继续执行...",
   "ut_48eb86eca2": "⚠️ AI 未实际执行命令就声称完成，要求实际验证",
-  "ut_0a87e4824a": "⚠️ 本任务修改了目标环境，但还没有通过 verify 的独立验证证据",
-  "ut_8e3172209a": "未独立验证（模型已声明）",
-  "ut_bf0e8189e4": "未验证：有变更但没有验证证据",
+  "ut_c975d9cfca": "…（回答过长，已截断）",
+  "ut_c0bd0404a4": "本机命令请改用 local_exec 工具",
+  "ut_a3621ea638": "封网期拦截",
+  "ut_6c86646cba": "只读模式已开启，此命令被拒绝执行",
+  "ut_6140f3dac8": "当前权限模式，此命令被拒绝执行",
   "ut_b14923e57e": "询问",
   "ut_287a6d5c24": "自动",
   "ut_64b5e22817": "✅ 用户已确认，开始执行...",
@@ -2298,23 +1698,22 @@
   "ut_7515f1e67e": "SFTP 写入失败，正在回滚备份 ...",
   "ut_ee8e576b01": "原文件已从备份恢复",
   "ut_a3714eed7b": "SFTP 写入失败，尝试 PTY stdin 模式 (cat > file)...",
+  "ut_ca59f0145f": "正在备份原文件 ...",
   "ut_ed571dc1ef": "本地文件",
   "ut_aeff3a9157": "本地直接写入失败，尝试通过当前 shell 写入 ...",
   "ut_751b0202ff": "本地 PTY stdin",
   "ut_ddd5f79db8": "本地 PTY stdin + sudo tee",
   "ut_e67f272887": "  注意：当前进程无权限读取原文件，未能生成备份。",
-  "ut_1aa59da0cf": "写入失败，正在回滚 ...",
   "ut_d1dd8a4a86": "当前会话未接入密码输入，请在主机设置中填写 sudo 密码",
   "ut_cdfaed0dc5": "等待用户输入 sudo 密码…",
   "ut_6d06b21d26": "用户未提供密码（取消或输入为空）。请改用 动作: ask 与用户确认，或改以非特权方式执行。",
-  "ut_c0bd0404a4": "本机命令请改用 local_exec 工具",
-  "ut_a3621ea638": "封网期拦截",
-  "ut_6c86646cba": "只读模式已开启，此命令被拒绝执行",
-  "ut_6140f3dac8": "当前权限模式，此命令被拒绝执行",
+  "ut_de63930b16": "本机验证经验",
+  "ut_587234aed7": "本条已截断",
+  "ut_fb8896831d": "总量超限，后续条目已截断",
   "ut_89d6d1508a": "当前平台不支持本机命令执行（仅支持 Windows / macOS / Linux 桌面端）。",
   "ut_4d2a25adb6": "参数缺失: query 必填",
   "ut_039e6df512": "\n注意: 文件数已达 5000 上限，未继续遍历，请用 glob 或更窄的 path 缩小范围",
-  "ut_bfee486cf0": "content 或 content_b64 不能为空：write 模式会清空文件。多行内容请写在同一行并用 \\n 表示换行。",
+  "ut_4d2db00134": "参数缺失: content 或 content_b64 必须提供一个。多行内容请写在同一行并用 \\n 表示换行。",
   "ut_1d0e0057ce": "[进程已退出]",
   "ut_80fbd0db5a": "OAuth 授权已过期，请重新登录",
   "ut_3212b67b4f": "（MCP 工具返回空结果）",
@@ -2325,15 +1724,13 @@
   "ut_b814db8dc9": "等待构建锁...",
   "ut_b703554a31": "等待构建锁时被取消",
   "ut_76fa7f5bc2": "构建成功",
-  "ut_c975d9cfca": "…（回答过长，已截断）",
   "ut_957091cf2f": "连接验证通过\n",
   "ut_892c3e0946": "[错误]",
   "ut_d9a78ca9ae": "[连接已关闭]",
+  "ut_4db21d650d": "连接成功",
   "ut_7038dfdb24": "连接失败: ",
   "ut_3902f53eb2": "[错误] 未连接",
   "ut_8d0408fbbe": "[已断开连接]",
-  "ut_430546dc76": "确认超时（10 分钟无响应），已自动拒绝",
-  "ut_75d3f1f281": "用户拒绝执行该操作",
   "ut_87f4917a26": "参数缺失: query 为必填项",
   "ut_3561d2bc19": "抓取成功，但页面内容为空。",
   "ut_558bbf2918": "解析正文...",
@@ -2359,17 +1756,7 @@
   "ut_8e89715728": "Nginx 配置检查失败",
   "ut_3e37edb32c": "按钮都不合适？直接输入你的回答…",
   "ut_1cb11a152d": "发送自定义回答",
-  "ut_a6fe70cb89": "预检不可用",
-  "ut_f628f3c4cc": "预检通过",
-  "ut_c731f07501": "预检失败",
-  "ut_5738af3f81": "变更计划",
-  "ut_52cadc88a0": "影响面",
-  "ut_6d7e40afc6": "文件",
-  "ut_dd0a242773": "影响面为路径推断，未与主机画像核对",
-  "ut_6128b8d4d7": "改动",
-  "ut_b97b0029ad": "（无内容差异）",
-  "ut_a5590b09d7": "验证",
-  "ut_d9a3c5a4be": "预检命令",
+  "ut_b31e90861f": "(无输出)",
   "ut_c06a19b387": "重连",
   "ut_e3d0732b84": "让 AI 重试",
   "ut_73c881e205": "任务完成",
@@ -2435,33 +1822,21 @@
   "ut_02259f1272": "不设置",
   "ut_ea6cf493d2": "连接终端",
   "ut_57d80443c9": "重试失败主机",
-  "ut_eb12d8ec49": "健康门",
-  "ut_2e8704d117": "批次",
   "ut_9e541c6382": "成功",
+  "ut_e35dddb0b4": "失败",
   "ut_ec4c29ca9a": "连接断开",
   "ut_a1e91f6981": "超时",
   "ut_7d4af9fef1": "权限不足",
   "ut_9927a13579": "等待输入",
   "ut_b3d243fdfd": "语法错误",
-  "ut_e56e69b4b9": "已取消",
-  "ut_7964448cce": "未执行",
-  "ut_066bbc55a3": "健康检查失败",
-  "ut_751812a81e": "健康检查无法验证",
-  "ut_8be04c0abc": "健康通过",
-  "ut_99bfd40654": "健康失败",
-  "ut_73c4d4048a": "健康无法验证",
-  "ut_e18ca6b847": "已回滚",
-  "ut_0ff7a4d008": "回滚失败",
-  "ut_3410e4dc5a": "回滚跳过",
+  "ut_66197bd48d": "返回",
   "ut_58851eb751": "执行记录已保留，可以继续完成",
   "ut_e6b33fe91a": "继续任务",
   "ut_5e6e54121d": "恢复默认",
   "ut_9aa0cecb52": "点击重新录入",
   "ut_1f0be4879d": "请按下组合键…",
   "ut_5a1aea8730": "确定",
-  "ut_372675b35c": "读取",
-  "ut_7df4b4478f": "写入",
-  "ut_6f21f82cb2": "执行命令",
+  "ut_a1490afb10": "代理仅支持 http://host:port",
   "ut_ffad1d8b04": "工作目录（可选）",
   "ut_205492caf2": "环境变量（每行 KEY=VALUE）",
   "ut_acce8b3510": "出站代理（可选）",
@@ -2490,11 +1865,11 @@
   "ut_cacce52f6d": "没有可复制的记录",
   "ut_a50d8711f5": "AI Terminal 审计日志",
   "ut_6200fddf68": "本机",
+  "ut_2f5e0aff16": "无输出",
   "ut_f943d2ce6c": "拦截",
   "ut_740618ad3b": "放行",
-  "ut_e02a1e3922": "未执行",
-  "ut_2f5e0aff16": "无输出",
   "ut_311d08fee0": "已执行",
+  "ut_7e1cc53dfe": "未执行",
   "ut_d6834ac586": "复制这条",
   "ut_4a647e404a": "搜索设置项",
   "ut_8ad11edf4e": "已修改",
@@ -2505,16 +1880,13 @@
   "ut_fac7fadb45": "命令超时倍数",
   "ut_48274233a0": "今天",
   "ut_98427f593c": "任务已结束，详见执行记录。",
-  "ut_a1de1eee0e": "验证结果",
-  "ut_34654dc2a6": "期望",
-  "ut_856f5ce828": "实际",
   "ut_9caaf88e9c": "已执行回滚",
   "ut_aee33bbe51": "无自动回滚，建议使用执行前快照",
+  "ut_4e9cdbd7a8": "已回滚",
   "ut_730ed00d8e": "可回滚",
   "ut_4f069ae310": "需人工",
-  "ut_a922d1d4b3": "任务级快照",
-  "ut_d6fce34b07": "已按逆序回滚本次任务的全部变更",
-  "ut_ad70045376": "回滚任务",
+  "ut_209a3ee99a": "回滚中",
+  "ut_8bcebbb092": "回滚",
   "ut_3459fead8a": "安装",
   "ut_ad620f1593": "卸载",
   "ut_0e0e2a9a73": "修改配置",
@@ -2551,6 +1923,8 @@
   "ut_065917e680": "SSH 池连接",
   "ut_4927752a48": "已死连接",
   "ut_46d9b304c4": "磁盘可写",
+  "ut_3779abda15": "是",
+  "ut_e812fd5dbb": "否",
   "ut_2e81ddc87a": "检查时间",
   "ut_234f4f27c8": "崩溃日志为空",
   "ut_d10e283a81": "复制崩溃日志",
@@ -2563,7 +1937,6 @@
   "ut_32142192ac": "已是最新版本",
   "ut_7dc8c0869d": "版本",
   "ut_610ddf67b9": "回滚缓冲行数",
-  "ut_ffb1ba630f": "选中即复制",
   "ut_8a70b91e29": "自动会话日志",
   "ut_050de7d897": "当前使用的模型",
   "ut_626fb86214": "还没有模型。先加一个端点，再往里加模型。",
@@ -2592,13 +1965,7 @@
   "ut_a4b4f07ab5": "允许 AI 联网搜索",
   "ut_704bcb4a34": "后端",
   "ut_2acaddf4df": "一个后端都没启用，等于没开。",
-  "ut_fdb87a921f": "SearXNG 还差实例地址：点它的胶囊补上，否则每次搜索都会跳过它。",
-  "ut_4a24bb1f5c": "收起高级",
-  "ut_b8b2d87880": "高级 · 代理 / 条数 / 并发 / 超时",
   "ut_d40fdc917f": "返回条数",
-  "ut_a698fef8df": "并发后端数",
-  "ut_9efbbcb09d": "单后端超时",
-  "ut_341402f7e9": "仅支持 http://host:port，不支持 SOCKS5/代理账号密码",
   "ut_b00662826d": "还没有规则。",
   "ut_078781c029": "添加规则",
   "ut_19b85efbe5": "所有主机",
@@ -2611,16 +1978,7 @@
   "ut_968538bf30": "输入 DELETE 以确认",
   "ut_3da0e76468": "添加搜索后端",
   "ut_402165c066": "可用的后端都已经加上了。",
-  "ut_73d855601e": "复制获取 Key 的地址 →",
-  "ut_efaae1eeee": "地址需是 http(s)://host:port，例如 http://127.0.0.1:8888",
-  "ut_246737f23c": "SearXNG 实例地址",
-  "ut_c73975e022": "复制部署文档地址 →",
-  "ut_ce0b4d5dcc": "Token（可选）",
-  "ut_e0355c78e9": "移除 SearXNG 后端？地址与 Token 会保留。",
-  "ut_53648e3fea": "移除该后端",
-  "ut_dd676a16c3": "先打开总开关并启用至少一个后端。",
-  "ut_26b5af11a5": "测试",
-  "ut_e4ecd4b6a5": "测试关键词",
+  "ut_fd7c3540b7": "保存并启用",
   "ut_ed57742e6a": "打开完整设置",
   "ut_5208f9bddf": "主机不存在",
   "ut_bc683a74fa": "打开",
@@ -2639,12 +1997,14 @@
   "ut_436d7985a6": "大小",
   "ut_cac0b492e4": "修改时间",
   "ut_125f95f8d1": "上传",
+  "ut_fe22bfe107": "刷新",
   "ut_2b1e2ceb1b": "输入路径",
   "ut_cfd5be4925": "根目录",
   "ut_9dc11a1d64": "正在连接...",
   "ut_98d1c295e4": "空目录",
   "ut_a64c884da9": "无法读取配置文件",
   "ut_91d4c887bb": "未找到配置文件",
+  "ut_8411943202": "导入失败",
   "ut_c4bdcb7bb4": "配置里没有可导入的主机",
   "ut_ee82429005": "解析提示",
   "ut_ffb911cc34": "导入",
@@ -2652,36 +2012,6 @@
   "ut_35660d6755": "需补私钥",
   "ut_94376a7210": "项未导入",
   "ut_793cb65e3d": "已存在",
-  "ut_198e76c5fd": "确认 SSH 主机身份",
-  "ut_d2aa650bdc": "连接",
-  "ut_5ee845a336": "地址",
-  "ut_de79d82cab": "跳板",
-  "ut_cdee6843e5": "算法",
-  "ut_b1ed9d59e4": "新指纹",
-  "ut_d936761284": "已信任指纹",
-  "ut_c0d9026d9c": "最近成功验证",
-  "ut_178f3ded5b": "我已核对，替换密钥",
-  "ut_64bce25031": "我已核对，信任主机",
-  "ut_1192b52124": "读取失败",
-  "ut_caa8f8bdb0": "预览失败",
-  "ut_c9f446bd3b": "撤销主机信任",
-  "ut_fbc5984f25": "确认撤销",
-  "ut_3620af9875": "撤销失败",
-  "ut_1d2137745e": "请先选择要导出的主机",
-  "ut_e69c202b2c": "已生成 known_hosts，可复制或保存",
-  "ut_7245054dcc": "导出 known_hosts",
-  "ut_91f9ab2cce": "导入 OpenSSH known_hosts",
-  "ut_9b9e4ff808": "路由（direct 或 jump[...]）",
-  "ut_6bf445379e": "预览",
-  "ut_59e1b300c6": "导入所选",
-  "ut_3f678a7009": "已保存的信任",
-  "ut_0f30422e35": "导出所选",
-  "ut_2d8e0277c5": "暂无记录",
-  "ut_c9ad63b58a": "已撤销",
-  "ut_8927b84e08": "已信任",
-  "ut_3762d24015": "新增",
-  "ut_626db8cd02": "已存在",
-  "ut_debda28b94": "冲突，跳过",
   "ut_61181b84f1": "主题模式",
   "ut_33bd0353d6": "字号",
   "ut_5fb0f8f4a5": "终端设置",
@@ -2723,15 +2053,16 @@
   "ut_3a1c210c39": "在终端执行这条命令？",
   "ut_a28740df5a": "保存终端输出",
   "ut_8a039d57ca": "等待连接...",
-  "ut_aa865c9773": "项",
-  "ut_75282877a3": "条 · 注入 AI 上下文",
-  "ut_35f3bcac7a": "台已保存",
-  "ut_c32994dbf5": "台",
-  "ut_2cdff50b37": "组",
-  "ut_f7826628c0": "分钟前",
-  "ut_bfa2c2000f": "小时前",
-  "ut_15e2558649": "天前",
-  "ut_e7b73487d7": "字符",
+  "ut_364a8e7d72": "终端",
+  "ut_6b4426c1f7": "AI 模型",
+  "ut_47436bc8ab": "Agent",
+  "ut_ed3461341d": "MCP 服务器",
+  "ut_a6db458718": "联网搜索",
+  "ut_83d66464a0": "内部规范",
+  "ut_dc4a75d976": "通知",
+  "ut_6dbcd29d76": "审计",
+  "ut_2e90894c9a": "仅失败",
+  "ut_ec50bedaa8": "每次都提醒",
   "ut_e39887dfed": "备份原文件失败: {e}。已中止写入，原文件未被修改。",
   "@ut_e39887dfed": {
     "placeholders": {
@@ -3384,7 +2715,7 @@
       }
     }
   },
-  "ut_21239ba62c": "🔒 只读模式已开启，此工具被拒绝执行: `{toolName}`",
+  "ut_21239ba62c": "🔒 只读模式已开启，`{toolName}` 未被执行。变更类、联网类与外部（MCP）工具都不在只读档放行；如需使用请切换权限档，外部服务器工具还需在设置中开启「信任该服务器的工具注解」。",
   "@ut_21239ba62c": {
     "placeholders": {
       "toolName": {
@@ -3756,14 +3087,6 @@
         "type": "Object"
       },
       "byteCount": {
-        "type": "Object"
-      }
-    }
-  },
-  "ut_00cd1c4300": "正在检索知识库: {query}",
-  "@ut_00cd1c4300": {
-    "placeholders": {
-      "query": {
         "type": "Object"
       }
     }
@@ -4385,6 +3708,14 @@
       }
     }
   },
+  "ut_7c5becde1e": "{value} 个工具",
+  "@ut_7c5becde1e": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
   "ut_3d787403e1": "主机组 · {group}",
   "@ut_3d787403e1": {
     "placeholders": {
@@ -4530,18 +3861,22 @@
       }
     }
   },
-  "ut_3330b55acf": "{value} 个资源",
-  "@ut_3330b55acf": {
+  "ut_aa865c9773": "项",
+  "ut_75282877a3": "条 · 注入 AI 上下文",
+  "ut_35f3bcac7a": "台已保存",
+  "ut_c32994dbf5": "台",
+  "ut_2cdff50b37": "组",
+  "ut_f7826628c0": "分钟前",
+  "ut_bfa2c2000f": "小时前",
+  "ut_15e2558649": "天前",
+  "ut_e7b73487d7": "字符",
+  "ut_babe4e8237": "{connected}/{total} 个服务器",
+  "@ut_babe4e8237": {
     "placeholders": {
-      "value": {
+      "connected": {
         "type": "Object"
-      }
-    }
-  },
-  "ut_7c5becde1e": "{value} 个工具",
-  "@ut_7c5becde1e": {
-    "placeholders": {
-      "value": {
+      },
+      "total": {
         "type": "Object"
       }
     }
@@ -4557,14 +3892,6 @@
       }
     }
   },
-  "ut_cf674ef0f8": "{value} 个提示词",
-  "@ut_cf674ef0f8": {
-    "placeholders": {
-      "value": {
-        "type": "Object"
-      }
-    }
-  },
   "ut_e12efa5ddb": "{connected}/{total} 个服务器 · Agent 可用 {tools} 个工具",
   "@ut_e12efa5ddb": {
     "placeholders": {
@@ -4575,6 +3902,757 @@
         "type": "Object"
       },
       "tools": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3330b55acf": "{value} 个资源",
+  "@ut_3330b55acf": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cf674ef0f8": "{value} 个提示词",
+  "@ut_cf674ef0f8": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "agentUiTaskRecord": "任务记录",
+  "agentUiCompleted": "完成",
+  "agentUiFailed": "失败",
+  "agentUiCancelled": "已取消",
+  "agentUiInterrupted": "已中断",
+  "agentUiPlanTitle": "执行清单",
+  "agentUiPlanByAi": "AI 计划",
+  "agentUiPlanWarning": "计划仍有未收尾步骤，请核对是否全部完成",
+  "agentUiConclusion": "结论",
+  "agentUiVerifiedEvidence": "有验证证据",
+  "agentUiAiConclusion": "AI 结论",
+  "agentUiContinueTask": "继续任务",
+  "agentUiOperationCopied": "操作单已复制",
+  "agentUiCopyAnswer": "复制回答",
+  "agentUiCopied": "已复制",
+  "agentUiAnswerCopied": "回答已复制到剪贴板",
+  "agentUiChangesAndRollback": "变更与回滚",
+  "agentUiAuditLog": "审计记录",
+  "agentUiProcessAndEvidence": "过程与证据",
+  "agentUiFullSummary": "完整总结",
+  "agentUiNoEvidence": "没有可展开的执行记录",
+  "agentUiContextHint": "上下文占用；超过 70% 后引擎会开始丢弃最早的消息",
+  "agentUiGoalRunning": "进行中的目标",
+  "agentUiGoalPaused": "已暂停的目标",
+  "agentUiGoalFinished": "已结束的目标",
+  "agentUiGoalEditAction": "编辑目标",
+  "agentUiGoalFinishAction": "结束目标",
+  "agentUiGoalClearAction": "清除记录",
+  "agentUiGoalEditTitle": "编辑目标",
+  "agentUiGoalFinishTitle": "结束这个目标？",
+  "agentUiGoalFinishBody": "目标会被标记为结束，正在运行的任务不受影响。",
+  "agentUiGoalBudgetExhausted": "轮次已用尽",
+  "agentUiThinkingAndExecution": "思考与执行记录",
+  "agentUiLessThanOneSecond": "不足 1s",
+  "agentUiAgentTask": "Agent 任务",
+  "agentUiOpenInTerminal": "在终端查看",
+  "agentUiResume": "恢复",
+  "agentUiPause": "暂停",
+  "agentUiStop": "停止",
+  "agentUiThinking": "思考中",
+  "agentUiExecuting": "执行中",
+  "agentUiWaitingConfirm": "等待确认",
+  "agentUiPaused": "已暂停",
+  "agentUiIdle": "就绪",
+  "agentUiToolCall": "工具调用",
+  "agentUiBlocked": "已拦截",
+  "agentUiNeedsConfirm": "需确认",
+  "agentUiExecutedLabel": "已运行",
+  "agentUiExecutable": "可执行",
+  "agentUiRiskBlocked": "该命令已被安全策略拦截",
+  "agentUiChangeImpact": "变更影响",
+  "agentUiConfirmImpact": "执行前请确认影响",
+  "agentUiNoRollbackSnapshot": "回滚：无自动回滚，建议先快照",
+  "agentUiCancel": "取消",
+  "agentUiConfirmExecute": "确认执行",
+  "agentUiConfirmedLabel": "已确认",
+  "agentUiConfirmedRecord": "执行前已确认",
+  "agentUiResultSuccess": "执行成功",
+  "agentUiLocalFileSection": "本地文件访问",
+  "agentUiLocalFileEnable": "允许 Agent 读写本机文件",
+  "agentUiLocalFileDirs": "授权目录",
+  "agentUiLocalFileAddDir": "添加目录",
+  "agentUiLocalFileRemoveDir": "移除该目录",
+  "agentUiLocalFilePickTitle": "选择允许 Agent 访问的目录",
+  "agentUiLocalFileNoDirs": "还没有授权目录",
+  "agentUiLocalFileBlacklistHint": "密钥与凭据文件（~/.ssh、*.key、*.pem、.env）始终不可访问",
+  "agentUiLocalFileTrashEmpty": "回收区为空",
+  "agentUiLocalFileTrashClear": "清空回收区",
+  "agentUiLocalFileTrashClearRefused": "有路径不在回收区内，已跳过未删除",
+  "agentUiLocalExecAuthTitle": "允许本机目录访问？",
+  "agentUiLocalExecAuthNote": "敏感路径（~/.ssh、.env、密钥等）仍然禁止访问。",
+  "agentUiLocalExecAuthAllow": "允许并继续",
+  "agentUiCommandLabel": "终端命令",
+  "agentUiPendingLabel": "待执行",
+  "agentUiToolDoneLabel": "已调用",
+  "agentUiFailedLabel": "失败",
+  "agentUiProcessFolded": "过程已折叠",
+  "agentUiCollapseProcess": "展开过程",
+  "agentUiExpandProcess": "展开",
+  "agentUiCollapse": "收起",
+  "agentUiExpandText": "展开",
+  "agentUiViewFullOutput": "查看完整输出",
+  "agentUiExpandEach": "逐条",
+  "agentUiPermissionModeTitle": "执行权限",
+  "agentUiPermissionAllowed": "已放行",
+  "agentUiPermissionNotExecuted": "未执行",
+  "agentUiPermFullAutoWarningTitle": "启用全自动模式？",
+  "agentUiPermFullAutoWarningBody": "Agent 将不再逐条确认，直接执行包括删除系统配置、格式化磁盘在内的所有命令。部分操作不可恢复；封网期与敏感文件限制仍会生效，请确认你了解影响范围。",
+  "agentUiPermissionEnable": "启用",
+  "agentUiPermissionModeUsage": "用法：/permission <只读|询问|自动|全自动>",
+  "agentUiCacheHit": "缓存命中 {percent}%",
+  "@agentUiCacheHit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiChangesCount": "{n} 项变更",
+  "@agentUiChangesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCallsCount": "{n} 条命令",
+  "@agentUiCommandCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCount": "{n} 条命令",
+  "@agentUiCommandCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiCommandCountOne": "1 条命令",
+  "agentUiContextUsed": "上下文 {percent}%",
+  "@agentUiContextUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExitCode": "退出码 {n}",
+  "@agentUiExitCode": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiExpandAll": "展开全部 {n} 项",
+  "@agentUiExpandAll": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailedCommands": "{n} 条命令失败",
+  "@agentUiFailedCommands": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureCount": "{n} 失败",
+  "@agentUiFailureCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiFailureHintCancelled": "执行已取消。可以重新发起本步。",
+  "agentUiFailureHintDisconnected": "连接已断开。建议先重连服务器，再重试本步。",
+  "agentUiFailureHintInteractivePrompt": "命令在等待输入。建议改用非交互参数（如 -y / --batch）后重试。",
+  "agentUiFailureHintPermissionDenied": "权限不足。建议使用 sudo 重试，或更换有权限的用户。",
+  "agentUiFailureHintSyntaxError": "命令语法错误，未执行。建议修正命令后重试。",
+  "agentUiFailureHintTimeout": "执行超时。建议延长超时，或把命令拆小后重试。",
+  "agentUiFailureHintUnknown": "执行失败。建议查看输出后修正并重试。",
+  "agentUiFailureLabelCancelled": "已取消",
+  "agentUiFailureLabelDisconnected": "连接已断开",
+  "agentUiFailureLabelInteractivePrompt": "等待输入",
+  "agentUiFailureLabelPermissionDenied": "权限不足",
+  "agentUiFailureLabelSyntaxError": "命令语法错误",
+  "agentUiFailureLabelTimeout": "执行超时",
+  "agentUiGoalRounds": "轮次 {used}/{max}",
+  "@agentUiGoalRounds": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiGoalRoundsLeft": "剩 {n} 轮",
+  "@agentUiGoalRoundsLeft": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiItemsCount": "{n} 项",
+  "@agentUiItemsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalExecAuthCreateLine": "该目录不存在，允许后将创建。\n",
+  "agentUiLocalExecAuthGrant": "允许后会开启本地文件访问并授权该目录。",
+  "agentUiLocalExecAuthHead": "Agent 需要在本机目录执行命令：\n{path}\n\n",
+  "@agentUiLocalExecAuthHead": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthReason": "原因：{reason}\n\n",
+  "@agentUiLocalExecAuthReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalExecAuthorized": "已授权本机目录：{path}",
+  "@agentUiLocalExecAuthorized": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearBody": "清空会永久删除这 {count} 项副本（约 {size}）。之后 {records} 条改动记录将无法再还原（记录本身保留，只是捞不回文件）。",
+  "@agentUiLocalFileTrashClearBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      },
+      "records": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashClearFailed": "{n} 项删除失败（可能被其它程序占用）",
+  "@agentUiLocalFileTrashClearFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLocalFileTrashCleared": "已清空回收区：删除 {count} 项，释放约 {size}",
+  "@agentUiLocalFileTrashCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLocalFileTrashLabel": "回收区：{count} 项 · 约 {size}",
+  "@agentUiLocalFileTrashLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiLogCount": "{n} 条系统日志",
+  "@agentUiLogCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiLogCountOne": "1 条系统日志",
+  "agentUiMoreActions": "还有 {n} 条",
+  "@agentUiMoreActions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreChanges": "还有 {n} 项变更，详见审计记录",
+  "@agentUiMoreChanges": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreOutputLines": "还有 {n} 行",
+  "@agentUiMoreOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiMoreSteps": "更早 {n} 步",
+  "@agentUiMoreSteps": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiOutputLines": "{n} 行",
+  "@agentUiOutputLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPermDescAsk": "修改类与高危命令都先询问你",
+  "agentUiPermDescAuto": "普通修改自动执行；覆盖、批量、高危与不可还原的操作仍会询问",
+  "agentUiPermDescFullAuto": "高危命令也自动执行；封网期与敏感文件限制仍生效",
+  "agentUiPermDescReadOnly": "只允许本地只读操作；联网、外部工具与变更操作都会被拒绝",
+  "agentUiPermLabelAsk": "询问",
+  "agentUiPermLabelAuto": "自动",
+  "agentUiPermLabelFullAuto": "全自动",
+  "agentUiPermLabelReadOnly": "只读",
+  "agentUiPermissionModeCurrent": "当前权限模式：{mode}",
+  "@agentUiPermissionModeCurrent": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPermissionModeSwitched": "已切换到「{mode}」：{desc}",
+  "@agentUiPermissionModeSwitched": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "desc": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiPhaseCancel": "已取消",
+  "agentUiPhaseExec": "执行命令",
+  "agentUiPhaseFail": "执行失败",
+  "agentUiPhasePause": "已暂停",
+  "agentUiPhaseResume": "继续执行",
+  "agentUiPhaseSummarize": "整理结论",
+  "agentUiPhaseThink": "思考中",
+  "agentUiPhaseTool": "执行工具",
+  "agentUiPhaseUnderstand": "理解需求",
+  "agentUiPhaseVerify": "验证结果",
+  "agentUiPhaseWaitChoice": "等待选择",
+  "agentUiPhaseWaitConfirm": "等待确认",
+  "agentUiPlanDone": "{n} 完成",
+  "@agentUiPlanDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanFailed": "{n} 失败",
+  "@agentUiPlanFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanInProgress": "{n} 进行中",
+  "@agentUiPlanInProgress": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanItems": "{n} 项",
+  "@agentUiPlanItems": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanPending": "{n} 待处理",
+  "@agentUiPlanPending": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanProgress": "计划 {done}/{total}",
+  "@agentUiPlanProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiPlanSkipped": "{n} 跳过",
+  "@agentUiPlanSkipped": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiProgressLines": "{n} 条",
+  "@agentUiProgressLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiRiskPrefix": "风险：{reason}",
+  "@agentUiRiskPrefix": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRollbackPrefix": "回滚：{command}",
+  "@agentUiRollbackPrefix": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiRoundsCount": "{n} 轮",
+  "@agentUiRoundsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStep": "第 {n} 步",
+  "@agentUiStep": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiStepsCount": "{n} 步",
+  "@agentUiStepsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiSuccessCount": "{n} 成功",
+  "@agentUiSuccessCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCount": "{n} 条推理",
+  "@agentUiThoughtCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiThoughtCountOne": "1 条推理",
+  "agentUiTokPerSec": "{n} tok/s",
+  "@agentUiTokPerSec": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTokensCount": "{estimated}{value} tok",
+  "@agentUiTokensCount": {
+    "placeholders": {
+      "estimated": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUiToolCallsCount": "已调用工具 {n} 次",
+  "@agentUiToolCallsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTruncated": "已截断",
+  "agentUiTruncatedChars": "已截断 {n} 字符",
+  "@agentUiTruncatedChars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agentUiTurnLabel": "第 {n} 轮",
+  "@agentUiTurnLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ut_fdb87a921f": "SearXNG 还差实例地址：点它的胶囊补上，否则每次搜索都会跳过它。",
+  "ut_ce0b4d5dcc": "Token（可选）",
+  "ut_341402f7e9": "仅支持 http://host:port，不支持 SOCKS5/代理账号密码",
+  "ut_dd676a16c3": "先打开总开关并启用至少一个后端。",
+  "ut_adb6e13bd8": "公共实例（含 searx.be）通常禁用 format=json，只回 HTML，必须自建：docker run -d -p 8080:8080 searxng/searxng，并在 settings.yml 启用 search.formats: [html, json]。",
+  "ut_9efbbcb09d": "单后端超时",
+  "ut_efaae1eeee": "地址需是 http(s)://host:port，例如 http://127.0.0.1:8888",
+  "ut_73d855601e": "复制获取 Key 的地址 →",
+  "ut_c73975e022": "复制部署文档地址 →",
+  "ut_a698fef8df": "并发后端数",
+  "ut_4a24bb1f5c": "收起高级",
+  "ut_26b5af11a5": "测试",
+  "ut_e4ecd4b6a5": "测试关键词",
+  "ut_e0355c78e9": "移除 SearXNG 后端？地址与 Token 会保留。",
+  "ut_53648e3fea": "移除该后端",
+  "ut_b8b2d87880": "高级 · 代理 / 条数 / 并发 / 超时",
+  "compactNotice": "已压缩 {absorbed} 条消息：只读区 {pinnedLines} 条、进展摘要 {progressKb} kB（{mode}）。原文仍在会话记录中。",
+  "@compactNotice": {
+    "placeholders": {
+      "absorbed": {
+        "type": "int"
+      },
+      "pinnedLines": {
+        "type": "int"
+      },
+      "progressKb": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "connErrHostKey": "主机密钥未通过验证（你拒绝了该密钥，或服务器密钥与已记录的不一致）",
+  "@aiBaseUrlReplacedByPreset": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "monitorCpuScopeProcess": "仅本应用进程",
+  "aiBaseUrlReplacedByPreset": "Base URL 已替换为预设地址，原为 {url}",
+  "ut_71894cd635": "主机画像",
+  "ut_f3bf0272eb": "托管作业",
+  "ut_df58feb710": "定时 Runbook",
+  "ut_f1f92af8d5": "重新加载",
+  "ut_884a375253": "服务",
+  "ut_33f20843ef": "主机未连接：请先打开该主机终端",
+  "ut_78a0d3a24e": "新建定时任务",
+  "ut_9f881921f9": "主机",
+  "ut_1698ffade9": "SSH 主机信任",
+  "ut_93c9f56b25": "撤销",
+  "ut_7fb0a253e3": "系统/服务/端口/计划任务基线",
+  "ut_5e4d438ef3": "后台长任务的状态与日志",
+  "ut_64ac809ab1": "按计划自动跑巡检/备份",
+  "ut_2d488b187f": "命令执行预检",
+  "ut_1c175d2f4a": "任务",
+  "ut_b46cab599a": "还没有主机画像",
+  "ut_134973ebfd": "已过期",
+  "ut_563cd7ec20": "端口",
+  "ut_074b0931a5": "监听",
+  "ut_ebda8c9900": "采集于",
+  "ut_47cc9a8705": "查看详情",
+  "ut_a9f7a5149e": "变更历史",
+  "ut_9245848a82": "暂无变更记录",
+  "ut_661edfd81c": "已刷新作业状态",
+  "ut_0a64bf2d38": "作业日志",
+  "ut_87becba0af": "（暂无日志输出）",
+  "ut_8562ef3a1e": "取消作业",
+  "ut_c2e5670156": "终止作业",
+  "ut_390df88cee": "主机未连接：无法取消作业",
+  "ut_2a31fb16a8": "作业已取消",
+  "ut_9a40928475": "还没有托管作业",
+  "ut_965708927c": "日志",
+  "ut_fc6d2f3a29": "删除定时任务",
+  "ut_f4c19e9815": "Runbook 已被删除，无法执行",
+  "ut_1bd346b26b": "确认执行写操作",
+  "ut_1c249f4c9a": "执行历史",
+  "ut_ff16b4c33b": "还没有执行记录",
+  "ut_d78131edbd": "已通知",
+  "ut_cb1f75f59a": "未通知",
+  "ut_d0034f4258": "新建",
+  "ut_838ef59d56": "还没有定时任务",
+  "ut_26040b5c96": "把巡检/备份/证书检查用的 Runbook 配成定时任务，结果会写入历史并可按通知配置推送。",
+  "ut_ba0956d20c": "（Runbook 已删除）",
+  "ut_ab2711367a": "权限",
+  "ut_fd0988901c": "通知",
+  "ut_3312043df3": "补跑",
+  "ut_36f88774b3": "下次",
+  "ut_3a3a4d592f": "上次",
+  "ut_f40b2430ab": "立即运行",
+  "ut_cbd826d163": "历史",
+  "ut_6952f6e5a4": "请选择一个 Runbook",
+  "ut_9ab42e2529": "至少选择一台主机",
+  "ut_b2fe6f7a9e": "cron 无效",
+  "ut_3f5a93607f": "间隔必须是正整数分钟",
+  "ut_9d4f6fdfb0": "变量未填写",
+  "ut_a148becb70": "编辑定时任务",
+  "ut_97bcb5edc7": "Runbook",
+  "ut_f9e827c6cf": "目标主机",
+  "ut_19d7abda14": "本机",
+  "ut_ae6381f294": "频率类型",
+  "ut_dfadef72f0": "固定间隔",
+  "ut_43645681ca": "cron 表达式",
+  "ut_1042ea181c": "cron（分 时 日 月 周）",
+  "ut_2f948fbda4": "例：0 3 * * * 每天 03:00；*/30 * * * * 每 30 分钟",
+  "ut_4b165846be": "间隔（分钟）",
+  "ut_3d4898c619": "执行权限",
+  "ut_3d3a22c534": "写入前询问（推荐）",
+  "ut_c69a19cc73": "自动执行",
+  "ut_d588018ed9": "全自动（高风险）",
+  "ut_d51782befd": "结果通知",
+  "ut_48c0c25c00": "通过已配置的 webhook 推送执行结果",
+  "ut_a49a050621": "错过补跑",
+  "ut_5e965d151e": "App 未运行错过执行时，启动后补跑一次；关闭则跳过并留痕",
+  "ut_d3ec9b4490": "变量",
+  "ut_6a39e026e9": "还没有打开的连接",
+  "ut_3d5864d6e9": "连接一台服务器开始使用",
+  "ut_309cdb5e14": "任务快照已过期或不存在",
+  "ut_1c278d9899": "该任务已回滚",
+  "ut_92a2898894": "该任务没有可回滚的变更",
+  "ut_9f6f46a4a2": "确认回滚整个任务",
+  "ut_238d33b8d5": "回滚会修改目标环境并写入审计记录；标记为黄色的项没有自动回滚依据。",
+  "ut_a3428ae447": "任务已完全回滚",
+  "ut_a8aa4581df": "回滚完成（有未恢复项）",
+  "ut_c2e28d77b0": "未恢复项需要人工处理，系统不会把它们标记为已回滚。",
+  "ut_803cafa663": "全量重建",
+  "ut_af4b5666da": "增量",
+  "ut_0a87e4824a": "⚠️ 本任务修改了目标环境，但还没有通过 verify 的独立验证证据",
+  "ut_8e3172209a": "未独立验证（模型已声明）",
+  "ut_bf0e8189e4": "未验证：有变更但没有验证证据",
+  "ut_bfee486cf0": "content 或 content_b64 不能为空：write 模式会清空文件。多行内容请写在同一行并用 \\n 表示换行。",
+  "ut_430546dc76": "确认超时（10 分钟无响应），已自动拒绝",
+  "ut_75d3f1f281": "用户拒绝执行该操作",
+  "ut_a6fe70cb89": "预检不可用",
+  "ut_f628f3c4cc": "预检通过",
+  "ut_c731f07501": "预检失败",
+  "ut_5738af3f81": "变更计划",
+  "ut_52cadc88a0": "影响面",
+  "ut_6d7e40afc6": "文件",
+  "ut_dd0a242773": "影响面为路径推断，未与主机画像核对",
+  "ut_6128b8d4d7": "改动",
+  "ut_b97b0029ad": "（无内容差异）",
+  "ut_a5590b09d7": "验证",
+  "ut_d9a3c5a4be": "预检命令",
+  "ut_eb12d8ec49": "健康门",
+  "ut_2e8704d117": "批次",
+  "ut_7964448cce": "未执行",
+  "ut_066bbc55a3": "健康检查失败",
+  "ut_751812a81e": "健康检查无法验证",
+  "ut_8be04c0abc": "健康通过",
+  "ut_99bfd40654": "健康失败",
+  "ut_73c4d4048a": "健康无法验证",
+  "ut_e18ca6b847": "已回滚",
+  "ut_0ff7a4d008": "回滚失败",
+  "ut_3410e4dc5a": "回滚跳过",
+  "ut_372675b35c": "读取",
+  "ut_7df4b4478f": "写入",
+  "ut_6f21f82cb2": "执行命令",
+  "ut_e02a1e3922": "未执行",
+  "ut_a1de1eee0e": "验证结果",
+  "ut_34654dc2a6": "期望",
+  "ut_856f5ce828": "实际",
+  "ut_a922d1d4b3": "任务级快照",
+  "ut_d6fce34b07": "已按逆序回滚本次任务的全部变更",
+  "ut_ad70045376": "回滚任务",
+  "ut_ffb1ba630f": "选中即复制",
+  "ut_198e76c5fd": "确认 SSH 主机身份",
+  "ut_d2aa650bdc": "连接",
+  "ut_5ee845a336": "地址",
+  "ut_de79d82cab": "跳板",
+  "ut_cdee6843e5": "算法",
+  "ut_b1ed9d59e4": "新指纹",
+  "ut_d936761284": "已信任指纹",
+  "ut_c0d9026d9c": "最近成功验证",
+  "ut_178f3ded5b": "我已核对，替换密钥",
+  "ut_64bce25031": "我已核对，信任主机",
+  "ut_1192b52124": "读取失败",
+  "ut_caa8f8bdb0": "预览失败",
+  "ut_c9f446bd3b": "撤销主机信任",
+  "ut_fbc5984f25": "确认撤销",
+  "ut_3620af9875": "撤销失败",
+  "ut_1d2137745e": "请先选择要导出的主机",
+  "ut_e69c202b2c": "已生成 known_hosts，可复制或保存",
+  "ut_7245054dcc": "导出 known_hosts",
+  "ut_91f9ab2cce": "导入 OpenSSH known_hosts",
+  "ut_9b9e4ff808": "路由（direct 或 jump[...]）",
+  "ut_6bf445379e": "预览",
+  "ut_59e1b300c6": "导入所选",
+  "ut_3f678a7009": "已保存的信任",
+  "ut_0f30422e35": "导出所选",
+  "ut_2d8e0277c5": "暂无记录",
+  "ut_c9ad63b58a": "已撤销",
+  "ut_8927b84e08": "已信任",
+  "ut_3762d24015": "新增",
+  "ut_626db8cd02": "已存在",
+  "ut_debda28b94": "冲突，跳过",
+  "ut_00cd1c4300": "正在检索知识库: {query}",
+  "@ut_00cd1c4300": {
+    "placeholders": {
+      "query": {
         "type": "Object"
       }
     }
