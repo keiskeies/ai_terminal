@@ -131,10 +131,11 @@ void main() {
       });
     });
 
-    // 这组用例描述的是「heredoc 多行参数」的期望行为，但 ToolArgsParser
-    // 至今没有实现 `<<MARKER` 解析（分支只提交了测试）。保留为规格并跳过，
-    // 避免 CI 长期飘红 —— 红着没人看，等于没有信号。
-    group('heredoc 多行值', skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值', () {
+    // heredoc 多行值：`content: <<EOF` … `EOF`
+    //
+    // 存在的理由：AI 写多行配置/脚本时，一行的 `\n` 转义既难读又易错
+    // （真机上写出过 12 字节的半截文件）。heredoc 让正文原样落地。
+    group('heredoc 多行值', () {
       test('基本 heredoc 解析', () {
         final result = ToolArgsParser.parse('''
   content: <<EOF

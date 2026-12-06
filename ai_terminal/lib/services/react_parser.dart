@@ -439,31 +439,37 @@ class ReActParser {
       final tlTrim = tl.trim();
       // 遇到新的 ReAct 关键词行 → 停止收集
       // （'工具:' 不在此列，因为它是 tool 动作的必填字段）
-      if (tlTrim.startsWith('思考:') ||
-          tlTrim.startsWith('思考：') ||
-          tlTrim.startsWith('动作:') ||
-          tlTrim.startsWith('动作：') ||
-          tlTrim.startsWith('命令:') ||
-          tlTrim.startsWith('命令：') ||
-          tlTrim.startsWith('选项:') ||
-          tlTrim.startsWith('选项：') ||
-          tlTrim.startsWith('观测:') ||
-          tlTrim.startsWith('观测：')) {
+      if (_isReactKeyword(tlTrim)) {
         break;
       }
       if (tlTrim.startsWith('工具:') || tlTrim.startsWith('工具：')) {
         toolName = _protocolValue(tlTrim);
       } else if (tlTrim.startsWith('参数:') || tlTrim.startsWith('参数：')) {
-        // 收集参数：参数: 行本身 + 后续所有缩进行（多行 key:value 格式）
+        // 收集参数：参数: 行本身 + 后续缩进行（多行 key:value 格式）。
+        //
+        // heredoc（`content: <<EOF`）打开后**不再看缩进**：正文行可以顶格写
+        // （`#!/bin/bash`、`}` 这类），一直收到 MARKER 行为止。只看缩进会把
+        // 顶格的正文行当成参数块结束，写出半截文件。
         final argsBuffer = StringBuffer()
           ..writeln(_protocolValue(tlTrim, includeRestOfLine: true) ?? '');
-        // 收集后续缩进行（2 空格或 Tab 开头）
+        var heredocMarker = _heredocMarkerOf(argsBuffer.toString());
         for (var k = j + 1; k < lines.length; k++) {
           final pl = lines[k];
+          if (heredocMarker != null) {
+            // 未闭合就遇到顶格的 ReAct 指令 → 止损：模型忘了写结束标记，
+            // 不能把后续"思考:/动作:"当文件正文吞进去。
+            final flushLeft = !pl.startsWith(' ') && !pl.startsWith('\t');
+            if (flushLeft && _isReactKeyword(pl.trim())) break;
+            argsBuffer.writeln(pl);
+            if (pl.trim() == heredocMarker) heredocMarker = null;
+            continue;
+          }
           if (pl.isEmpty) continue;
           // 缩进行：以空格或 Tab 开头且非空
           if (pl.startsWith(' ') || pl.startsWith('\t')) {
             argsBuffer.writeln(pl);
+            // 这一行可能又开了下一个 heredoc（file_patch 的 old/new 都用）
+            heredocMarker = _heredocMarkerOf(pl);
           } else {
             break;
           }
@@ -485,4 +491,23 @@ class ReActParser {
     }
     return (toolName, toolArgs);
   }
+
+  /// ReAct 协议关键词行（思考/动作/命令/选项/观测）
+  static bool _isReactKeyword(String t) =>
+      t.startsWith('思考:') ||
+      t.startsWith('思考：') ||
+      t.startsWith('动作:') ||
+      t.startsWith('动作：') ||
+      t.startsWith('命令:') ||
+      t.startsWith('命令：') ||
+      t.startsWith('选项:') ||
+      t.startsWith('选项：') ||
+      t.startsWith('观测:') ||
+      t.startsWith('观测：');
+
+  /// 从一行里取 heredoc 起始标记（`key: <<EOF` → `EOF`），没有则 null
+  static String? _heredocMarkerOf(String line) => RegExp(
+          r':\s*<<-?\s*([A-Za-z_][A-Za-z0-9_]*)\s*$')
+      .firstMatch(line)
+      ?.group(1);
 }

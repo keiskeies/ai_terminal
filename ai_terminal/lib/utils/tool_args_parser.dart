@@ -13,7 +13,11 @@
 /// - 缩进用 2 空格或 Tab 均可
 /// - 值是第一个冒号后的整行（trim 后），支持路径含空格
 /// - **含无冒号的非空行时整块判为不可解析**（模型把值写成跨行正文的形状，
-///   逐行跳过后会静默丢内容）；返回 null 让 engine 记 warn，工具因缺必填参数报错
+///   逐行跳过后会静默丢内容）；返回 null 让 engine 记 warn，工具因缺必填参数报错。
+///   例外见下条 heredoc。
+/// - 支持 `key: <<MARKER` … `MARKER` 的 heredoc 形式承载多行值：内容行原样
+///   保留（不做转义、不转 bool/int），并去掉公共缩进。用过 heredoc 的块里，
+///   无冒号行按噪音跳过 —— 边界由 MARKER 给出，不再依赖"每行都有冒号"。
 /// - "true"/"false" 自动转 bool
 /// - 纯数字自动转 int
 /// - hostIds/exclude 字段含逗号时转 List<String>
@@ -45,9 +49,21 @@ class ToolArgsParser {
     final lines = trimmed.split('\n');
     bool hasAny = false;
 
-    for (final rawLine in lines) {
+    // 用过 heredoc 的块放宽"每行必须有冒号"：边界由 MARKER 给出，
+    // 结束标记之后的残行（如模型把 `new:` 写跨行）按噪音跳过。
+    // 没用 heredoc 时仍严格 return null —— 那种情况下无冒号行就是
+    // "值写跨了行"的信号，跳过会静默写出半截文件。
+    final hasHeredoc = lines.any(_heredocLine.hasMatch);
+
+    var i = 0;
+    while (i < lines.length) {
+      final rawLine = lines[i];
+
       // 跳过空行
-      if (rawLine.trim().isEmpty) continue;
+      if (rawLine.trim().isEmpty) {
+        i++;
+        continue;
+      }
 
       // 去掉行首缩进（2 空格或 Tab 均可）
       final line = rawLine.replaceFirst(RegExp(r'^\s*'), '');
@@ -55,6 +71,10 @@ class ToolArgsParser {
       // 找第一个冒号（值可能含冒号，如路径 C:\path 或 time 12:00）
       final colonIdx = line.indexOf(':');
       if (colonIdx < 0) {
+        if (hasHeredoc) {
+          i++;
+          continue;
+        }
         // 没有冒号的非空行 = 模型把值写跨了行（典型是 content 的多行正文）。
         // 静默跳过会丢掉后半段内容却仍报成功，实测真机上写出过 12 字节的半截文件
         // （三行中文/emoji 只剩第一行）。整个参数块判为不可解析，让工具拿到空参数、
@@ -65,15 +85,64 @@ class ToolArgsParser {
       final key = line.substring(0, colonIdx).trim();
       final rawValue = line.substring(colonIdx + 1).trim();
 
-      if (key.isEmpty) continue;
+      if (key.isEmpty) {
+        i++;
+        continue;
+      }
+
+      // heredoc：`key: <<MARKER`
+      final opener = _heredocOpener.firstMatch(rawValue);
+      if (opener != null) {
+        final marker = opener.group(1)!;
+        final collected = <String>[];
+        i++;
+        while (i < lines.length) {
+          if (lines[i].trim() == marker) {
+            i++;
+            break;
+          }
+          collected.add(lines[i]);
+          i++;
+        }
+        // 未闭合时把剩余行全部收下，不返回 null：走到这里说明模型确实在写
+        // 文件正文，给半截内容比让模型整块重来更实用；引擎侧还会在
+        // ReAct 关键词行（思考:/动作:）处提前止损，不会把后续指令吞进来。
+        result[key] = _dedent(collected);
+        hasAny = true;
+        continue;
+      }
 
       // 值类型转换
       final value = _convertValue(key, rawValue);
       result[key] = value;
       hasAny = true;
+      i++;
     }
 
     return hasAny ? result : null;
+  }
+
+  /// 值形如 `<<MARKER` / `<<-MARKER`（允许 `<<` 后有空格）。作用在**值**上。
+  static final RegExp _heredocOpener =
+      RegExp(r'^<<-?\s*([A-Za-z_][A-Za-z0-9_]*)$');
+
+  /// 整行是否在开 heredoc（用于"本块用过 heredoc 吗"的预扫描）。
+  static final RegExp _heredocLine =
+      RegExp(r':\s*<<-?\s*[A-Za-z_][A-Za-z0-9_]*\s*$');
+
+  /// 去掉公共缩进，保留相对缩进；空行保持为空行（不参与缩进计算）。
+  static String _dedent(List<String> lines) {
+    var minIndent = -1;
+    for (final l in lines) {
+      if (l.trim().isEmpty) continue;
+      final stripped = l.replaceFirst(RegExp(r'^\s*'), '');
+      final indent = l.length - stripped.length;
+      if (minIndent < 0 || indent < minIndent) minIndent = indent;
+    }
+    if (minIndent <= 0) return lines.join('\n');
+    return lines
+        .map((l) => l.trim().isEmpty ? '' : l.substring(minIndent))
+        .join('\n');
   }
 
   /// 值类型转换（内部使用，工具实现请用 getString/getStringList/getBool/getInt）

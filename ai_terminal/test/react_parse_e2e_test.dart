@@ -443,7 +443,7 @@ nginx -t
       expect(result.$2!['content'],
           'server {\n  listen 80;\n  server_name example.com;\n  location / {\n    proxy_pass http://127.0.0.1:8080;\n  }\n}');
       expect(result.$2!['mode'], 'write');
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
 
     test('E2E-9: file_patch heredoc old + 单行 new → parseToolAction', () {
       // old 用 heredoc（多行），new 用单行值
@@ -471,7 +471,7 @@ nginx -t
       expect(result.$2!['old'], 'server {\n  listen 80;\n}');
       expect(result.$2!['new'], 'server {');
       // new 是单行值，只取第一行（单行 key:value 不收集后续缩进行）
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
 
     test('E2E-10: file_patch heredoc old + heredoc new（含空行）', () {
       // old 和 new 都用 heredoc，且 content 中含空行
@@ -499,7 +499,7 @@ nginx -t
       // 空行必须保留
       expect(result.$2!['old'], '# old config\n\ndebug=true');
       expect(result.$2!['new'], '# new config\n\ndebug=false');
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
 
     test('E2E-11: heredoc 内容行不缩进时不被截断', () {
       // heredoc 语法允许内容行不缩进，parseToolAction 必须正确收集
@@ -522,7 +522,7 @@ world
       // heredoc 内容行不缩进时不应被截断
       expect(result.$2!['content'], 'hello\nworld');
       expect(result.$2!['mode'], 'write');
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
 
     test('E2E-12: heredoc 内容为 "true"/"false"/纯数字时保持 String 类型', () {
       // heredoc 内容是文本，不应被 _convertValue 转成 bool/int
@@ -541,7 +541,7 @@ EOF''';
       expect(result.$2!['content'], isA<String>(),
           reason: 'heredoc 内容 "true" 应保持 String，不应转成 bool');
       expect(result.$2!['content'], 'true');
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
 
     test('E2E-13: heredoc 未闭合时遇到 ReAct 关键词行 → 提前止损', () {
       // AI 忘记闭合 heredoc，后续 `思考:` 行不应被当作文件内容
@@ -562,7 +562,7 @@ EOF''';
       // content 只应包含 'hello'，不应包含 '思考: 下一步应该做什么'
       expect(result.$2!['content'], 'hello');
       expect(result.$2!['content'], isNot(contains('思考')));
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
 
     test('E2E-14: 参数行本身含 heredoc 启动', () {
       // AI 把参数写在 `参数:` 同一行（如 `参数: content: <<EOF`）
@@ -579,7 +579,7 @@ EOF''';
       expect(result.$1, 'file_write');
       expect(result.$2, isNotNull);
       expect(result.$2!['content'], 'hello');
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
 
     test('E2E-15: heredoc 内容含缩进的 ReAct 关键词行（正常闭合）', () {
       // 文件内容中包含 `思考:` 行，但缩进且 heredoc 正常闭合
@@ -601,6 +601,6 @@ EOF''';
       // 缩进的 ReAct 关键词行是文件内容，不应被误判为 heredoc 未闭合
       expect(result.$2!['content'], '思考: 这是文件内容\n动作: 也是内容');
       expect(result.$2!['mode'], 'write');
-    }, skip: '待实现：ToolArgsParser 尚未支持 <<MARKER 多行值');
+    });
   });
 }
