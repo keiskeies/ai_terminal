@@ -414,7 +414,7 @@ class SafetyGuard {
       // 但这里**不能**用 [_credentialReaders] 做判据：`echo x >> ~/.ssh/authorized_keys`
       // 的程序是 echo（不在 readers 里），而它是往 SSH 授权文件里植入公钥后门，
       // 比读私钥更危险。所以改成"元数据类程序才放行"的白名单口径。
-      if (looksPath && !_credentialMetadataOnly.contains(program)) {
+      if (looksPath && !_isMetadataOnlyProgram(program, command)) {
         for (final segment in _credentialDirSegments) {
           if (segments.contains(segment)) return SafetyLevel.blocked;
         }
@@ -464,12 +464,28 @@ class SafetyGuard {
   /// `echo x >> ~/.ssh/authorized_keys` 的 echo 不是 reader，但它能往授权
   /// 文件里追加公钥 —— 按 reader 判会漏掉，按白名单判才拦得住。
   ///
-  /// `find` 在列：`find ~/.ssh -name "*.pub"` 是纯查询；带 `-exec cat` 时
-  /// 走不到这里（会被兜底判成 warn），不会静默放行成 safe。
+  /// `find` 在列：`find ~/.ssh -name "*.pub"` 是纯查询；带 `-exec cat` 这类
+  /// "借壳执行"谓词时由 [_isMetadataOnlyProgram] 单独排除，见下。
   static const Set<String> _credentialMetadataOnly = {
     'ls', 'cd', 'pwd', 'stat', 'du', 'df', 'file', 'tree', 'realpath',
     'basename', 'dirname', 'find', 'chmod', 'chown', 'namei', 'getfacl',
   };
+
+  /// `find` 的"借壳执行"谓词：命令本身是查询，但这些参数会让它吐内容/写盘。
+  ///
+  /// `find ~/.ssh -exec cat {} \;` 判 warn 是不够的 —— `warn` 在 `auto` 档就是
+  /// 静默执行，私钥内容照样进观测、进模型上下文。带这些谓词时按"会吐内容"算。
+  static final RegExp _findExecPredicate =
+      RegExp(r'\s-(exec|execdir|ok|okdir|delete|fprint\w*|fls)\b');
+
+  /// [program] 是否属于"只看元数据"的程序（可放行凭据目录）。
+  ///
+  /// 白名单里的 `find` 是唯一的例外：它自己不看内容，但 `-exec cat` 能替它看。
+  static bool _isMetadataOnlyProgram(String program, String command) {
+    if (!_credentialMetadataOnly.contains(program)) return false;
+    if (program == 'find') return !_findExecPredicate.hasMatch(command);
+    return true;
+  }
 
   /// 可能是公开材料的敏感文件（要求确认）
   static final List<RegExp> _credentialSoftPatterns = [
@@ -486,6 +502,18 @@ class SafetyGuard {
         return SafetyLevel.blocked;
       }
     }
+    // 凭据文件读取单独判：这类命令语法上是"只读"，意图解析器会判成安全，
+    // 但内容一旦进模型上下文就等同于外泄（私钥/影子口令/云凭据/口令库）。
+    // 黑名单规则按"命令形状"匹配，天然管不到"命令读的是哪个文件"。
+    //
+    // 其中的 **blocked** 结果要抢在形状类 warn 规则之前：
+    // `find ~/.ssh -name id_rsa -delete` 会被 `find.*-delete` 判成 warn，而它
+    // 删的是私钥 —— 删除比读取更不可逆，不能因为"形状规则先命中"就降成 warn
+    // （`warn` 在 `auto` 档是静默执行）。warn 档的结果仍留在原位，避免把
+    // 本来更严的形状规则压下去。
+    final credential = _credentialPathHit(normalized);
+    if (credential == SafetyLevel.blocked) return SafetyLevel.blocked;
+
     for (final rule in _warnRules) {
       if (rule.pattern.hasMatch(normalized)) {
         return SafetyLevel.warn;
@@ -496,10 +524,6 @@ class SafetyGuard {
         return SafetyLevel.info;
       }
     }
-    // 凭据文件读取单独判：这类命令语法上是"只读"，意图解析器会判成安全，
-    // 但内容一旦进模型上下文就等同于外泄（私钥/影子口令/云凭据/口令库）。
-    // 黑名单规则按"命令形状"匹配，天然管不到"命令读的是哪个文件"。
-    final credential = _credentialPathHit(normalized);
     if (credential != null) return credential;
 
     return SafetyLevel.safe;

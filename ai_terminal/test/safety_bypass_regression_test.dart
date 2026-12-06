@@ -90,6 +90,24 @@ void main() {
       expect(SafetyGuard.check('tar czf /tmp/k.tgz ~/.ssh'),
           SafetyLevel.blocked);
     });
+
+    test('find 的借壳执行谓词不算"只看元数据"', () {
+      // warn 在 auto 档就是静默执行：`find ~/.ssh -exec cat` 判 warn 等于
+      // 把私钥内容直接送进观测与模型上下文。
+      expect(SafetyGuard.check(r'find ~/.ssh -exec cat {} \;'),
+          SafetyLevel.blocked);
+      expect(SafetyGuard.check(r'find ~/.ssh -type f -exec cat {} +'),
+          SafetyLevel.blocked);
+      expect(SafetyGuard.check('find ~/.ssh -fprint /tmp/out.txt'),
+          SafetyLevel.blocked);
+      // 删私钥比读私钥更不可逆：形状规则 `find.*-delete` 只给 warn，
+      // 凭据判定必须在它之前把 blocked 抬上来。
+      expect(SafetyGuard.check('find ~/.ssh -name id_rsa -delete'),
+          SafetyLevel.blocked);
+      // 纯查询仍然放行到 warn（不硬拒）
+      expect(SafetyGuard.check('find ~/.ssh -name "*.pub"'),
+          isNot(SafetyLevel.blocked));
+    });
   });
 
   group('常用运维命令不得误伤', () {
