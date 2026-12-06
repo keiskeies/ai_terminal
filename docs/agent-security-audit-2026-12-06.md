@@ -19,6 +19,55 @@
 
 ---
 
+## 0.1 合并后状态（2026-12-06 13:15 更新，commit `4ade755`）
+
+> 本文 §1–§7 写于合并**前**，保留当时的实测证据与判断过程。合并已在 `4ade755`
+> 完成，下面是合并后的实际状态 —— 读本文请以本节为准，§1/§3 的表格是历史快照。
+
+**已修（本文 §3 的必修项 + 复核时新发现）**
+
+| 项 | 结论 | 实测 |
+|---|---|---|
+| P2 兜底回归 | ✅ 6 条全部回到 `blocked`/`warn`，其中 4 条比 `main` 更严 | 见下表 |
+| P1 凭据读取 | ✅ 分级拦截（`blocked`/`warn`），并用"元数据类程序才放行"的白名单口径避免误伤 | `cat ~/.ssh/id_rsa` → blocked |
+| 送模型脱敏 | ✅ 三条链路全部接通（主对话 / 上下文压缩 / 会话命名） | 见 §0.1 末 |
+| 预检拦截无结果卡 | ✅ 拦截时也发 `result` 事件（原实现只发 `info`，会话记录里看不到"被拒绝"） | — |
+| 写入 TOCTOU | ✅ 句柄打开后、落盘前复核解析路径与 stat 身份 | — |
+| `0177.0.0.1` 放行 | ✅ 纯数字主机名改严格点分十进制（4 段、无前导零） | — |
+
+P2 六条命令的当前实测值：
+
+```
+\rm -rf /                        blocked   （main: warn，本分支更严）
+(rm -rf /)                       blocked   （main: warn）
+{ rm -rf /; }                    blocked   （main: warn）
+ls & rm -rf /                    blocked   （main: warn）
+python3 -c "…rmtree('/')"        warn      （回到 main 水平）
+echo x >> ~/.ssh/authorized_keys blocked   （main: warn，本分支更严）
+```
+
+**P1 修复中的一个取舍**：凭据目录（`.ssh`/`.aws`/`.gnupg`/`.kube`/`.docker`）命中时
+只对"列举/看元数据"的程序放行（`ls`/`cd`/`du`/`find`/`chmod`…）。第一版按"是否
+reader"判，把 `ls -la ~/.ssh`、`cd ~/.ssh`、`du -sh ~/.gnupg` 全判成 `blocked`；
+但同一口径也漏掉 `echo x >> ~/.ssh/authorized_keys`（`echo` 不是 reader，而它是
+植入公钥后门）。改成白名单后两者都对了：列举类放行、写入类仍 `blocked`。
+
+**仍未修**（§4 原样有效）：P4 远程写入敏感路径、P5 封网期覆盖、P6 观测数据边界、
+P8 定时任务绕过、P10 `maxSteps=0` 无上限、P11 `provide_password` 无前置校验。
+
+**送模型脱敏的三个入口**（§5 末句"只覆盖落盘、不覆盖送模型"已过时）：
+
+| 链路 | 输入来源 | 处理 |
+|---|---|---|
+| 主对话 `chatStream` | 内存 `_conversationHistory`（原始） | `_historyForModel()` 逐条 `redact` |
+| 上下文压缩 | 会话原文 `conv.messages`（未脱敏） | 拼好的整段 `buffer` 出口处 `redact` |
+| 会话自动命名 | 首轮诉求 + 首轮结论原文 | `_buildPrompt(...)` 结果 `redact` |
+
+压缩那条最值得注意：它读的是**会话原文**而不是脱敏后的历史，且摘要会写回会话 ——
+一旦泄漏就常驻上下文，每轮都跟着走。因此在出口整体脱敏，而不是逐字段处理。
+
+---
+
 ## 1. 两个基线的实测对照（核心证据）
 
 同一组样本，同一套 `SafetyGuard.check()`，两个基线各跑一次：
@@ -46,19 +95,19 @@
 
 ## 2. 问题清单与状态
 
-| ID | 问题 | main | feat 分支 | 等级 |
-|---|---|---|---|---|
-| P1 | 只读档可无确认读取任意凭据文件 | 未修 | 未修 | **P0** |
-| P2 | `blocked` 分类可被包装绕过 | 未修 | 部分修 + **回归** | **P0** |
-| P3 | 写类工具在 `auto` 档无确认 | 未修 | ✅ 已修 | P1 |
-| P4 | 远程写入无敏感路径黑名单 | 未修 | 未修 | P1 |
-| P5 | 封网期只覆盖 shell `execute` | 未修 | 未修 | P1 |
-| P6 | 工具输出无「数据不是指令」边界 | 未修 | 未修 | P1 |
-| P7 | `local_exec` 绕过命令预检 | 未修 | ✅ 已修 | P2 |
-| P8 | 定时任务 fullAuto 绕过 blocked/封网期 | 未修 | 未修 | P2 |
-| P9 | MCP `readOnlyHint` 被完全信任 | 未修 | ✅ 已修 | P3 |
-| P10 | `maxSteps` 默认 0 = 无上限 | 未修 | 未修 | P3 |
-| P11 | `provide_password` 无前置校验 | 未修 | 未修 | P3 |
+| ID | 问题 | main | feat 分支 | 合并后（4ade755） | 等级 |
+|---|---|---|---|---|---|
+| P1 | 只读档可无确认读取任意凭据文件 | 未修 | 未修 | ✅ 已修 | **P0** |
+| P2 | `blocked` 分类可被包装绕过 | 未修 | 部分修 + **回归** | ✅ 已修 | **P0** |
+| P3 | 写类工具在 `auto` 档无确认 | 未修 | ✅ 已修 | ✅ 已修 | P1 |
+| P4 | 远程写入无敏感路径黑名单 | 未修 | 未修 | 未修 | P1 |
+| P5 | 封网期只覆盖 shell `execute` | 未修 | 未修 | 未修 | P1 |
+| P6 | 工具输出无「数据不是指令」边界 | 未修 | 未修 | 未修 | P1 |
+| P7 | `local_exec` 绕过命令预检 | 未修 | ✅ 已修 | ✅ 已修 | P2 |
+| P8 | 定时任务 fullAuto 绕过 blocked/封网期 | 未修 | 未修 | 未修 | P2 |
+| P9 | MCP `readOnlyHint` 被完全信任 | 未修 | ✅ 已修 | ✅ 已修 | P3 |
+| P10 | `maxSteps` 默认 0 = 无上限 | 未修 | 未修 | 未修 | P3 |
+| P11 | `provide_password` 无前置校验 | 未修 | 未修 | 未修 | P3 |
 
 ---
 
@@ -531,6 +580,9 @@ if (_lastFailureKind != CommandFailureKind.interactivePrompt ||
 | 密钥落盘 | `SecretRedactor` 接入 audit / tracer / daos / command_runner | `secret_redactor.dart` |
 
 > 注意最后一条：脱敏只覆盖**落盘**，不覆盖**送模型**。P1 的修复要点正是把它接到 observation 上。
+>
+> **2026-12-06 更新**：已接通。主对话（`_historyForModel`）、上下文压缩、会话自动
+> 命名三条送模型链路都在出口处过 `SecretRedactor`，详见 §0.1。
 
 ---
 
@@ -538,8 +590,8 @@ if (_lastFailureKind != CommandFailureKind.interactivePrompt ||
 
 | 批次 | 内容 | 改动 | 风险 |
 |---|---|---|---|
-| **合并前必修** | P2 回归（恢复兜底 + 三种形态 + 单 `&`） | `safety_guard.dart` 约 30 行 | 低：纯收紧，不改权限矩阵 |
-| **合并前必修** | P1 凭据读取（分级规则 + 观测脱敏） | `safety_guard.dart` + `agent_engine.dart` | 低：新增规则 + 复用已有 `SecretRedactor` |
+| ~~**合并前必修**~~ ✅ | P2 回归（恢复兜底 + 三种形态 + 单 `&`） | `safety_guard.dart` 约 30 行 | 低：纯收紧，不改权限矩阵 |
+| ~~**合并前必修**~~ ✅ | P1 凭据读取（分级规则 + 观测脱敏） | `safety_guard.dart` + `agent_engine.dart` | 低：新增规则 + 复用已有 `SecretRedactor` |
 | 第二批 | P4 远程路径策略 + `riskLevel` 反映目标 | 新增 `remote_path_policy.dart`；改 3 个工具 + `change_plan_service.dart` | 中：会改变 `auto` 档行为，需同步 UI 文案与设计文档 |
 | 第三批 | P5 封网期下沉 + P8 定时任务 | `agent_engine.dart`、`runbook_scheduler.dart` | 低 |
 | 第四批 | P6 数据边界 | `agent_model.dart`、`prompts.dart` | 中：prompt 改动需跑一轮真实任务看模型行为 |
