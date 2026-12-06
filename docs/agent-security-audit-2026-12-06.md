@@ -55,6 +55,27 @@ reader"判，把 `ls -la ~/.ssh`、`cd ~/.ssh`、`du -sh ~/.gnupg` 全判成 `bl
 **仍未修**（§4 原样有效）：P4 远程写入敏感路径、P5 封网期覆盖、P6 观测数据边界、
 P8 定时任务绕过、P10 `maxSteps=0` 无上限、P11 `provide_password` 无前置校验。
 
+**已知残余缺口（本次明确不修，留待评估）**
+
+```
+find ~/.ssh -type f | xargs cat      warn   ← auto 档会静默执行
+ls ~/.ssh | xargs cat                warn
+```
+
+管道把前一段的输出变成后一段的参数，拆成子命令后两段各自看着无害：`find ~/.ssh`
+是查询（元数据类放行）、`xargs cat` 没有路径 token（判不出指向凭据）。要拦住它
+需要跨段数据流分析（前段产出路径 → 后段消费路径），成本远高于收益。`find` 自带的
+`-exec` 已单独收紧，这条管道形态是剩下的口子。
+
+**§0.1 之外的实现细节**（review 时踩过的两个坑，避免下次重犯）：
+
+1. 凭据目录判定不能用"是否 reader"做判据 —— `echo x >> ~/.ssh/authorized_keys`
+   的 `echo` 不是 reader，但它是植入公钥后门。必须用"元数据类程序才放行"的白名单。
+2. 凭据判定产出的 `blocked` 必须抢在形状类 `warn` 规则之前 —— 否则
+   `find ~/.ssh -name id_rsa -delete` 会被 `find.*-delete` 判成 warn，而 auto 档
+   warn 就是静默执行。
+
+
 **送模型脱敏的三个入口**（§5 末句"只覆盖落盘、不覆盖送模型"已过时）：
 
 | 链路 | 输入来源 | 处理 |
