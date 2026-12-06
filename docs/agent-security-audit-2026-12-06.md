@@ -57,6 +57,20 @@ reader"判，把 `ls -la ~/.ssh`、`cd ~/.ssh`、`du -sh ~/.gnupg` 全判成 `bl
 
 **仍未修**：无。§4 的六项（P4/P5/P6/P8/P10/P11）已全部落地，见 §0.2。
 
+**落地后的复核修正（2026-12-06 23:00）**
+
+六项落地后做了一次针对性复核，发现三处需要回退/收紧，已修：
+
+| 问题 | 后果 | 修法 |
+|---|---|---|
+| heredoc 未闭合时把剩余行全收成正文 | `mode: append` 被写进文件、`mode` 参数消失（追加退化成覆盖） | 未闭合 → 整块 `return null` |
+| "本块用过 heredoc"就放宽无冒号行 | `old` 用 heredoc、`new` 跨行时，`new` 后半段被静默丢弃，patch 写坏文件 | 去掉整块放宽；主循环的无冒号行一律报错 |
+| `_lastCommandFailureKind` 未随任务归零 | 上一轮用户取消了密码输入，新任务第一轮又能弹框 | `_resetTransientState` 里清空；多机 `hostResults` 的 `interactivePrompt` 补记（否则多机 sudo 被误拒） |
+
+另有一处**复核误判已更正**：曾认为观测的边界标记进了持久化，实际观测消息只存在于
+内存 `_conversationHistory`（引擎不写 `Conversation.messages`，UI 的观测卡片走
+`AgentEvent`），用户看不到标记。P6 的 `format()` / `formatForModel()` 分工是对的。
+
 **已知残余缺口（本次明确不修，留待评估）**
 
 ```
@@ -125,11 +139,28 @@ ls ~/.ssh | xargs cat                warn
 一行 `Password:`、用户贴的配置片段）就能弹密码框 —— 而密码一进凭据库，之后
 每次 sudo 都自动应答。
 
+条件 ② 的状态必须随任务归零（`_resetTransientState` 里清 `_lastCommandFailureKind`）：
+留着上一任务的 `interactivePrompt`，新任务第一轮就能弹框 —— 用户刚在上一轮取消
+了密码输入，下一轮又被问一次，很容易以为"这次真的需要"。
+多机工具（`exec_on` / `exec_batch`）的失败不经过 `_runCommandWithSafety`，
+所以 `_executeTool` 从逐台结果的 `failureKind` 里补记，否则多机 sudo 场景下
+准入判定永远不成立（误伤）。
+
 **顺带补齐的 heredoc**：`ToolArgsParser` 原来不支持 `key: <<MARKER`，分支只提交了
 测试没实现（9 个用例长期 skip）。本次实现：内容原样保留、公共缩进自动去掉、
 `true`/纯数字不转类型。`ReActParser.parseToolAction` 同步改为「heredoc 打开后
 不看缩进」，否则顶格的正文行（`#!/bin/bash`、`}`）会被当成参数块结束。
-未闭合时引擎在顶格的 ReAct 关键词行止损，不把后续指令吞成文件内容。
+
+heredoc 的两条失败路径都**判整块不可解析**，不返回半截结果：
+
+- **未闭合**。曾经"把剩余行全收成正文"，实测 `content: <<EOF` 漏写结束标记时，
+  后面的 `mode: append` 被写进目标文件、`mode` 参数本身消失（追加退化成覆盖）。
+- **同块另一个 key 的值写跨行**。曾经按"本块用过 heredoc"放宽无冒号行，
+  实测 `old` 用 heredoc、`new` 写成缩进跨行时，`new` 的后半段被静默丢弃，
+  patch 拿残缺的 `new` 去替换 —— 文件改坏但工具报成功。
+
+heredoc 正文不会走到主循环（已在内层收集循环里整段取走），所以主循环里的
+无冒号行只可能是"另一个 key 的值跨了行"，一律报错让模型重写。
 
 **残余缺口（明确不修）**：`find ~/.ssh -type f | xargs cat` 仍是 `warn`。
 管道把前段输出变成后段参数，拆开后两段各自看着无害；要拦需要跨段数据流分析，

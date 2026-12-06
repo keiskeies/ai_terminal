@@ -457,9 +457,7 @@ nginx -t
     listen 80;
   }
   OLD_EOF
-  new: server {
-    listen 8080;
-  }''';
+  new: listen 8080;''';
 
       final lines = response.split('\n');
       final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
@@ -469,8 +467,32 @@ nginx -t
       expect(result.$2, isNotNull);
       expect(result.$2!['path'], '/etc/nginx/nginx.conf');
       expect(result.$2!['old'], 'server {\n  listen 80;\n}');
-      expect(result.$2!['new'], 'server {');
-      // new 是单行值，只取第一行（单行 key:value 不收集后续缩进行）
+      expect(result.$2!['new'], 'listen 8080;');
+    });
+
+    test('E2E-9b: new 写成跨行 → 参数块判不可解析（不截断）', () {
+      // 历史实现会在这里返回 new='server {'，把后半段静默丢掉，
+      // patch 用残缺的 new 去替换 —— 文件被改坏但工具报成功。
+      const response = '''动作: tool
+工具: file_patch
+参数:
+  path: /etc/nginx/nginx.conf
+  old: <<OLD_EOF
+  server {
+    listen 80;
+  }
+  OLD_EOF
+  new: server {
+    listen 8080;
+  }''';
+
+      final lines = response.split('\n');
+      final actionLineIdx = lines.indexWhere((l) => l.trim().startsWith('动作:'));
+      final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
+
+      expect(result.$1, 'file_patch');
+      expect(result.$2, isNull,
+          reason: 'new 的后续行会被丢弃，不能当成功返回半截值');
     });
 
     test('E2E-10: file_patch heredoc old + heredoc new（含空行）', () {
@@ -558,10 +580,10 @@ EOF''';
       final result = AgentEngine.parseToolAction(lines, actionLineIdx + 1);
 
       expect(result.$1, 'file_write');
-      expect(result.$2, isNotNull);
-      // content 只应包含 'hello'，不应包含 '思考: 下一步应该做什么'
-      expect(result.$2!['content'], 'hello');
-      expect(result.$2!['content'], isNot(contains('思考')));
+      // 止损仍然生效（`思考:` 没被吞成文件正文），但未闭合的 heredoc 本身就是
+      // 一次失败的调用：半截内容比"整块重来"更容易写出坏文件，所以判不可解析。
+      expect(result.$2, isNull,
+          reason: '未闭合 heredoc 不应当成功返回，哪怕是止损后的半截内容');
     });
 
     test('E2E-14: 参数行本身含 heredoc 启动', () {

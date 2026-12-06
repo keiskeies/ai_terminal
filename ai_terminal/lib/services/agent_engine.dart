@@ -1137,6 +1137,10 @@ class AgentEngine {
     _connFailBudget = _maxConnFailRetries; // 放宽只针对"本次任务途中重连过"，新任务归零
     _currentExecutor = null;
     _lastCommandEventId = '';
+    // P11：`provide_password` 的准入状态必须随任务归零。留着上一任务的
+    // interactivePrompt，新任务第一轮就能弹密码框 —— 用户刚在上一轮取消了
+    // 密码输入，下一轮又被问一次，很容易以为"这次真的需要"。
+    _lastCommandFailureKind = null;
     _currentTask = null;
     _taskStartTime = null;
     _currentStepCount = 0;
@@ -5275,6 +5279,20 @@ class AgentEngine {
       // UI 就会永远停在“思考中”，点停止看起来完全没反应。
       if (!stillCurrent() || !active()) return false;
 
+      // P11：多机工具（exec_on / exec_batch）的失败不经过 _runCommandWithSafety，
+      // 所以 `_lastCommandFailureKind` 一直是 null —— 多机 sudo 场景下模型要密码
+      // 会被准入判定无条件拒绝，用户只能去主机设置里手填。
+      // 这里从逐台结果里补记：只有**真的**有主机卡在交互式密码提示才置位，
+      // 仍然不接受"模型自己说需要密码"。
+      if (!result.success) {
+        final hosts = result.hostResults;
+        if (hosts != null &&
+            hosts.values.any((h) =>
+                h.failureKind == CommandFailureKind.interactivePrompt.name)) {
+          _lastCommandFailureKind = CommandFailureKind.interactivePrompt.name;
+        }
+      }
+
       // 构造观测反馈给 AI
       // 注意：观测里的 command 用多行格式展示参数，避免 AI 从观测里学到 JSON 格式
       final observation = _appendPlanSyncHint(ReActObservation(
@@ -6766,6 +6784,18 @@ $hostList
     }
     return null;
   }
+
+  /// P11 准入状态（测试用）：新任务必须归零，否则上一轮的
+  /// interactivePrompt 会让新任务第一轮就能弹密码框。
+  @visibleForTesting
+  String? get lastCommandFailureKindForTest => _lastCommandFailureKind;
+
+  @visibleForTesting
+  set lastCommandFailureKindForTest(String? value) =>
+      _lastCommandFailureKind = value;
+
+  @visibleForTesting
+  String? providePasswordDenialForTest() => _providePasswordDenial();
 
   /// 判断命令是否调用了 sudo（委托 PromptBuilder）
   bool _isSudoCommand(String command) => PromptBuilder.isSudoCommand(command);

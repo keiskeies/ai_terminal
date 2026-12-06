@@ -251,18 +251,43 @@ void main() {
         expect(result!['content'], 'hello');
       });
 
-      test('heredoc 内容行恰好等于 marker 时不提前结束', () {
-        // 内容行 "EOF " (末尾有空格) trim 后等于 "EOF"，会被当作结束标记
-        // 这是正确行为 — marker 行前后空白会被 trim
+      test('结束标记之后的残行不能被静默跳过', () {
+        // 曾经的实现是"块里用过 heredoc 就放宽无冒号行"，结果是 old 用
+        // heredoc、new 写成跨行时，new 的后半段被静默丢弃 —— patch 会把
+        // 文件改坏却不报错。现在一律判不可解析，让模型重写。
         final result = ToolArgsParser.parse('''
   content: <<EOF
   hello
   EOF
   world
 ''');
-        expect(result, isNotNull);
-        // "world" 行不缩进，不是 heredoc 内容也不是 key:value，被跳过
-        expect(result!['content'], 'hello');
+        expect(result, isNull);
+      });
+
+      test('old 用 heredoc、new 写成跨行 → 整块不可解析（不截断）', () {
+        final result = ToolArgsParser.parse('''
+  path: /etc/nginx/nginx.conf
+  old: <<EOF
+  listen 80;
+  EOF
+  new: listen 8080;
+    server_name new.com;
+''');
+        expect(result, isNull,
+            reason: 'new 的第二行会被丢弃，绝不能当成功返回');
+      });
+
+      test('heredoc 未闭合 → 整块不可解析（不吞后续参数）', () {
+        // 曾经的实现把剩余行全收成正文：`mode: append` 会变成文件内容，
+        // 而 mode 参数消失（追加退化成覆盖）。这是数据损坏，不是降级。
+        final result = ToolArgsParser.parse('''
+  path: /tmp/x
+  content: <<EOF
+  #!/bin/bash
+  echo hi
+  mode: append
+''');
+        expect(result, isNull);
       });
     });
   });

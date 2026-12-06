@@ -14,10 +14,12 @@
 /// - 值是第一个冒号后的整行（trim 后），支持路径含空格
 /// - **含无冒号的非空行时整块判为不可解析**（模型把值写成跨行正文的形状，
 ///   逐行跳过后会静默丢内容）；返回 null 让 engine 记 warn，工具因缺必填参数报错。
-///   例外见下条 heredoc。
 /// - 支持 `key: <<MARKER` … `MARKER` 的 heredoc 形式承载多行值：内容行原样
-///   保留（不做转义、不转 bool/int），并去掉公共缩进。用过 heredoc 的块里，
-///   无冒号行按噪音跳过 —— 边界由 MARKER 给出，不再依赖"每行都有冒号"。
+///   保留（不做转义、不转 bool/int），并去掉公共缩进。
+/// - **heredoc 未闭合时整块判为不可解析**。不能"把剩余行当正文"：那会把
+///   后续的 `key: value` 吞成文件内容，同时那个参数静默消失（实测
+///   `content: <<EOF` 漏写结束标记时，`mode: append` 被写进文件且 mode 丢失，
+///   追加变成覆盖）。宁可让模型重写一次。
 /// - "true"/"false" 自动转 bool
 /// - 纯数字自动转 int
 /// - hostIds/exclude 字段含逗号时转 List<String>
@@ -49,12 +51,6 @@ class ToolArgsParser {
     final lines = trimmed.split('\n');
     bool hasAny = false;
 
-    // 用过 heredoc 的块放宽"每行必须有冒号"：边界由 MARKER 给出，
-    // 结束标记之后的残行（如模型把 `new:` 写跨行）按噪音跳过。
-    // 没用 heredoc 时仍严格 return null —— 那种情况下无冒号行就是
-    // "值写跨了行"的信号，跳过会静默写出半截文件。
-    final hasHeredoc = lines.any(_heredocLine.hasMatch);
-
     var i = 0;
     while (i < lines.length) {
       final rawLine = lines[i];
@@ -71,14 +67,15 @@ class ToolArgsParser {
       // 找第一个冒号（值可能含冒号，如路径 C:\path 或 time 12:00）
       final colonIdx = line.indexOf(':');
       if (colonIdx < 0) {
-        if (hasHeredoc) {
-          i++;
-          continue;
-        }
         // 没有冒号的非空行 = 模型把值写跨了行（典型是 content 的多行正文）。
         // 静默跳过会丢掉后半段内容却仍报成功，实测真机上写出过 12 字节的半截文件
         // （三行中文/emoji 只剩第一行）。整个参数块判为不可解析，让工具拿到空参数、
-        // 由必填校验抛出明确错误，模型才会改写成一行的 \n 转义形式。
+        // 由必填校验抛出明确错误，模型才会改写成一行的 \n 转义形式或 heredoc。
+        //
+        // heredoc 正文不会被走到这里 —— 它已在上面的收集循环里被整段取走。
+        // 所以这里的无冒号行只可能是"另一个 key 的值写跨了行"，必须报错：
+        // 曾经按"块里用过 heredoc"放宽过，结果是 old 用 heredoc、new 写成
+        // 跨行时，new 的后半段被静默丢弃，patch 把文件改坏。
         return null;
       }
 
@@ -95,18 +92,24 @@ class ToolArgsParser {
       if (opener != null) {
         final marker = opener.group(1)!;
         final collected = <String>[];
+        var closed = false;
         i++;
         while (i < lines.length) {
           if (lines[i].trim() == marker) {
+            closed = true;
             i++;
             break;
           }
           collected.add(lines[i]);
           i++;
         }
-        // 未闭合时把剩余行全部收下，不返回 null：走到这里说明模型确实在写
-        // 文件正文，给半截内容比让模型整块重来更实用；引擎侧还会在
-        // ReAct 关键词行（思考:/动作:）处提前止损，不会把后续指令吞进来。
+        if (!closed) {
+          // 未闭合不能"收下剩余行当正文"：模型漏写结束标记时，后面的
+          // `key: value` 会一起变成文件内容，且该参数静默丢失 —— 实测
+          // `content: <<EOF` 漏写标记时 `mode: append` 被写进目标文件，
+          // mode 本身消失，追加退化成覆盖。整块判为不可解析，让模型重写。
+          return null;
+        }
         result[key] = _dedent(collected);
         hasAny = true;
         continue;
@@ -125,10 +128,6 @@ class ToolArgsParser {
   /// 值形如 `<<MARKER` / `<<-MARKER`（允许 `<<` 后有空格）。作用在**值**上。
   static final RegExp _heredocOpener =
       RegExp(r'^<<-?\s*([A-Za-z_][A-Za-z0-9_]*)$');
-
-  /// 整行是否在开 heredoc（用于"本块用过 heredoc 吗"的预扫描）。
-  static final RegExp _heredocLine =
-      RegExp(r':\s*<<-?\s*[A-Za-z_][A-Za-z0-9_]*\s*$');
 
   /// 去掉公共缩进，保留相对缩进；空行保持为空行（不参与缩进计算）。
   static String _dedent(List<String> lines) {
