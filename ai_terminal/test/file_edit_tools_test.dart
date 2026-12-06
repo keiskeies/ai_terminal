@@ -163,6 +163,8 @@ void main() {
         '/root/.ssh/id_ed25519',
         '/home/deploy/.ssh/id_rsa.bak', // 私钥改了名也是私钥
         '/etc/shadow',
+        '/etc/gshadow',
+        '/etc/passwd',
         '/etc/crontab',
         '/etc/cron.d/backdoor',
         '/etc/systemd/system/evil.service',
@@ -170,9 +172,33 @@ void main() {
         '/etc/ld.so.preload',
         '/etc/ssh/sshd_config',
         '/var/spool/cron/root',
+        '/etc/rc.local',
+        '/etc/rc.d/rc.local',
+        '/private/etc/sudoers', // macOS 的 /etc 是 /private/etc 的软链
+        '/private/etc/ssh/sshd_config',
       ]) {
         final err = await remoteWriteError(path);
         expect(err, contains('拒绝'), reason: path);
+      }
+    });
+
+    test('W-14c: 同名的备份/数据文件不得误伤（只认规范路径）', () async {
+      // 按文件名全局拦会把这些一起拒掉，但它们不是生效配置 ——
+      // 改了既提不了权，也不会在重启后生效。
+      for (final path in [
+        '/home/deploy/data/passwd',
+        '/opt/backup/shadow',
+        '/srv/archive/gshadow',
+        '/home/deploy/export/crontab',
+        '/opt/backup/sshd_config',
+        '/srv/notes/rc.local',
+        '/home/deploy/backup/ld.so.preload',
+        '/etc/passwd.bak',
+        '/opt/app/passwd.csv',
+      ]) {
+        final err = await remoteWriteError(path);
+        expect(err, isNot(contains('拒绝')), reason: path);
+        expect(err, contains('SSH 连接未建立'), reason: path);
       }
     });
 

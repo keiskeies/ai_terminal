@@ -463,18 +463,44 @@ String? _normalizedRemotePath(String path) {
 /// 刻意**不**拦的：`/etc/nginx`、`/etc/my.cnf` 这类业务配置（部署常态），
 /// `.ssh/config`（配 Host 别名）、`.bashrc`（加 alias）。拦了它们只会让用户
 /// 学会无脑放行，反而降低整体防护效果。
-const Set<String> _remoteWriteDeniedNames = {
+///
+/// 命中方式分三类，各自有各自的理由：
+/// - 文件名（[_remoteWriteDeniedBasenames]）：路径无法穷举
+/// - 规范绝对路径（[_remoteWriteDeniedPaths]）：只有生效位置才有害
+/// - 目录前缀（[_remoteWriteDeniedDirs]）：目录内任意文件都生效
+///
+/// 它可能出现在任何用户的 `.ssh` 下，路径无法穷举（还可能是 `AuthorizedKeysFile`
+/// 指到的别处），所以只能按名字认。其余系统文件都改成按规范路径认，见
+/// [_remoteWriteDeniedPaths]。
+const Set<String> _remoteWriteDeniedBasenames = {
   'authorized_keys',
   'authorized_keys2',
-  'sudoers',
-  'shadow',
-  'gshadow',
-  'passwd',
-  'ld.so.preload',
-  'rc.local',
-  'crontab',
-  'sshd_config',
 };
+
+/// 按**规范绝对路径**拦的系统文件。
+///
+/// 之前这些是按文件名全局拦的，于是 `~/data/passwd`、`/opt/backup/shadow`、
+/// `/srv/notes/crontab` 这类备份或数据文件也被拒 —— 它们不是生效配置，改一行
+/// 提不了权。误伤比漏拦更伤防护：用户被拦几次就会无脑放行，真正的拦截也就失效了。
+const Set<String> _remoteWriteDeniedPaths = {
+  '/etc/sudoers',
+  '/etc/shadow',
+  '/etc/gshadow',
+  '/etc/passwd',
+  '/etc/ld.so.preload',
+  '/etc/crontab',
+  '/etc/ssh/sshd_config',
+  '/etc/rc.local',
+  '/etc/rc.d/rc.local',
+  '/etc/init.d/rc.local',
+};
+
+/// macOS 的 `/etc` 是指向 `/private/etc` 的符号链接，而这里不解析符号链接。
+/// 两种写法都认，否则整套系统文件黑名单在 macOS 上会被绕开。
+String _withoutPrivatePrefix(String path) =>
+    (path == '/private' || path.startsWith('/private/'))
+        ? path.substring('/private'.length)
+        : path;
 
 /// 命中即拒绝的目录段（形如 `/etc/sudoers.d/`）
 const List<String> _remoteWriteDeniedDirs = [
@@ -516,7 +542,11 @@ String? _remoteWriteDenial(String normalizedPath,
   final withSlash =
       normalizedPath.endsWith('/') ? normalizedPath : '$normalizedPath/';
 
-  if (_remoteWriteDeniedNames.contains(name)) {
+  if (_remoteWriteDeniedBasenames.contains(name)) {
+    return '拒绝写入敏感系统文件：$normalizedPath\n'
+        '该文件被改一行即可获得登录权或提权，Agent 不代写。如需修改请在终端中自行操作。';
+  }
+  if (_remoteWriteDeniedPaths.contains(_withoutPrivatePrefix(normalizedPath))) {
     return '拒绝写入敏感系统文件：$normalizedPath\n'
         '该文件被改一行即可获得登录权或提权，Agent 不代写。如需修改请在终端中自行操作。';
   }

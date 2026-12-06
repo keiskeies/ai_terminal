@@ -118,15 +118,26 @@ ls ~/.ssh | xargs cat                warn
 | P10 | `AgentEngine.hardMaxSteps = 500`，`maxSteps=0` 映射到硬顶；触顶时单独提示 | 保留"用户不设限"语义，但引擎有绝对出口 |
 | P11 | `AgentTool.sudoPasswordPrecondition` + 引擎侧 `_providePasswordDenial()` | 两个条件同时成立才放行（见下） |
 
-**P4 的边界选择**。拦：`authorized_keys*`、`sudoers`、`shadow`/`gshadow`/`passwd`、
-`ld.so.preload`、`rc.local`、`crontab`、`sshd_config`、`.ssh/id_*`，以及
-`/etc/sudoers.d/`、`/etc/pam.d/`、`/etc/cron.*`、`/etc/systemd/system/`、
-`/etc/profile.d/`、`/etc/ld.so.conf.d/`、`/var/spool/cron/`。
-不拦：`/etc/nginx`、`/etc/hosts`、`.ssh/config`、`.bashrc` —— 拦了只会让用户
-学会无脑放行。上传类工具的 `remote` 是**目录**，额外拦 `.ssh`（文件名不可控，
-可能落成 `authorized_keys`）。
+**P4 的边界选择**。命中方式分三类：
 
-两条误伤边界（收紧过一次）：
+- **按文件名**：只有 `authorized_keys` / `authorized_keys2`。它可能出现在任何
+  用户的 `.ssh` 下（还可能被 `AuthorizedKeysFile` 指到别处），路径无法穷举。
+- **按规范绝对路径**：`/etc/sudoers`、`/etc/shadow`、`/etc/gshadow`、`/etc/passwd`、
+  `/etc/ld.so.preload`、`/etc/crontab`、`/etc/ssh/sshd_config`、`/etc/rc.local`、
+  `/etc/rc.d/rc.local`、`/etc/init.d/rc.local`。只有生效位置才有害。
+- **按目录前缀**：`/etc/sudoers.d/`、`/etc/pam.d/`、`/etc/cron.*`、
+  `/etc/systemd/system/`、`/etc/systemd/user/`、`/etc/profile.d/`、
+  `/etc/ld.so.conf.d/`、`/etc/ssh/sshd_config.d/`、`/var/spool/cron/`。
+  目录内任意文件都会生效，文件名无所谓。
+
+另有 `.ssh/id_*`（私钥，正则命中）。不拦：`/etc/nginx`、`/etc/hosts`、
+`.ssh/config`、`.bashrc` —— 拦了只会让用户学会无脑放行。上传类工具的 `remote`
+是**目录**，额外拦 `.ssh`（文件名不可控，可能落成 `authorized_keys`）。
+
+macOS 的 `/etc` 是 `/private/etc` 的符号链接，而这里不解析符号链接，所以比对前
+先剥掉 `/private` 前缀 —— 否则整套系统文件黑名单在 macOS 上会被绕开。
+
+三处误伤边界（收紧过两轮）：
 
 - **`.pub` 放行**。公钥覆写没有安全后果（最坏是登不上，重传即可），
   `.ssh/id_rsa.pub` 不该被当成私钥拦。`.pub.bak` 仍拦 —— 可能是私钥改了名。
@@ -135,6 +146,9 @@ ls ~/.ssh | xargs cat                warn
   生效配置。实现上不能拿 `p.split` 的结果拼回路径 —— 它会把根 `/` 也算一段，
   拼出 `///etc/...`，导致 `startsWith` 永远不成立（这版实现踩过，整组目录
   黑名单静默失效，靠 W-13 抓到）。
+- **系统文件只认规范路径**。`passwd`/`shadow`/`gshadow`/`crontab`/`sshd_config`
+  等原先按文件名全局拦，于是 `~/data/passwd`、`/opt/backup/shadow` 这类备份
+  也被拒。它们不是生效配置，改一行提不了权；误伤只会训练用户无脑放行。
 
 **P5 为什么不能复用现成字段**：
 
