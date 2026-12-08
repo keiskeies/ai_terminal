@@ -139,18 +139,18 @@ class _HostCardState extends State<HostCard> {
                           Positioned(
                             top: -1,
                             right: -1,
-                            child: widget.host.lastStatus == 'success'
-                                ? _PulsingDot(color: _statusColor)
-                                : Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: _statusColor,
-                                      shape: BoxShape.circle,
-                                      border:
-                                          Border.all(color: tc.card, width: 2),
-                                    ),
-                                  ),
+                            // 状态点只表达「最近一次连接的结果」，不是"正在连接"，
+                            // 因此不做循环动画。原来 lastStatus == 'success' 分支
+                            // 常驻脉冲，主机列表页每张卡都在按刷新率重绘整窗。
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: _statusColor,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: tc.card, width: 2),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -285,65 +285,3 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-/// 脉冲动画状态点（在线状态）
-class _PulsingDot extends StatefulWidget {
-  final Color color;
-
-  const _PulsingDot({required this.color});
-
-  @override
-  State<_PulsingDot> createState() => _PulsingDotState();
-}
-
-class _PulsingDotState extends State<_PulsingDot>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat();
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.6).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: widget.color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: ThemeColors.of(context).card,
-              width: 2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: widget.color
-                    .withValues(alpha: 0.4 * (1 - _controller.value)),
-                blurRadius: 4 * _scaleAnimation.value,
-                spreadRadius: 2 * _scaleAnimation.value,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}

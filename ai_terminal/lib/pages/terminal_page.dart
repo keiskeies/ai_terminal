@@ -470,6 +470,16 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   // Markdown 预处理 & 内容分割缓存（避免每次 build 重复解析）
   final Map<String, String> _markdownCache = {};
   final Map<String, List<_ContentSegment>> _splitCache = {};
+  final Map<String, List<MarkdownTableChunk>> _tableSplitCache = {};
+
+  /// 单条回答的复制文本缓存（key = events 列表 identity + 正文）。
+  ///
+  /// 历史消息在流式期间会跟着列表一起重建；复制文本只依赖 events/正文，
+  /// 每次重建都重新格式化全部事件是纯浪费（长回答上是明显的 build 耗时）。
+  final Map<(Object, String), String> _answerCopyCache = {};
+
+  /// 去重后的过程事件缓存（key = 原 events 列表 identity）。
+  final Map<List<AgentEvent>, List<AgentEvent>> _dedupeCache = {};
 
   /// Agent 运行中按键门控的"已提示"标记（按 tab）：每轮运行只提示一次，
   /// 运行结束后移除，下一轮再敲键时重新提示。
@@ -627,9 +637,13 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     }
     if (distanceFromBottom > 120) auto = false;
     if (distanceFromBottom <= 40) auto = true;
+    // 滚动事件每帧都会触发：只有「回到底部」按钮的可见性真的变化时才重建。
+    // 之前无条件 setState，移动端拖动滚动时整个页面（终端 + 所有 tab 工作区 +
+    // 消息列表的全部可见项）每帧全量重建，直接导致滚动掉帧；桌面滚轮同样受益。
+    final showChanged = show != (_tabShowScrollToBottom[tabId] ?? false);
     _tabShowScrollToBottom[tabId] = show;
     _tabAutoScroll[tabId] = auto;
-    if (tabId == _currentTabId && mounted) {
+    if (showChanged && tabId == _currentTabId && mounted) {
       setState(() {});
     }
   }
@@ -3814,7 +3828,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const AiFoxAvatar(size: 16, showScarf: false),
+                // 面板头是身份标识，不承担"运行中"语义：常驻眨眼等于每 3.2s
+                // 让整窗重绘 320ms（Impeller 不做局部重绘）。空会话引导块
+                // 的那只仍保留眨眼，它只在没有内容时出现。
+                const AiFoxAvatar(size: 16, showScarf: false, animate: false),
                 const SizedBox(width: 7),
                 Flexible(
                   child: Text(
@@ -4066,7 +4083,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
               borderRadius: BorderRadius.circular(rMedium),
               border: Border.all(color: tc.border),
             ),
-            child: const AiFoxAvatar(size: 22),
+            // 进场眨 3 次（约 10 秒）就停：空会话引导块会被长期挂在那里，
+            // 无限眨眼等于让静止的窗口一直按刷新率重绘。三次足够让人注意
+            // 到"它是活的"，之后回落到零帧。
+            child: const AiFoxAvatar(size: 22, maxBlinks: 3),
           ),
           const SizedBox(height: 12),
           Text(
@@ -4129,6 +4149,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     return SelectionArea(
       child: ListView.builder(
         controller: _chatControllerFor(tab?.id ?? _currentTabId ?? ''),
+        // 列表项自己已包 RepaintBoundary；ListView 默认还会再包一层，
+        // 每项两层隔离层只增加合成开销，这里关掉默认的那层。
+        addRepaintBoundaries: false,
         // 两侧留白与下方底栏对齐：内容贴着面板边缘时，11px 小字 + 细边框
         // 会显得拥挤，留出一档呼吸空间也让卡片左边缘和输入框左边缘齐平。
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
@@ -4292,6 +4315,24 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   static bool _isEngineExecutePhase(String? phase) =>
       phase == '执行命令' || phase == '执行工具' || phase == '检查环境' || phase == '执行变更';
 
+  /// 复制文本的缓存入口：同一份 events/正文只格式化一次。
+  String _answerCopyFor(
+      List<AgentEvent> events, String content, String streamingContent) {
+    final key = (events, '$content\u0000$streamingContent');
+    final cached = _answerCopyCache[key];
+    if (cached != null) return cached;
+    final text = formatAnswerForCopy(
+      events: events,
+      content: content,
+      streamingContent: streamingContent,
+    );
+    if (_answerCopyCache.length >= 64) {
+      _answerCopyCache.clear();
+    }
+    _answerCopyCache[key] = text;
+    return text;
+  }
+
   Widget _buildMessageBubble({
     Key? key,
     required String role,
@@ -4318,11 +4359,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     // 流式没收尾时正文还会变，复制半截回答不如不复制
     final copyText = isUser || isLoading
         ? ''
-        : formatAnswerForCopy(
-            events: events,
-            content: content,
-            streamingContent: streamingContent,
-          );
+        : _answerCopyFor(events, content, streamingContent);
 
     return Align(
       key: key,
@@ -5201,13 +5238,19 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   /// 文本出现在思考行，再被正文渲染一遍——两边都是几百字，屏幕上就是重复。
   /// 只在思考**包含**完整一段正文时丢弃，正常推理不受影响。
   List<AgentEvent> _dedupeProcessEvents(List<AgentEvent> events) {
+    final cached = _dedupeCache[events];
+    if (cached != null) return cached;
     String norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
     final texts = events
         .where((e) => e.isText)
         .map((e) => norm(e.text ?? ''))
         .where((t) => t.length >= 120)
         .toList(growable: false);
-    if (texts.isEmpty) return events;
+    if (texts.isEmpty) {
+      if (_dedupeCache.length >= 64) _dedupeCache.clear();
+      _dedupeCache[events] = events;
+      return events;
+    }
     bool isDraft(AgentEvent e) {
       if (!e.isThought) return false;
       final t = norm(e.text ?? '');
@@ -5215,7 +5258,12 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       return texts.any(t.contains);
     }
 
-    return events.where((e) => !isDraft(e)).toList(growable: false);
+    final result = events.where((e) => !isDraft(e)).toList(growable: false);
+    if (_dedupeCache.length >= 64) {
+      _dedupeCache.clear();
+    }
+    _dedupeCache[events] = result;
+    return result;
   }
 
   /// 两段文字是否只是标题符号/空白差异（正文与结论重复时只留一份）
@@ -5382,6 +5430,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                 steps: planSteps,
                 tc: tc,
                 initiallyExpanded: isLastTurn ? null : false,
+                // 只有"最后一轮 + 任务真在跑"才呼吸：历史回合里的 inProgress
+                // 是残留状态，让它闪下去会把整个 App 钉在刷新率上。
+                pulseInProgress: isAgentRunning && isLastTurn,
                 margin: EdgeInsets.zero,
               ),
             ],
@@ -5441,6 +5492,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
               currentCommand: runningCommand,
               // 历史回合默认收起，只留"进度 + 当前步"一行
               initiallyExpanded: isLastTurn ? null : false,
+              // 同上：历史回合的进行中步骤不呼吸
+              pulseInProgress: isAgentRunning && isLastTurn,
               margin: EdgeInsets.zero,
             ),
           ],
@@ -5529,7 +5582,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       if (seg.content.trim().isEmpty) continue;
       // 表格先切出来单独渲染：flutter_markdown 0.6.x 的 builders 对块级元素
       // 不生效，表格始终均分列宽；这里按内容自适应宽度渲染。
-      for (final chunk in splitMarkdownTables(seg.content)) {
+      for (final chunk in _splitMarkdownTablesCached(seg.content)) {
         final table = chunk.table;
         if (table != null) {
           bodies.add(SmartMarkdownTable(data: table, tc: tc));
@@ -5678,6 +5731,18 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     if (_splitCache.length > 100) {
       _splitCache.remove(_splitCache.keys.first);
     }
+    return result;
+  }
+
+  /// splitMarkdownTables 的缓存版本：历史消息重建时避免全文逐行正则重扫。
+  List<MarkdownTableChunk> _splitMarkdownTablesCached(String content) {
+    final cached = _tableSplitCache[content];
+    if (cached != null) return cached;
+    final result = splitMarkdownTables(content);
+    if (_tableSplitCache.length > 100) {
+      _tableSplitCache.remove(_tableSplitCache.keys.first);
+    }
+    _tableSplitCache[content] = result;
     return result;
   }
 
@@ -6744,6 +6809,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
               steps: pinnedPlan,
               tc: tc,
               maxHeight: 168,
+              // 贴底清单在 paused / waitingConfirm 时仍然显示，
+              // 那种状态下引擎没有推进，图标必须定格（否则永远闪）。
+              pulseInProgress: agentState.isRunning,
             ),
           // 目标行：清单之下、输入框之上（参考图顺序）。运行中输入框禁用，
           // 暂停/编辑/结束必须在这里可点，只给 /goal 命令等于没法中途停下。

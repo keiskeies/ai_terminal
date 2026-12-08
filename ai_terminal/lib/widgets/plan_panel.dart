@@ -20,6 +20,20 @@ class PlanPanel extends StatefulWidget {
   /// 所以卡内自己滚动、头部固定。null = 不限高（会话流内的历史回看用法）。
   final double? maxHeight;
 
+  /// 是否给「进行中」步骤的图标做呼吸动画。
+  ///
+  /// 必须传「任务真的在推进」这一状态（thinking / executing），不能拿
+  /// 「计划里存在 inProgress 步骤」来推断：计划的步骤状态来自模型某次回答，
+  /// 任务暂停 / 取消 / 失败后不会回退，用后者会让图标一直闪下去 ——
+  /// 实测空闲时把整个应用钉在刷新率上（32fps、4060Ti 3D 引擎 10%+）。
+  ///
+  /// 传 false 时图标定格在完全不透明 / 原始尺寸，且不产生任何帧。
+  ///
+  /// 默认 false 是刻意的"安全侧默认值"：动画要主动开，忘记传的后果是
+  /// 「少一个装饰」而不是「整窗永远按刷新率重绘」。新增调用点必须显式
+  /// 传当前任务是否真的在推进。
+  final bool pulseInProgress;
+
   /// 外间距由所在布局决定：操作单里统一由模块间距控制，
   /// 贴底/遗留流里保留默认的 8px 下边距。
   final EdgeInsetsGeometry margin;
@@ -31,6 +45,7 @@ class PlanPanel extends StatefulWidget {
     this.initiallyExpanded,
     this.currentCommand,
     this.maxHeight,
+    this.pulseInProgress = false,
     this.margin = const EdgeInsets.only(bottom: 8),
   });
 
@@ -236,9 +251,16 @@ class _PlanPanelState extends State<PlanPanel> {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            // 设计稿 .pulse：只有进行中的步骤图标做呼吸闪烁
+            // 设计稿 .pulse：只有进行中的步骤图标做呼吸闪烁。
+            // 闪烁由外层 pulseInProgress 门控：任务不在跑时必须停表，
+            // 否则一个 13px 图标会把整窗重绘钉在刷新率上。
             child: isCurrent
-                ? _PulsingIcon(icon: icon, size: 13, color: color)
+                ? _PulsingIcon(
+                    icon: icon,
+                    size: 13,
+                    color: color,
+                    animate: widget.pulseInProgress,
+                  )
                 : Icon(icon, size: 13, color: color),
           ),
           const SizedBox(width: 6),
@@ -324,16 +346,22 @@ class _PlanPanelState extends State<PlanPanel> {
   }
 }
 
-/// 进行中步骤图标的呼吸闪烁（对应设计稿 .pulse，1.2s 循环）
+/// 进行中步骤图标的呼吸闪烁（对应设计稿 .pulse：600ms 单程 + reverse，
+/// 一个完整呼吸周期 1.2s）。
+///
+/// [animate] 为 false 时控制器停表并定格在 1.0（opacity 1.0 / scale 1.0），
+/// 视觉上就是一个正常图标，且不再调度任何帧。
 class _PulsingIcon extends StatefulWidget {
   final IconData icon;
   final double size;
   final Color color;
+  final bool animate;
 
   const _PulsingIcon({
     required this.icon,
     required this.size,
     required this.color,
+    required this.animate,
   });
 
   @override
@@ -342,10 +370,55 @@ class _PulsingIcon extends StatefulWidget {
 
 class _PulsingIconState extends State<_PulsingIcon>
     with SingleTickerProviderStateMixin {
+  /// 单程时长。设计稿 .pulse 是 1.2s 一个来回，reverse 模式下单程取一半。
+  static const Duration _pulseHalfCycle = Duration(milliseconds: 600);
+
+  /// 呼吸两端点。下限 0.45 是设计稿给出的最小不透明度（再低会读成"禁用"），
+  /// 尺寸缩到 0.85 保证 13px 图标在小尺寸下仍能看出缩放而不糊。
+  static const double _opacityMin = 0.45;
+  static const double _opacityMax = 1.0;
+  static const double _scaleMin = 0.85;
+  static const double _scaleMax = 1.0;
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 600),
-  )..repeat(reverse: true);
+    duration: _pulseHalfCycle,
+  );
+  late final Animation<double> _opacity = Tween<double>(
+    begin: _opacityMin,
+    end: _opacityMax,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  late final Animation<double> _scale = Tween<double>(
+    begin: _scaleMin,
+    end: _scaleMax,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+  @override
+  void initState() {
+    super.initState();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PulsingIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animate != oldWidget.animate) _syncAnimation();
+  }
+
+  /// 按 [widget.animate] 起停循环。
+  ///
+  /// 停表时把 value 定到 1.0 而不是 0：否则画面会停在半透明/半缩放上，
+  /// 看起来像"闪到一半卡住"。这里只在 initState / didUpdateWidget 调用，
+  /// 不在 build 里写值 —— build 期间改 AnimationController 会与
+  /// 正在进行的构建帧冲突。
+  void _syncAnimation() {
+    if (widget.animate) {
+      if (!_controller.isAnimating) _controller.repeat(reverse: true);
+    } else {
+      _controller.stop();
+      _controller.value = 1.0;
+    }
+  }
 
   @override
   void dispose() {
@@ -355,14 +428,13 @@ class _PulsingIconState extends State<_PulsingIcon>
 
   @override
   Widget build(BuildContext context) {
+    // 始终维持 FadeTransition + ScaleTransition 的结构（只是控制器是否在跑）：
+    // 换成条件分支会在状态切换的同一帧替换子树，InkWell 的悬停/按压态
+    // 和最近滚动位置都会被重建掉。
     return FadeTransition(
-      opacity: Tween<double>(begin: 0.45, end: 1.0).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-      ),
+      opacity: _opacity,
       child: ScaleTransition(
-        scale: Tween<double>(begin: 0.85, end: 1.0).animate(
-          CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-        ),
+        scale: _scale,
         child: Icon(widget.icon, size: widget.size, color: widget.color),
       ),
     );

@@ -27,13 +27,23 @@ class AiFoxAvatar extends StatefulWidget {
   /// 眨眼周期。默认 3.2 秒。
   final Duration blinkInterval;
 
+  /// 最多眨几次眼；null = 无限循环。
+  ///
+  /// 常驻的装饰位置不要用 null：这个动效每 3.2 秒会让整窗重绘约 0.3 秒
+  /// （Impeller 不做局部重绘），实测空闲平均 4~5fps、GPU 0~1%。引导块这类
+  /// "只在出现时被看一眼"的位置传有限次数，既有"它是活的"的第一印象，
+  /// 静置后又回到零帧。
+  final int? maxBlinks;
+
   const AiFoxAvatar({
     super.key,
     required this.size,
     this.animate = true,
     this.showScarf = true,
     this.blinkInterval = const Duration(milliseconds: 3200),
-  }) : assert(size > 0);
+    this.maxBlinks,
+  }) : assert(size > 0),
+       assert(maxBlinks == null || maxBlinks > 0);
 
   @override
   State<AiFoxAvatar> createState() => _AiFoxAvatarState();
@@ -45,6 +55,9 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
 
   /// 每次重启循环自增，让异步链上的旧循环自然失效。
   int _generation = 0;
+
+  /// 本轮已完成的眨眼次数，达到 [AiFoxAvatar.maxBlinks] 后停表。
+  int _blinksDone = 0;
 
   @override
   void initState() {
@@ -58,6 +71,7 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
 
   void _startLoop() {
     final gen = ++_generation;
+    _blinksDone = 0;
     // 随机相位：每个实例启动时间不同，避免整屏同步眨眼。
     final phaseMs =
         math.Random().nextDouble() * widget.blinkInterval.inMilliseconds;
@@ -72,6 +86,9 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
     if (!mounted || gen != _generation) return;
     await _blink.reverse();
     if (!mounted || !widget.animate || gen != _generation) return;
+    _blinksDone++;
+    final limit = widget.maxBlinks;
+    if (limit != null && _blinksDone >= limit) return;
     await Future<void>.delayed(widget.blinkInterval);
     if (mounted && gen == _generation) _tick(gen);
   }
@@ -80,7 +97,8 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
   void didUpdateWidget(covariant AiFoxAvatar old) {
     super.didUpdateWidget(old);
     if (widget.animate != old.animate ||
-        widget.blinkInterval != old.blinkInterval) {
+        widget.blinkInterval != old.blinkInterval ||
+        widget.maxBlinks != old.maxBlinks) {
       _generation++;
       _blink.stop();
       _blink.reset();

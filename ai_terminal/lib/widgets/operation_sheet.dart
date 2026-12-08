@@ -243,6 +243,8 @@ class OperationSheet extends StatelessWidget {
             tc: tc,
             // 历史回合只留进度一行，展开状态不跨回合记忆
             initiallyExpanded: isLiveTurn ? null : false,
+            // 历史回合不呼吸：操作单常驻在结果页上，残留动画会一直产帧
+            pulseInProgress: isLiveTurn,
             // 外间距由这里统一给，避免卡片自己带下边距导致节奏忽宽忽窄
             margin: EdgeInsets.zero,
           ),
