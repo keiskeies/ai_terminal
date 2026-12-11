@@ -180,10 +180,22 @@ void main() {
     await AuditLogsDao.loadCache();
 
     final cached = AuditLogger.getLogsForHost('host-a');
-    expect(cached.first['metadata'], metadata);
-    expect(cached.last.containsKey('metadata'), isFalse);
+    // 两条记录可能落在同一毫秒，按插入先后取 first/last 是不确定的；
+    // 用 command 精确定位，断言才与排序实现无关。
+    final cachedMeta = cached.firstWhere(
+        (e) => e['command'] == 'unknown-tool --change',
+        orElse: () => throw StateError('未找到带元数据的审计行'));
+    final cachedPlain = cached
+        .firstWhere((e) => e['command'] == 'pwd', orElse: () => throw StateError('未找到无元数据的审计行'));
+    expect(cachedMeta['metadata'], metadata);
+    expect(cachedPlain.containsKey('metadata'), isFalse);
     final stored = await AuditLogsDao.getLogsForHost('host-a');
-    expect(stored.first['metadata'], metadata);
-    expect(stored.last.containsKey('metadata'), isFalse);
+    final storedMeta = stored.firstWhere(
+        (e) => e['command'] == 'unknown-tool --change',
+        orElse: () => throw StateError('数据库未找到带元数据的审计行'));
+    final storedPlain = stored
+        .firstWhere((e) => e['command'] == 'pwd', orElse: () => throw StateError('数据库未找到无元数据的审计行'));
+    expect(storedMeta['metadata'], metadata);
+    expect(storedPlain.containsKey('metadata'), isFalse);
   });
 }

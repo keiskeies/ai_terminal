@@ -25,7 +25,7 @@ import 'security/ssh_host_key_store.dart';
 /// 升级时通过 onUpgrade 回调做增量迁移。
 class DbInit {
   static Database? _db;
-  static const int _schemaVersion = 14;
+  static const int _schemaVersion = 17;
 
   /// 数据库文件名
   static const String dbFileName = 'app_data.db';
@@ -948,6 +948,110 @@ class DbInit {
 
     // ===== v14 运维能力表（checkpoint / 变更计划 / 主机画像 / 托管作业 / 调度）=====
     await _createOpsTables(db);
+
+    // ===== v15 主机记忆与连接草案 =====
+    await _createMemoryAndDraftTables(db);
+  }
+
+  /// v15 新增表：主机记忆（语义沉淀）与连接草案（AI 起草、用户拍板）。
+  ///
+  /// 与 [_createOpsTables] 同样的 additive 策略：全部 `CREATE TABLE IF NOT
+  /// EXISTS`，可重复执行；迁移失败由调用方降级（无记忆时注入层自动跳过）。
+  static Future<void> _createMemoryAndDraftTables(DatabaseExecutor db) async {
+    // 主机记忆：结构化语义事实。memKey 是"讲的是哪件事"，content 是"现在怎么说"。
+    // 唯一索引只约束"当前有效版本"（supersededBy IS NULL），历史版本可并存。
+    //
+    // forgottenAt（v17）：被 memory_forget 淡忘时的**原**失效时间 —— 软删把
+    // validTo 提前到 now，原 TTL 否则丢失。restore 时写回，避免"淡忘再恢复"
+    // 把一条本来有 TTL 的事实变成永不过期。null = 未被淡忘，或升级前的旧淡忘。
+    // 注：SQL 字符串内不能写 `//` 注释（SQLite 只认 `--` 与 /* */），
+    // 列说明一律放在 execute 之外。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS host_memories (
+        id TEXT PRIMARY KEY,
+        scope TEXT NOT NULL DEFAULT 'host',
+        scopeId TEXT NOT NULL,
+        hostId TEXT,
+        kind TEXT NOT NULL,
+        memKey TEXT NOT NULL,
+        content TEXT NOT NULL,
+        source TEXT NOT NULL,
+        taskId TEXT,
+        conversationId TEXT,
+        confidence REAL NOT NULL DEFAULT 1.0,
+        importance INTEGER NOT NULL DEFAULT 2,
+        hitCount INTEGER NOT NULL DEFAULT 0,
+        lastUsedAt INTEGER,
+        verifiedAt INTEGER,
+        supersededBy TEXT,
+        validFrom INTEGER NOT NULL,
+        validTo INTEGER,
+        forgottenAt INTEGER,
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_host_memories_scope ON host_memories(scope, scopeId, kind)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_host_memories_host ON host_memories(hostId, updatedAt)');
+    // 部分唯一索引：同一作用域同一 key 最多一条有效版本。
+    // SQLite 支持带 WHERE 的索引；部分旧版本被 supersededBy 后不再受约束。
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_host_memories_active_key
+      ON host_memories(scope, scopeId, memKey) WHERE supersededBy IS NULL
+    ''');
+
+    // 连接草案：AI 起草的主机配置。**刻意不含任何凭据字段** —— 从 schema
+    // 层面杜绝密码/私钥进入草案表，凭据只能由用户在主机编辑页输入。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS host_drafts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        host TEXT NOT NULL,
+        port INTEGER NOT NULL DEFAULT 22,
+        username TEXT NOT NULL,
+        authType TEXT NOT NULL DEFAULT 'password',
+        groupName TEXT,
+        tagColor TEXT,
+        jumpHost TEXT,
+        jumpPort INTEGER NOT NULL DEFAULT 22,
+        jumpUsername TEXT,
+        jumpAuthType TEXT,
+        roleHint TEXT,
+        notes TEXT,
+        rationale TEXT NOT NULL DEFAULT '',
+        sourceTaskId TEXT,
+        sourceConversationId TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        createdAt INTEGER NOT NULL,
+        decidedAt INTEGER
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_host_drafts_status ON host_drafts(status, createdAt)');
+
+    // 工作流草案：AI 起草的 runbook，用户确认后才写入 runbooks。
+    // 与 host_drafts 同构——"AI 起草、用户拍板"，模型无法直接向模板库写内容。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS runbook_drafts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        icon TEXT NOT NULL DEFAULT '📋',
+        description TEXT,
+        type TEXT NOT NULL DEFAULT 'agent',
+        category TEXT NOT NULL DEFAULT 'custom',
+        content TEXT NOT NULL,
+        rationale TEXT NOT NULL DEFAULT '',
+        sourceTaskId TEXT,
+        sourceConversationId TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        createdAt INTEGER NOT NULL,
+        decidedAt INTEGER
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_runbook_drafts_status ON runbook_drafts(status, createdAt)');
   }
 
   /// v14 新增的运维能力表，全部 additive（CREATE TABLE IF NOT EXISTS）。
@@ -1122,6 +1226,16 @@ class DbInit {
   ) =>
       _onUpgrade(db, oldVersion, newVersion);
 
+  /// 在任意（通常是内存）库上建出与生产完全一致的表结构，供测试注入
+  /// `databaseOverride` 后直接跑 DAO / 工具层。
+  ///
+  /// 为什么开这个口子：测试各自手抄一份 DDL 时，生产 schema 一改（加列、
+  /// 改索引）测试仍是旧结构，绿得毫无意义。建表路径只有 [_onCreate] 一份，
+  /// 让测试复用同一个事实来源。
+  @visibleForTesting
+  static Future<void> createSchemaForTesting(Database db) =>
+      _onCreate(db, _schemaVersion);
+
   /// 升级数据库（未来版本在此追加迁移脚本）
   static Future<void> _onUpgrade(
       Database db, int oldVersion, int newVersion) async {
@@ -1229,6 +1343,16 @@ class DbInit {
       await _ensureColumn(db, 'host_profiles', 'previousJson', 'TEXT');
       await _ensureColumn(db, 'host_profiles', 'previousCollectedAt', 'INTEGER');
     }
+    // v15: 主机记忆 + 连接草案 + 工作流草案（additive 新表，无既有列变更）
+    // v16: 追加 runbook_drafts。建表方法幂等，老库从任一低版本升级走同一路径。
+    if (oldVersion < 16 && newVersion >= 16) {
+      await _createMemoryAndDraftTables(db);
+    }
+    // v17: host_memories 增加 forgottenAt，记录"被谁在何时淡忘"之前的原失效时间。
+    // 只加列，老行留 null（表示那条淡忘发生在本次升级之前，原 TTL 已不可考）。
+    if (oldVersion < 17 && newVersion >= 17) {
+      await _ensureColumn(db, 'host_memories', 'forgottenAt', 'INTEGER');
+    }
   }
 
   /// 表是否存在（迁移兜底用）
@@ -1317,6 +1441,9 @@ class DbInit {
       RunbookSchedulesDao.loadCache(),
       RunbooksDao.loadCache(),
       KnowledgeRulesDao.loadCache(),
+      HostMemoriesDao.loadCache(),
+      HostDraftsDao.loadCache(),
+      RunbookDraftsDao.loadCache(),
       SettingsDao.loadCache(),
       AuditLogsDao.loadCache(),
       CommandHistoryDao.loadCache(),

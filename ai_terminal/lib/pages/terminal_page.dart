@@ -36,6 +36,8 @@ import '../widgets/operation_sheet.dart';
 import '../widgets/plan_panel.dart';
 import '../widgets/interrupted_turn_banner.dart';
 import '../widgets/reconnecting_banner.dart';
+import '../widgets/memory_candidate_card.dart';
+import '../models/host_memory_candidate.dart';
 import '../widgets/local_dir_auth_dialog.dart';
 import '../widgets/tab_item_widget.dart';
 import '../utils/interrupted_turn_detector.dart';
@@ -195,7 +197,8 @@ Widget _clickable({VoidCallback? onTap, required Widget child}) {
   );
 }
 
-class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
+class _TerminalPageState extends ConsumerState<TerminalPage>
+    with RouteAware, WidgetsBindingObserver {
   Terminal? _terminal;
 
   /// 顶栏「外观」浮层：主题模式 + 配色 + 字号。都要边切边看，所以是浮层不是页面。
@@ -272,6 +275,18 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   double? _aiPanelWidthFor(String? tabId) => tabId == null
       ? _defaultAiPanelWidth
       : (_tabAiPanelWidth[tabId] ?? _defaultAiPanelWidth);
+
+  // 拖分隔条时的高频尺寸只走这条 notifier，不进 setState。
+  //
+  // 整页 setState 会连带重建顶栏、所有 Offstage tab 工作区、Agent 消息列表
+  // 和终端 widget 树 —— 手机上一帧的构建量就超过 16ms，拖动直接掉帧。
+  // 现在只有"分栏 + 手柄"这棵子树跟着重建，终端与 Agent 面板传的是同一个
+  // widget 实例，Flutter 在 updateChild 里短路，不再重建它们的子树。
+  final Map<String, ValueNotifier<double?>> _tabPanelDragWidth = {};
+
+  ValueNotifier<double?> _panelDragNotifierFor(String? tabId) =>
+      _tabPanelDragWidth.putIfAbsent(
+          tabId ?? '', () => ValueNotifier<double?>(null));
 
   /// [updateDefault] 表示是否同步写全局默认并落盘。用户显式切开关时为 true；
   /// 仅对某个（可能是后台）tab 调整自身面板态时为 false，避免后台 tab 渗透全局。
@@ -358,6 +373,20 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
 
   // AI 输入框焦点状态（移动端键盘避让）
   bool _aiInputFocused = false;
+
+  /// 键盘（IME）是否顶起 —— 只用来决定底部快捷按键行是否让位。
+  ///
+  /// 为什么不用 `MediaQuery.viewInsetsOf`：这个页面开了
+  /// `resizeToAvoidBottomInset: true`，Scaffold 会把交给 body 的 MediaQuery 中
+  /// 的 bottom inset 直接摘掉（scaffold.dart 的
+  /// `removeBottomInset: _resizeToAvoidBottomInset`），body 里读到的
+  /// viewInsets.bottom 恒为 0，判定永远不成立（此前那行快捷栏因此从未隐藏过）；
+  /// 而在页面层订阅 MediaQuery 又会让整页跟着 IME 动画每帧重建。
+  ///
+  /// 这里改为自己听 `didChangeMetrics`，用一条 notifier 只驱动那一行子树。
+  /// 读的是 `View.of(context).viewInsets`（未经 Scaffold 处理的平台值，物理像素，
+  /// 只判 > 0）。
+  final ValueNotifier<bool> _keyboardUp = ValueNotifier<bool>(false);
 
   // SFTP 侧面板（桌面端）- Per-tab 独立状态
   final Map<String, bool> _tabSftpVisible = {}; // 每个 tab 的 SFTP 面板是否可见
@@ -488,6 +517,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadSettings(); // 先加载设置（含 maxSteps），确保 _initAgent 使用正确的 maxSteps
     _initAgent();
     // 重连的调度与业务重绑在 notifier 内完成；页面只接管 UI 副作用。
@@ -1365,49 +1395,54 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     return Stack(
       fit: StackFit.expand,
       children: [
-        term_widget.TerminalView(
-          terminal: term,
-          blockTracker: _tabBlockTrackers[paneId],
-          fontSize: _terminalFontSize,
-          paletteId: ref.watch(
-              settingsProvider.select((s) => s['terminalPalette'] as String?)),
-          keymap: TerminalKeymap.fromSettings(ref
-              .watch(settingsProvider.select((s) => s['terminalKeybindings']))),
-          active: isActive,
-          isLocal: tab.isLocal,
-          copyOnSelect: ref.watch(settingsProvider
-              .select((s) => s['terminalCopyOnSelect'] != false)),
-          onCommandPalette: _showCommandPalette,
-          onFontSizeChanged: (size) {
-            final clamped = size.clamp(10.0, 24.0);
-            setState(() => _terminalFontSize = clamped);
-            // 同步给 settingsProvider：顶栏外观浮层的字号读数才不会停在旧值
-            ref
-                .read(settingsProvider.notifier)
-                .setSetting('terminalFontSize', clamped);
-          },
-          onMenuIntent: (intent, text) =>
-              _handleTerminalMenuIntent(tab, intent, text, paneId: paneId),
-          onSend: (command) {
-            if (isPrimary) {
-              if (tab.isLocal) {
-                tab.localService?.execute(command);
+        // RepaintBoundary：xterm 的 TerminalView 内部没有自己的合成层，终端
+        // 输出 / 光标闪烁 / 尺寸变化会把重绘冒泡到整页（顶栏 + Agent 面板
+        // 整块重画）。单独切一层后，拖动分隔条时每帧只重绘终端这一块。
+        RepaintBoundary(
+          child: term_widget.TerminalView(
+            terminal: term,
+            blockTracker: _tabBlockTrackers[paneId],
+            fontSize: _terminalFontSize,
+            paletteId: ref.watch(
+                settingsProvider.select((s) => s['terminalPalette'] as String?)),
+            keymap: TerminalKeymap.fromSettings(ref.watch(
+                settingsProvider.select((s) => s['terminalKeybindings']))),
+            active: isActive,
+            isLocal: tab.isLocal,
+            copyOnSelect: ref.watch(settingsProvider
+                .select((s) => s['terminalCopyOnSelect'] != false)),
+            onCommandPalette: _showCommandPalette,
+            onFontSizeChanged: (size) {
+              final clamped = size.clamp(10.0, 24.0);
+              setState(() => _terminalFontSize = clamped);
+              // 同步给 settingsProvider：顶栏外观浮层的字号读数才不会停在旧值
+              ref
+                  .read(settingsProvider.notifier)
+                  .setSetting('terminalFontSize', clamped);
+            },
+            onMenuIntent: (intent, text) =>
+                _handleTerminalMenuIntent(tab, intent, text, paneId: paneId),
+            onSend: (command) {
+              if (isPrimary) {
+                if (tab.isLocal) {
+                  tab.localService?.execute(command);
+                } else {
+                  tab.service?.execute(command);
+                }
               } else {
-                tab.service?.execute(command);
+                _paneSessionFor(paneId)?.writeToTerminal('$command\r');
               }
-            } else {
-              _paneSessionFor(paneId)?.writeToTerminal('$command\r');
-            }
-          },
-          panes: TerminalPaneActions(
-            paneId: paneId,
-            isPrimary: isPrimary,
-            isSplit: layout.isSplit,
-            canSplit: layout.canSplit,
-            onSplit: (direction) => _splitPane(tab.id, direction),
-            onClose: () => _closePane(tab.id, paneId),
-            onFocusNeighbor: (forward) => _focusPaneNeighbor(tab.id, forward),
-            onFocus: () => _setPaneFocus(tab.id, paneId),
+            },
+            panes: TerminalPaneActions(
+              paneId: paneId,
+              isPrimary: isPrimary,
+              isSplit: layout.isSplit,
+              canSplit: layout.canSplit,
+              onSplit: (direction) => _splitPane(tab.id, direction),
+              onClose: () => _closePane(tab.id, paneId),
+              onFocusNeighbor: (forward) => _focusPaneNeighbor(tab.id, forward),
+              onFocus: () => _setPaneFocus(tab.id, paneId),
+            ),
           ),
         ),
         if (layout.isSplit)
@@ -1853,6 +1888,12 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // 补一次键盘状态同步：State 可能在 IME 已经弹起时才创建（路由重建、标签
+    // 恢复），而 didChangeMetrics 只在 metrics 再变化时才会来。放帧后写是为了
+    // 不在 build 期间通知 ValueListenableBuilder（会触发 markNeedsBuild）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncKeyboardUp();
+    });
     final localTitle = AppLocalizations.of(context)?.terminalLocalTab;
     if (localTitle != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1884,8 +1925,25 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     setState(() {});
   }
 
+  /// 从当前平台 inset 刷新「键盘是否顶起」。
+  ///
+  /// 平台 inset 是物理像素，这里只判 `> 0`，不做单位换算。
+  void _syncKeyboardUp() {
+    final up = View.of(context).viewInsets.bottom > 0;
+    if (_keyboardUp.value != up) _keyboardUp.value = up;
+  }
+
+  /// 键盘顶起/收起：只更新快捷按键行的让位判定。
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    _syncKeyboardUp();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _keyboardUp.dispose();
     appRouteObserver.unsubscribe(this);
     _resizeTimer?.cancel();
     _resizeTimer = null;
@@ -1948,6 +2006,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
       controller.dispose();
     }
     _chatScrollControllers.clear();
+    for (final notifier in _tabPanelDragWidth.values) {
+      notifier.dispose();
+    }
+    _tabPanelDragWidth.clear();
     final notifier = _agentNotifier;
     if (notifier != null && notifier.secretRequestHandler == _requestSecret) {
       notifier.secretRequestHandler = null;
@@ -2098,23 +2160,33 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
 
               // 快捷按键行（仅 Android / iOS 显示，桌面端不需要）
               //
-              // 键盘顶起时隐藏这一行腾出空间。判据必须带上 viewInsets：只用输入框
-              // 焦点会把「按返回键收起键盘但输入框仍持有焦点」也算成隐藏，此时键盘
-              // 已不在，而这行是 Column 最后一段、负责顶开底部 inset —— 一隐藏，
-              // 那 90px 就空出来，底栏内容被手势导航条压住（真机实测）。
+              // 键盘顶起时隐藏这一行腾出空间 —— 但只对「Agent 输入框」生效：
+              // 终端里这排 Esc/Ctrl/方向键是手指唯一能用的修饰键，终端键盘弹出时
+              // 必须留在键盘上方（Scaffold 会按 IME 高度收缩 body，这行自然贴到
+              // 键盘上沿）；Agent 输入时它只会挤占消息区，让 IME 直接顶掉更舒服。
               //
-              // viewInsets 必须在这个 Builder 里读：Builder 有自己的 element，依赖
-              // 才落在它身上。写在 build 里（哪怕是 _buildXxx 私有方法，context 仍是
-              // 页面 element）等于让整页订阅 viewInsets，而键盘弹收动画每一帧都改
-              // 这个值 —— 于是每帧重建整页：所有 tab 工作区 + Agent 消息列表。
+              // 判据必须带上键盘状态：只用输入框焦点会把「按返回键收起键盘但输入框
+              // 仍持有焦点」也算成隐藏，此时键盘已不在，而这行是 Column 最后一段、
+              // 负责顶开底部 inset —— 一隐藏，那 90px 就空出来，底栏内容被手势导航
+              // 条压住（真机实测）。
+              //
+              // 键盘状态来自 `_keyboardUp`（didChangeMetrics + View.of），不能用
+              // MediaQuery.viewInsetsOf：本页开了 resizeToAvoidBottomInset，Scaffold
+              // 会把 body 这层 MediaQuery 的 bottom inset 摘掉（scaffold.dart 的
+              // `removeBottomInset: _resizeToAvoidBottomInset`），body 里读到的
+              // viewInsets.bottom 恒为 0 —— 之前那条 `> 0` 判定永远不成立，这行
+              // 于是从来没被隐藏过。只在 notifier 变化时重建这一棵子树，页面不会
+              // 跟着 IME 动画每帧重建。
               if (_isMobile)
-                Builder(builder: (context) {
-                  if (_aiInputFocused &&
-                      MediaQuery.viewInsetsOf(context).bottom > 0) {
-                    return const SizedBox.shrink();
-                  }
-                  return _buildQuickKeysBar(activeTab);
-                }),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _keyboardUp,
+                  builder: (context, keyboardUp, __) {
+                    if (_aiInputFocused && keyboardUp) {
+                      return const SizedBox.shrink();
+                    }
+                    return _buildQuickKeysBar(activeTab);
+                  },
+                ),
             ],
           ),
         ),
@@ -2286,20 +2358,35 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
             ? _withSftpRight(content, tab, active: isActive)
             : content;
 
+        // 拖拽只写这条 notifier，不走整页 setState。
+        final panelDrag = _panelDragNotifierFor(tab?.id);
+        final panelExtent = isRight ? totalW : totalH;
+
         void onDrag(DragUpdateDetails details) {
-          final box = context.findRenderObject() as RenderBox;
-          final origin = box.localToGlobal(Offset.zero);
           // 直接记像素宽度：拖到哪就是哪，不再折成比例 —— 比例会随窗口大小
           // 漂移，而设计稿这一列是固定宽度。
-          final extent = isRight ? totalW : totalH;
-          final raw = isRight
-              ? totalW - (details.globalPosition.dx - origin.dx)
-              : totalH - (details.globalPosition.dy - origin.dy);
-          final px = raw.clamp(240.0, extent * _maxPanelRatio).toDouble();
-          setState(() {
-            if (tab != null) _tabAiPanelWidth[tab.id] = px;
-            _defaultAiPanelWidth = px;
-          });
+          final current =
+              panelDrag.value ?? _aiPanelWidthFor(tab?.id) ?? _kAiPanelDefaultWidth;
+          // 右列：向左拖 = 面板变宽；底部：向上拖 = 面板变高。
+          final delta = isRight ? -details.delta.dx : -details.delta.dy;
+          panelDrag.value = (current + delta)
+              .clamp(240.0, panelExtent * _maxPanelRatio)
+              .toDouble();
+        }
+
+        // 拖拽结束才把像素宽度写回 map / 存盘：拖动过程中布局只认 notifier，
+        // 避免每帧都走一遍「写状态 → 整页重建」。
+        void onDragEnd() {
+          final px = panelDrag.value;
+          if (px == null) return;
+          // 交回 map：方向/容器尺寸变化后仍按比例换算，不沿用旧像素
+          panelDrag.value = null;
+          // 标签已经关掉（另一根手指点了关闭）：手势的收尾晚于标签销毁，
+          // 别再往已经删掉的 tab 上写宽度、也别落盘。
+          if (tab != null && _tabById(tab.id) == null) return;
+          if (tab != null) _tabAiPanelWidth[tab.id] = px;
+          _defaultAiPanelWidth = px;
+          _savePanelLayout(savePosition: false);
         }
 
         final tc = ThemeColors.of(context);
@@ -2311,7 +2398,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                     // 移动端底部布局：可拖拽调整高度的手柄
                     behavior: HitTestBehavior.opaque,
                     onPanUpdate: onDrag,
-                    onPanEnd: (_) => _savePanelLayout(savePosition: false),
+                    onPanEnd: (_) => onDragEnd(),
+                    onPanCancel: onDragEnd,
                     child: Container(
                       // 手指按不准 20×4：热区给到 28 高，横杠加长到 80×6。
                       // 再高就要从已经很紧的 AI 面板里抢高度了。
@@ -2332,7 +2420,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                   ))
             : GestureDetector(
                 onPanUpdate: onDrag,
-                onPanEnd: (_) => _savePanelLayout(savePosition: false),
+                onPanEnd: (_) => onDragEnd(),
+                onPanCancel: onDragEnd,
                 child: MouseRegion(
                   cursor: isRight
                       ? SystemMouseCursors.resizeColumn
@@ -2341,24 +2430,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                 ),
               );
 
-        // 80 列保护：横向分栏时终端一侧不得被面板挤到 80 列以下。
-        // 像素宽度 → 本次容器的比例。默认 320（设计稿固定列宽），
-        // 拖过分隔条就用手动值；240px 下限同样换算成比例交给同一条 clamp。
-        final panelExtent = isRight ? totalW : totalH;
-        final wantWidth = _aiPanelWidthFor(tab?.id) ?? _kAiPanelDefaultWidth;
-        final ratio =
-            panelExtent > 0 ? (wantWidth / panelExtent).clamp(0.0, 1.0) : 0.25;
-        final minRatio = panelExtent > 0
-            ? (240.0 / panelExtent).clamp(0.0, 1.0)
-            : _minPanelRatio;
-        final aiPanelSize = aiPanelSizeFor(
-          totalExtent: panelExtent,
-          ratio: ratio,
-          enforce80Cols: isRight,
-          fontSize: _terminalFontSize,
-          minRatio: minRatio,
-          maxRatio: _maxPanelRatio,
-        );
         // 活动 tab 的 AI 面板局部订阅完整 agent 状态：流式高频更新只重建
         // 这棵子树，不再带动整页和其他 tab 工作区。非活动 tab 用页面传入的
         // 快照（Offstage 不可见，切回时页面重建会刷新）。
@@ -2379,41 +2450,74 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
                 ],
               );
 
-        if (isRight) {
-          // AI 占右列 → SFTP 只能在终端列的下方（设计稿 "center ai"/"sftp ai"）。
-          final terminalColumn = showSftp && tab != null
-              ? _withSftpBottom(terminalArea, tab, active: isActive)
-              : terminalArea;
-          return Row(
-            children: [
-              Expanded(child: terminalColumn),
-              dragHandle,
-              SizedBox(width: aiPanelSize, child: aiContent),
-            ],
-          );
-        } else {
-          // 底部布局：移动端 AI 面板顶部添加下滑收起手势
-          Widget aiPanelWithSwipe = _isMobile
-              ? GestureDetector(
-                  onVerticalDragEnd: (details) {
-                    // 下滑速度超过阈值时收起 AI 面板
-                    if (details.primaryVelocity != null &&
-                        details.primaryVelocity! > 300) {
-                      setState(() => _setAiPanelVisible(tab?.id, false));
-                    }
-                  },
-                  child: SizedBox(height: aiPanelSize, child: aiContent),
-                )
-              : SizedBox(height: aiPanelSize, child: aiContent);
+        // AI 占右列时，SFTP 只能挂在终端列的下方（设计稿 "center ai"/"sftp ai"）。
+        final rightTerminalColumn = isRight && showSftp && tab != null
+            ? _withSftpBottom(terminalArea, tab, active: isActive)
+            : terminalArea;
 
-          return sftpCol(Column(
-            children: [
-              Expanded(child: terminalArea),
-              dragHandle,
-              aiPanelWithSwipe,
-            ],
-          ));
-        }
+        // 拖拽期间只重建「分栏 + 手柄」这棵子树：terminalArea / aiContent 传的
+        // 是同一个 widget 实例，Flutter 在 updateChild 里短路，终端 widget 树和
+        // Agent 消息列表不会跟着重建（这是手机上拖动掉帧的主因）。
+        final split = ValueListenableBuilder<double?>(
+          valueListenable: panelDrag,
+          builder: (context, draggedWidth, __) {
+            // 80 列保护：横向分栏时终端一侧不得被面板挤到 80 列以下。
+            // 像素宽度 → 本次容器的比例。默认 320（设计稿固定列宽），
+            // 拖过分隔条就用手动值；240px 下限同样换算成比例交给同一条 clamp。
+            final wantWidth = draggedWidth ??
+                _aiPanelWidthFor(tab?.id) ??
+                _kAiPanelDefaultWidth;
+            final ratio = panelExtent > 0
+                ? (wantWidth / panelExtent).clamp(0.0, 1.0)
+                : 0.25;
+            final minRatio = panelExtent > 0
+                ? (240.0 / panelExtent).clamp(0.0, 1.0)
+                : _minPanelRatio;
+            final aiPanelSize = aiPanelSizeFor(
+              totalExtent: panelExtent,
+              ratio: ratio,
+              enforce80Cols: isRight,
+              fontSize: _terminalFontSize,
+              minRatio: minRatio,
+              maxRatio: _maxPanelRatio,
+            );
+
+            if (isRight) {
+              return Row(
+                children: [
+                  Expanded(child: rightTerminalColumn),
+                  dragHandle,
+                  SizedBox(width: aiPanelSize, child: aiContent),
+                ],
+              );
+            }
+            // 底部布局：移动端 AI 面板顶部添加下滑收起手势
+            final aiPanelWithSwipe = _isMobile
+                ? GestureDetector(
+                    onVerticalDragEnd: (details) {
+                      // 下滑速度超过阈值时收起 AI 面板
+                      if (details.primaryVelocity != null &&
+                          details.primaryVelocity! > 300) {
+                        setState(() => _setAiPanelVisible(tab?.id, false));
+                      }
+                    },
+                    child: SizedBox(height: aiPanelSize, child: aiContent),
+                  )
+                : SizedBox(height: aiPanelSize, child: aiContent);
+
+            return Column(
+              children: [
+                Expanded(child: terminalArea),
+                dragHandle,
+                aiPanelWithSwipe,
+              ],
+            );
+          },
+        );
+
+        // 底部布局的 SFTP 挂在分栏外侧，包在 notifier 外面 —— 它不随拖拽变化，
+        // 不该跟着每帧重建。
+        return isRight ? split : sftpCol(split);
       });
     }
 
@@ -3122,6 +3226,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
     _tabAiPanelVisible.remove(tab.id);
     _tabAiPanelPosition.remove(tab.id);
     _tabAiPanelWidth.remove(tab.id);
+    // 只从表里摘掉，不在这里 dispose：手势是异步收尾的，同一个标签被另一根
+    // 手指同时关闭时，在途的 onPanUpdate/onPanEnd 还会写这条 notifier ——
+    // dispose 后的 ValueNotifier 赋值会在 debug 触发断言（ChangeNotifier
+    // notifyListeners 的 debugAssertNotDisposed）。统一在页面 dispose 释放。
+    _tabPanelDragWidth.remove(tab.id);
     _tabSftpVisible.remove(tab.id);
     await ref.read(tp.terminalProvider.notifier).closeTab(tab.id);
     if (!mounted) return;
@@ -6783,6 +6892,34 @@ class _TerminalPageState extends ConsumerState<TerminalPage> with RouteAware {
             ReconnectingBanner(
               tc: tc,
               hostLabel: _reconnectingHostLabel!,
+            ),
+          // 记忆候选卡片：任务成功结束后出现，不阻塞任何流程；用户勾选写入
+          // 或忽略后消失。放在底部常驻区以保证手机竖屏也能看到。
+          // key 绑定 taskId：taskId 是引擎为每个任务生成的 UUIDv4，一批候选
+          // 恰来自一个成功任务，因此每个批次唯一。没有 key 时 Element 会被
+          // 复用，新批次沿用旧勾选/编辑状态（批次更长还会 RangeError）。
+          if (agentState.pendingMemoryCandidates != null)
+            MemoryCandidateCard(
+              key: ValueKey(
+                agentState.pendingMemoryCandidates!.taskId ??
+                    identityHashCode(agentState.pendingMemoryCandidates!),
+              ),
+              batch: agentState.pendingMemoryCandidates!,
+              onCommit: (selected, shareToGroup) async {
+                final scope = _currentTabId;
+                if (scope == null) {
+                  return const HostMemoryCommitResult(
+                      written: 0, droppedReasons: ['当前没有活动会话，未写入']);
+                }
+                return ref.read(agentProvider.notifier).commitMemoryCandidates(
+                    scope, agentState.pendingMemoryCandidates!, selected,
+                    shareToGroup: shareToGroup);
+              },
+              onDismiss: () {
+                final scope = _currentTabId;
+                if (scope == null) return;
+                ref.read(agentProvider.notifier).dismissMemoryCandidates(scope);
+              },
             ),
           // 常驻运行条：目标 / 阶段 / 步数 / 计时 / 计划进度 / 暂停停止
           if (agentState.currentTask != null &&

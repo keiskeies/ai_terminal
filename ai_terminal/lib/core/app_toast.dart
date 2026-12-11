@@ -118,7 +118,10 @@ class _TopToastState extends State<_TopToast>
     final accent = snackBar.backgroundColor ?? tc.brand;
     final action = snackBar.action;
     return Positioned(
-      top: MediaQuery.paddingOf(context).top + 12,
+      // 顶栏下方：顶部提示不能压在页面最上面一排功能按钮上 —— 提示存活期间
+      // （默认 4s）那排入口既点不到、视觉上也被遮住。kToolbarHeight 是标准
+      // AppBar 高度，比页面自绘顶栏（如终端页 42）略高，取大值保证不重叠。
+      top: MediaQuery.paddingOf(context).top + kToolbarHeight + pSmall,
       left: 0,
       right: 0,
       child: Align(
@@ -185,6 +188,20 @@ class _TopToastState extends State<_TopToast>
                               child: Text(action.label),
                             ),
                           ],
+                          const SizedBox(width: 2),
+                          // 关闭按钮：提示不能只靠超时消失，用户需要立刻腾出
+                          // 视线/点击区域（手机上尤其明显），所以始终给一个叉。
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(context)
+                                .closeButtonTooltip,
+                            onPressed: () => _dismiss(),
+                            icon: const Icon(Icons.close, size: 16),
+                            color: tc.textMuted,
+                            padding: EdgeInsets.zero,
+                            constraints:
+                                const BoxConstraints.tightFor(width: 30, height: 30),
+                            visualDensity: VisualDensity.compact,
+                          ),
                         ],
                       ),
                     ),

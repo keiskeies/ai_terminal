@@ -1,4 +1,5 @@
 import '../core/l10n_holder.dart';
+import '../utils/template_vars.dart';
 
 /// 工作流类型
 enum RunbookType {
@@ -65,31 +66,23 @@ class Runbook {
   })  : createdAt = DateTime.now(),
         updatedAt = DateTime.now();
 
-  /// 获取内容中的所有变量名 {{var}}
-  List<String> getAllVariables() {
-    final regex = RegExp(r'\{\{(\w+)\}\}');
-    return regex.allMatches(content).map((m) => m.group(1)!).toSet().toList();
-  }
+  /// 内容中的所有变量名 `{{var}}`（含写法不规范的那些）。
+  ///
+  /// 匹配口径见 [TemplateVars]：列出、校验、替换必须共用同一套正则，否则
+  /// 会出现"判定为已填、实际没替换"，字面量 `{{host name}}` 静默进 shell。
+  List<String> getAllVariables() => TemplateVars.namesOf(content);
 
-  /// 替换变量后的内容
-  String resolveContent(Map<String, String> values) {
-    var resolved = content;
-    values.forEach((key, value) {
-      resolved = resolved.replaceAll('{{$key}}', value);
-    });
-    return resolved;
-  }
+  /// 替换变量后的内容（未填的占位符原样保留，见 [TemplateVars.resolve]）
+  String resolveContent(Map<String, String> values) =>
+      TemplateVars.resolve(content, values);
 
   /// 检查是否有未填充的变量
-  bool hasUnfilledVariables(Map<String, String> values) {
-    final vars = getAllVariables();
-    for (final v in vars) {
-      if (!values.containsKey(v) || values[v]!.isEmpty) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool hasUnfilledVariables(Map<String, String> values) =>
+      TemplateVars.hasUnfilled(content, values);
+
+  /// 未填充的变量名（报错时要列出来，判据必须与 [hasUnfilledVariables] 同源）。
+  List<String> unfilledVariables(Map<String, String> values) =>
+      TemplateVars.unfilledOf(content, values);
 
   Runbook clone() {
     return Runbook.create(

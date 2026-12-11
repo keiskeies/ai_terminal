@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
@@ -242,6 +243,13 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
                   '${p.baselineHash.isEmpty ? '' : ' · ${p.baselineHash}'}',
                   style: TextStyle(color: tc.textMuted, fontSize: fMicro),
                 ),
+              ),
+              // 主机详情直接展开该主机的记忆，省去在记忆页再选一次主机
+              TextButton(
+                onPressed: () =>
+                    context.push('/host-memory?hostId=${p.hostId}'),
+                child: Text(UiText.t('记忆', 'Memory'),
+                    style: const TextStyle(fontSize: fMicro)),
               ),
               TextButton(
                 onPressed: () => _showDetail(p),

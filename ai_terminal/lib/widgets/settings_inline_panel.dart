@@ -20,6 +20,7 @@ import '../providers/knowledge_rule_provider.dart';
 import '../services/ai_model_selection_service.dart';
 import '../services/change_window_service.dart';
 import '../services/daos.dart';
+import '../services/host_memory_rules.dart';
 import '../services/mcp_manager.dart';
 import '../services/mcp_models.dart';
 import '../services/notification_service.dart';
@@ -90,6 +91,8 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
   Set<int> _cwDays = {};
   bool _biometricsAvailable = false;
   String _biometricType = '';
+  bool _hostMemAutoPropose = true;
+  int _hostMemInjectBudget = HostMemoryRules.injectionCharBudget;
   final LocalAuthentication _localAuth = LocalAuthentication();
 
   // ---- 抽屉内的子视图 ----------------------------------------------------
@@ -151,6 +154,13 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
 
       _appLockEnabled =
           SettingsDao.getCached('appLockEnabled', defaultValue: false) == true;
+
+      // 记忆总开关：缺省即开启（与 engine 侧 defaultPropose=true 同口径）；
+      // 预算缺省沿用 HostMemoryRules 常量，不在两处各写一个字面量。
+      final autoPropose = SettingsDao.getCached('hostMemoryAutoPropose');
+      if (autoPropose is bool) _hostMemAutoPropose = autoPropose;
+      final memBudget = SettingsDao.getCached('hostMemoryInjectBudget');
+      if (memBudget is num) _hostMemInjectBudget = memBudget.toInt();
 
       final cw = ChangeWindowService.config;
       _cwEnabled = cw.enabled;
@@ -478,6 +488,32 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
               : () =>
                   _setCommandTimeoutMultiplier(_commandTimeoutMultiplier + 0.5),
         ),
+        const SizedBox(height: 10),
+        _label(tc, UiText.t('主机记忆', 'Host memory')),
+        const SizedBox(height: 6),
+        _toggleRow(
+          tc,
+          UiText.t('任务结束自动提议记忆', 'Auto-propose memories after a task'),
+          _hostMemAutoPropose,
+          (v) async {
+            _hostMemAutoPropose = v;
+            await _set('hostMemoryAutoPropose', v);
+          },
+        ),
+        const SizedBox(height: 8),
+        _label(tc, UiText.t('注入预算（字符）', 'Injection budget (chars)')),
+        const SizedBox(height: 6),
+        _chips(
+            tc,
+            const [
+              ('1000', '1000', '1k'),
+              ('2000', '2000', '2k'),
+              ('4000', '4000', '4k'),
+            ],
+            '$_hostMemInjectBudget', (v) async {
+          _hostMemInjectBudget = int.parse(v);
+          await _set('hostMemoryInjectBudget', _hostMemInjectBudget);
+        }),
         const SizedBox(height: 10),
         Row(
           children: [

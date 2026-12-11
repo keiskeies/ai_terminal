@@ -3,6 +3,7 @@ import 'package:ai_terminal/services/agent_tool.dart';
 import 'package:ai_terminal/services/multi_host_executor.dart';
 import 'package:ai_terminal/services/agent_host_registry.dart';
 import 'package:ai_terminal/services/file_sync_service.dart';
+import 'package:ai_terminal/services/workflow_tools.dart';
 
 /// `AgentTool.mutatesTarget` 的判定矩阵（P5 的闸口判据）
 ///
@@ -49,6 +50,11 @@ void main() {
       // 拦了会把 `exec_on web1 "tail -n 20 app.log"` 也拒掉
       expect(ExecOnTool(multi).mutatesTarget, isFalse);
       expect(ExecBatchTool(multi).mutatesTarget, isFalse);
+      // runbook_run 的 kind 是 write（模板确实可能改生产），但它内部已按
+      // SafetyGuard 给模板命令定级并自查封网期。若这里落到基类的 kind 判定
+      // 上，封网期里连 `df -h` 这种只读模板都会被引擎拒掉，工具自己的
+      // checkCommand 与"只读模板仍可执行"的提示全成废话。
+      expect(RunbookRunTool().mutatesTarget, isFalse);
     });
 
     test('只读工具', () {

@@ -11,6 +11,7 @@ import '../core/builtin_runbook_i18n.dart';
 import '../core/ui_text.dart';
 import '../models/runbook.dart';
 import '../providers/runbook_provider.dart';
+import '../widgets/runbook_drafts_panel.dart';
 import '../core/app_toast.dart';
 
 const _uuid = Uuid();
@@ -115,6 +116,14 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
             icon: Icon(Icons.file_download_outlined, color: tc.textMain),
             tooltip: l10n.runbookImportTooltip,
             onPressed: () => _showImportDialog(),
+          ),
+          // 工作流草案：AI 起草、等待用户确认后写入模板库。
+          IconButton(
+            icon: Icon(Icons.auto_awesome_motion_outlined, color: tc.textMain),
+            tooltip: UiText.t('工作流草案', 'Workflow drafts'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const RunbookDraftsPanel(),
+            )),
           ),
         ],
       ),

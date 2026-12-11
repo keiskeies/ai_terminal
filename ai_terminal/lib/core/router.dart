@@ -14,6 +14,9 @@ import '../pages/change_records_page.dart';
 import '../pages/host_profiles_page.dart';
 import '../pages/managed_jobs_page.dart';
 import '../pages/runbook_schedules_page.dart';
+import '../pages/host_memory_page.dart';
+import '../widgets/host_drafts_panel.dart';
+import '../widgets/runbook_drafts_panel.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -155,6 +158,23 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/settings/notification',
       builder: (context, state) => SettingsPage(initialGroup: 'notification'),
+    ),
+    // 主机记忆：AI 沉淀的语义事实，按主机浏览/编辑
+    GoRoute(
+      path: '/host-memory',
+      builder: (context, state) => HostMemoryPage(
+        initialHostId: state.uri.queryParameters['hostId'],
+      ),
+    ),
+    // 连接草案：AI 起草、等待用户补凭据并保存
+    GoRoute(
+      path: '/host-drafts',
+      builder: (context, state) => const HostDraftsPanel(),
+    ),
+    // 工作流草案：AI 起草、等待用户确认后写入模板库
+    GoRoute(
+      path: '/runbook-drafts',
+      builder: (context, state) => const RunbookDraftsPanel(),
     ),
   ],
 );

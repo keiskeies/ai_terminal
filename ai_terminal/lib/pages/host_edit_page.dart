@@ -9,7 +9,9 @@ import '../core/theme_colors.dart';
 import '../core/credentials_store.dart';
 import '../core/ui_text.dart';
 import '../models/host_config.dart';
+import '../models/host_draft.dart';
 import '../providers/app_providers.dart';
+import '../services/daos.dart';
 import '../widgets/color_picker_row.dart';
 import '../widgets/settings_row_card.dart';
 import '../l10n/app_localizations.dart';
@@ -29,12 +31,19 @@ class HostEditPage extends ConsumerStatefulWidget {
   final VoidCallback? onSaved;
   final VoidCallback? onCancel;
 
+  /// AI 起草的连接草案：打开时预填非敏感字段，凭据仍由用户输入。
+  ///
+  /// 只在"新建"场景生效（hostId 为空）。草案 id 用于保存成功后回写状态，
+  /// 不预填任何密码/私钥——草案模型本身也没有这些字段。
+  final HostDraft? draft;
+
   const HostEditPage({
     super.key,
     this.hostId,
     this.embedded = false,
     this.onSaved,
     this.onCancel,
+    this.draft,
   });
 
   @override
@@ -83,8 +92,34 @@ class _HostEditPageState extends ConsumerState<HostEditPage> {
     super.initState();
     if (_isEditing) {
       _loadExistingHost();
+    } else if (widget.draft != null) {
+      _prefillFromDraft(widget.draft!);
     } else {
       _groupController.text = L10n.str.hostDefaultGroup;
+    }
+  }
+
+  /// 用 AI 草案预填非敏感字段。
+  ///
+  /// 只填地址/端口/用户/认证方式/分组/跳板机；密码与私钥输入框保持为空，
+  /// 由用户本机输入。草案里也没有这些字段，这里无从"预填凭据"。
+  void _prefillFromDraft(HostDraft draft) {
+    _nameController.text = draft.name;
+    _hostController.text = draft.host;
+    _portController.text = draft.port.toString();
+    _usernameController.text = draft.username;
+    _authType = draft.authType;
+    _groupController.text = (draft.groupName == null || draft.groupName!.isEmpty)
+        ? L10n.str.hostDefaultGroup
+        : draft.groupName!;
+    _tagColor = draft.tagColor;
+    final hasJump = draft.jumpHost != null && draft.jumpHost!.isNotEmpty;
+    if (hasJump) {
+      _jumpHostController.text = draft.jumpHost!;
+      _jumpPortController.text = draft.jumpPort.toString();
+      _jumpUsernameController.text = draft.jumpUsername ?? 'root';
+      _jumpAuthType = draft.jumpAuthType ?? 'password';
+      _jumpExpanded = true;
     }
   }
 
@@ -818,6 +853,18 @@ class _HostEditPageState extends ConsumerState<HostEditPage> {
       await ref.read(hostsProvider.notifier).updateHost(config);
     } else {
       await ref.read(hostsProvider.notifier).addHost(config);
+    }
+
+    // 草案落库成功：把草案标记为已接受，退出待处理列表。
+    // 只在新建立（hostId 来自草案预填）时回写，避免误改无关草案。
+    if (!_isEditing && widget.draft != null) {
+      try {
+        await HostDraftsDao.updateStatus(
+            widget.draft!.id, HostDraftStatus.accepted);
+      } catch (e) {
+        // 草案状态回写失败不影响主机已保存的事实，但要让用户知道
+        debugPrint('[HostEditPage] 草案状态回写失败: $e');
+      }
     }
 
     if (mounted) {

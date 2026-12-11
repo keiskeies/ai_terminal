@@ -1,3 +1,5 @@
+import '../utils/template_vars.dart';
+
 class CommandSnippet {
   late String id;
 
@@ -22,31 +24,14 @@ class CommandSnippet {
   })  : variables = variables ?? [],
         createdAt = DateTime.now();
 
-  /// 替换变量后的命令
-  String resolveCommand(Map<String, String> values) {
-    var resolved = command;
-    values.forEach((key, value) {
-      resolved = resolved.replaceAll('{{$key}}', value);
-    });
-    return resolved;
-  }
+  /// 替换变量后的命令（未填的占位符原样保留，见 [TemplateVars.resolve]）
+  String resolveCommand(Map<String, String> values) =>
+      TemplateVars.resolve(command, values);
 
   /// 检查是否有未填充的变量
-  bool hasUnfilledVariables(Map<String, String> values) {
-    final regex = RegExp(r'\{\{(\w+)\}\}');
-    final matches = regex.allMatches(command);
-    for (final match in matches) {
-      final varName = match.group(1)!;
-      if (!values.containsKey(varName) || values[varName]!.isEmpty) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool hasUnfilledVariables(Map<String, String> values) =>
+      TemplateVars.hasUnfilled(command, values);
 
-  /// 获取所有变量名
-  List<String> getAllVariables() {
-    final regex = RegExp(r'\{\{(\w+)\}\}');
-    return regex.allMatches(command).map((m) => m.group(1)!).toSet().toList();
-  }
+  /// 获取所有变量名（与替换同一套匹配口径，见 [TemplateVars]）
+  List<String> getAllVariables() => TemplateVars.namesOf(command);
 }

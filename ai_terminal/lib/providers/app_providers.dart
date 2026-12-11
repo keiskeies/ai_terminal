@@ -5,6 +5,7 @@ import '../models/host_config.dart';
 import '../models/ai_model_config.dart';
 import '../models/ai_endpoint.dart';
 import '../services/ai_model_selection_service.dart';
+import '../services/agent_logger.dart';
 import '../models/command_snippet.dart';
 import '../models/chat_session.dart';
 
@@ -40,9 +41,22 @@ class HostsNotifier extends StateNotifier<AsyncValue<List<HostConfig>>> {
     await loadHosts();
   }
 
-  Future<void> deleteHost(String id) async {
+  /// 删除主机并级联清理其记忆。
+  ///
+  /// 返回 false 表示主机已删除、但记忆清理失败（孤儿记忆需要手动清）。
+  /// 记忆失败不阻断删主机（主机已删，回滚更糟），但必须让调用方知道 ——
+  /// 只 debugPrint 等于告诉用户"记忆已随主机清理"而实际没清（R8）。
+  Future<bool> deleteHost(String id) async {
     await HostsDao.delete(id);
+    var memoryCleaned = true;
+    try {
+      await HostMemoriesDao.deleteByHost(id);
+    } catch (e) {
+      agentLogger.warn('Hosts', '删除主机 $id 的记忆失败，需手动清理: $e');
+      memoryCleaned = false;
+    }
     await loadHosts();
+    return memoryCleaned;
   }
 
   Map<String, List<HostConfig>> getHostsByGroup() {

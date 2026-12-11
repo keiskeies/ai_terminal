@@ -26,6 +26,10 @@ import '../models/host_profile.dart';
 import '../models/managed_job.dart';
 import '../models/runbook_schedule.dart';
 import '../models/agent_permission_mode.dart';
+import '../models/host_memory.dart';
+import '../models/host_draft.dart';
+import '../models/runbook_draft.dart';
+import 'host_memory_rules.dart';
 
 // ═══════════════════════════════════════════════════════════
 // HostsDao
@@ -33,6 +37,11 @@ import '../models/agent_permission_mode.dart';
 class HostsDao {
   // 内存缓存：启动时加载，sync 读路径使用（如 MultiHostExecutor）
   static List<HostConfig> _cache = [];
+
+  /// 测试注入口：与其余 DAO 同口径。记忆的 host→group→global 作用域合并要
+  /// 靠主机的 group 才能验证，而 DbInit 在单测里不可用。
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
 
   static Future<void> loadCache() async {
     _cache = await getAll();
@@ -50,12 +59,12 @@ class HostsDao {
   }
 
   static Future<List<HostConfig>> getAll() async {
-    final rows = await DbInit.db.query('hosts', orderBy: 'createdAt ASC');
+    final rows = await _db.query('hosts', orderBy: 'createdAt ASC');
     return rows.map(_fromRow).toList();
   }
 
   static Future<HostConfig?> getById(String id) async {
-    final rows = await DbInit.db
+    final rows = await _db
         .query('hosts', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : _fromRow(rows.first);
   }
@@ -67,19 +76,19 @@ class HostsDao {
     } else {
       _cache.add(h);
     }
-    await DbInit.db.insert('hosts', _toRow(h),
+    await _db.insert('hosts', _toRow(h),
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static Future<void> delete(String id) async {
     _cache.removeWhere((e) => e.id == id);
-    await DbInit.db.delete('hosts', where: 'id = ?', whereArgs: [id]);
+    await _db.delete('hosts', where: 'id = ?', whereArgs: [id]);
   }
 
   /// 清空所有主机（同步清缓存 + 异步清表）
   static Future<void> clearAll() async {
     _cache = [];
-    await DbInit.db.delete('hosts');
+    await _db.delete('hosts');
   }
 
   static Map<String, dynamic> _toRow(HostConfig h) => {
@@ -1117,6 +1126,12 @@ class RunbooksDao {
   // 内存缓存：启动时加载，sync 读路径使用
   static List<Runbook> _cache = [];
 
+  /// 测试注入口：与其余 DAO 同口径，未设置时用生产库。
+  /// 工具层单测需要真实建表（runbook_schedule 会为已存在的工作流建计划），
+  /// 而 DbInit 在测试里不可用。
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
   static Future<void> loadCache() async {
     _cache = await getAll();
   }
@@ -1133,12 +1148,12 @@ class RunbooksDao {
   }
 
   static Future<List<Runbook>> getAll() async {
-    final rows = await DbInit.db.query('runbooks', orderBy: 'createdAt ASC');
+    final rows = await _db.query('runbooks', orderBy: 'createdAt ASC');
     return rows.map(_fromRow).toList();
   }
 
   static Future<Runbook?> getById(String id) async {
-    final rows = await DbInit.db
+    final rows = await _db
         .query('runbooks', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : _fromRow(rows.first);
   }
@@ -1150,13 +1165,13 @@ class RunbooksDao {
     } else {
       _cache.add(r);
     }
-    await DbInit.db.insert('runbooks', _toRow(r),
+    await _db.insert('runbooks', _toRow(r),
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static Future<void> delete(String id) async {
     _cache.removeWhere((e) => e.id == id);
-    await DbInit.db.delete('runbooks', where: 'id = ?', whereArgs: [id]);
+    await _db.delete('runbooks', where: 'id = ?', whereArgs: [id]);
   }
 
   /// 执行次数 +1，并更新 lastRunAt（同步更新缓存 + 异步写库）
@@ -1166,7 +1181,7 @@ class RunbooksDao {
       rb.runCount += 1;
       rb.lastRunAt = DateTime.now();
     }
-    await DbInit.db.rawUpdate(
+    await _db.rawUpdate(
       "UPDATE runbooks SET runCount = runCount + 1, lastRunAt = ? WHERE id = ?",
       [DateTime.now().millisecondsSinceEpoch, id],
     );
@@ -2826,4 +2841,720 @@ class KnowledgeRulesDao {
       ..updatedAt = DateTime.fromMillisecondsSinceEpoch(r['updatedAt'] as int);
     return rule;
   }
+}
+
+// ═══════════════════════════════════════════════════════════
+// HostMemoriesDao
+// ═══════════════════════════════════════════════════════════
+/// 主机记忆的数据访问层。
+///
+/// 与知识规范不同：记忆需要"按作用域合并 + 排序 + 命中计数"，因此缓存
+/// 保留**全部记录**（有效 + 历史 + 过期），注入路径只取有效集。
+class HostMemoriesDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  /// 全量缓存：含历史（superseded）与过期条目。
+  /// 规模受 [_retainPerScope] 兜底限制，避免长期使用后无限增长。
+  ///
+  /// **写入不变量：先库后缓存。** 缓存是库的镜像，任何一条写路径都必须先让
+  /// DB 落定（失败即抛给调用方，R8），再改缓存。反过来先改缓存会在写失败时
+  /// 留下"界面显示已保存、重开就没了"的假状态，且没有任何修复路径（除了
+  /// 重启触发 [loadCache]）。理由与细节见 [upsertVersioned]。
+  static List<HostMemory> _cache = [];
+
+  /// 单作用域保留总条数上限（含有效 + 历史 + 过期）。
+  ///
+  /// 依据：运维事实的"版本"通常个位数（换个发布方式、改个路径），50 条
+  /// 足以覆盖半年到一年的演进；超出后优先淘汰最旧的历史/过期条目，
+  /// **有效且未过期的版本永不自动删除**。
+  static const int _retainPerScope = 50;
+
+  /// 仅供保留上限的回归测试读取（测试要断言"淘汰后 ≤ 上限"，不能自己抄一遍 50）。
+  @visibleForTesting
+  static int get retainPerScopeForTest => _retainPerScope;
+
+  /// global 作用域的固定 scopeId 占位符。
+  static const String globalScopeId = '*';
+
+  static Future<void> loadCache() async {
+    final rows = await _db.query('host_memories', orderBy: 'updatedAt DESC');
+    _cache = rows.map(_fromRow).toList(growable: true);
+  }
+
+  /// 同步获取当前全部缓存（含历史/过期）。
+  static List<HostMemory> get cached => List.unmodifiable(_cache);
+
+  static HostMemory? getCachedById(String id) {
+    for (final m in _cache) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// 某作用域下未取代的记录（不看有效期；有效期判断交给调用方）。
+  static HostMemory? findActiveByKey({
+    required HostMemoryScope scope,
+    required String scopeId,
+    required String memKey,
+  }) {
+    for (final m in _cache) {
+      if (m.scope == scope &&
+          m.scopeId == scopeId &&
+          m.memKey == memKey &&
+          m.supersededBy == null) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  /// 取某主机可见的候选：host + 其分组 + global（均为当前有效且未过期）。
+  static List<HostMemory> candidatesForHost({
+    required String hostId,
+    String? group,
+  }) {
+    final now = DateTime.now();
+    return _cache
+        .where((m) =>
+            m.supersededBy == null &&
+            m.isValidAt(now) &&
+            ((m.scope == HostMemoryScope.host && m.scopeId == hostId) ||
+                (group != null &&
+                    m.scope == HostMemoryScope.group &&
+                    m.scopeId == group) ||
+                (m.scope == HostMemoryScope.global &&
+                    m.scopeId == globalScopeId)))
+        .toList(growable: false);
+  }
+
+  /// 列出某作用域当前有效的记忆（UI 管理用）。
+  static List<HostMemory> activeByScope(HostMemoryScope scope, String scopeId) {
+    final now = DateTime.now();
+    return _cache
+        .where((m) =>
+            m.scope == scope &&
+            m.scopeId == scopeId &&
+            m.supersededBy == null &&
+            m.isValidAt(now))
+        .toList(growable: false);
+  }
+
+  /// 写入一条新版本记忆，并处理与既有有效版本的冲突。
+  ///
+  /// - 同 scope+scopeId+memKey 既有有效记录内容**相同** → NOOP：只刷新
+  ///   时间戳并返回既有记录，不产生新版本。
+  /// - 内容**不同** → 旧版 supersededBy = 新版 id，再插入新版。
+  ///
+  /// 设计文档 §4.5 还写了"旧条 `valid_to = now`"，实现有意**不**这么做：
+  /// `valid_to` 是"这条事实本身失效"的时间（软删/淡忘靠它，[restore] 能在
+  /// 90 天内还原），而"被新版本取代"记在 `supersededBy`。同一件事写两个字段
+  /// 会让 restore 无法还原——它拒绝已 superseded 的条目，却要把 valid_to 改回
+  /// 原值才能"复活"，而原值此时已被覆盖、无从推断。读取侧
+  /// （[findActiveByKey]/注入选择）一律要求 `supersededBy == null`，所以
+  /// 少写这一笔不会让被取代的条目漏进注入，行为与文档一致。
+  ///
+  /// 顺序是"先库后缓存"：缓存是数据库的镜像，任何一步 DB 写失败都必须让
+  /// 异常抛给调用方（R8）而缓存保持原样。反过来先改缓存会在写失败时留下
+  /// "界面显示已保存、重开就没了"的假状态，而且后续 [findActiveByKey]
+  /// 会基于这条不存在的记录继续 supersede。
+  ///
+  /// supersede 走 `UPDATE ... WHERE supersededBy IS NULL`（以库为准，不是以
+  /// 缓存为准），因此 insert 时可能撞上唯一索引的行已全部改为历史版本，
+  /// insert 的 `replace` 只可能替换同 id 自身 —— 不会连带删掉另一条有效版本。
+  ///
+  /// supersede 与插入之间若崩溃，可能留下旧版已标取代而新版未插入；此时
+  /// 该 key 会暂时无有效版本，下次写入即可自愈，不会出现"两个有效版本"
+  /// （部分唯一索引会拒绝）。
+  static Future<HostMemory> upsertVersioned(HostMemory incoming) async {
+    final existing = findActiveByKey(
+      scope: incoming.scope,
+      scopeId: incoming.scopeId,
+      memKey: incoming.memKey,
+    );
+
+    if (existing != null &&
+        HostMemoryRules.contentEquals(existing.content, incoming.content)) {
+      final refreshed = existing.copyWith(updatedAt: DateTime.now());
+      // 先写库：失败时缓存里那条仍是旧时间戳，不会出现"看起来已刷新"
+      await _db.update(
+        'host_memories',
+        {'updatedAt': refreshed.updatedAt.millisecondsSinceEpoch},
+        where: 'id = ?',
+        whereArgs: [refreshed.id],
+      );
+      final idx = _cache.indexWhere((e) => e.id == refreshed.id);
+      if (idx >= 0) _cache[idx] = refreshed;
+      return refreshed;
+    }
+
+    // 以库为准地取代同 key 的其它有效版本（缓存可能落后于库）
+    await _db.rawUpdate(
+      'UPDATE host_memories SET supersededBy = ? '
+      'WHERE scope = ? AND scopeId = ? AND memKey = ? '
+      'AND supersededBy IS NULL AND id != ?',
+      [
+        incoming.id,
+        incoming.scope.name,
+        incoming.scopeId,
+        incoming.memKey,
+        incoming.id,
+      ],
+    );
+    for (var i = 0; i < _cache.length; i++) {
+      final m = _cache[i];
+      if (m.id != incoming.id &&
+          m.supersededBy == null &&
+          m.scope == incoming.scope &&
+          m.scopeId == incoming.scopeId &&
+          m.memKey == incoming.memKey) {
+        _cache[i] = m.copyWith(supersededBy: incoming.id);
+      }
+    }
+
+    await _db.insert('host_memories', _toRow(incoming),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    final idx = _cache.indexWhere((e) => e.id == incoming.id);
+    if (idx >= 0) {
+      _cache[idx] = incoming;
+    } else {
+      _cache.add(incoming);
+    }
+    await _enforceRetention(incoming.scope, incoming.scopeId);
+    return incoming;
+  }
+
+  /// 用户显式删除：物理删除单条，并解除指向它的悬空 supersededBy
+  /// （把被它取代的历史条目重新视作有效，否则那些历史会永远不可见）。
+  static Future<void> delete(String id) async {
+    await _db.delete('host_memories', where: 'id = ?', whereArgs: [id]);
+    _cache.removeWhere((e) => e.id == id);
+
+    final dangling = _cache
+        .where((m) => m.supersededBy == id)
+        .map((m) => m.id)
+        .toList(growable: false);
+    for (final histId in dangling) {
+      final idx = _cache.indexWhere((m) => m.id == histId);
+      if (idx >= 0) {
+        await _db.update('host_memories', {'supersededBy': null},
+            where: 'id = ?', whereArgs: [histId]);
+        _cache[idx] = _copyWithClearedSupersede(_cache[idx]);
+      }
+    }
+  }
+
+  /// 软删除（AI 的 memory_forget）：置 validTo=now，保留可恢复。
+  ///
+  /// 原失效时间存进 [HostMemory.forgottenAt]（首写优先）：直接覆盖 validTo
+  /// 会让"淡忘一次再恢复"把一条本有 TTL 的事实变成永不过期。
+  static Future<void> softForget(String id, {required DateTime now}) async {
+    // 先读缓存拿原失效时间（只读，不算改动），再写库，最后改缓存。
+    final idx = _cache.indexWhere((m) => m.id == id);
+    final originalValidTo =
+        idx < 0 ? null : (_cache[idx].forgottenAt ?? _cache[idx].validTo);
+    await _db.update(
+      'host_memories',
+      {
+        'validTo': now.millisecondsSinceEpoch,
+        if (originalValidTo != null)
+          'forgottenAt': originalValidTo.millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (idx >= 0) {
+      _cache[idx] =
+          _cache[idx].copyWith(validTo: now, forgottenAt: originalValidTo);
+    }
+  }
+
+  /// 恢复软删除（仅限尚未被 superseded 的条目）：把失效时间还原成淡忘之前
+  /// 的原值。原值为 null 表示这条本就不设过期时间。
+  static Future<void> restore(String id) async {
+    final idx = _cache.indexWhere((m) => m.id == id);
+    if (idx < 0 || _cache[idx].supersededBy != null) return;
+    final restored = _copyWithClearedForget(_cache[idx]);
+    final originalMs = restored.validTo?.millisecondsSinceEpoch;
+    await _db.update(
+      'host_memories',
+      {'validTo': originalMs, 'forgottenAt': null},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    _cache[idx] = restored;
+  }
+
+  /// 批量更新命中计数（注入后异步调用，失败不影响主流程）。
+  static Future<void> bumpHits(List<String> ids, {required DateTime now}) async {
+    // 允许测试注入 databaseOverride；生产路径 DbInit 必然已初始化。
+    if (ids.isEmpty || (databaseOverride == null && !DbInit.isInitialized)) {
+      return;
+    }
+    final idSet = ids.toSet();
+    final batch = _db.batch();
+    for (final id in ids) {
+      batch.rawUpdate(
+        'UPDATE host_memories SET hitCount = hitCount + 1, lastUsedAt = ? WHERE id = ?',
+        [now.millisecondsSinceEpoch, id],
+      );
+    }
+    await batch.commit(noResult: true);
+    // 库落定后再动缓存（先库后缓存）。计数只影响排序权重，丢一次无所谓，
+    // 但缓存虚高会在库里其实没涨时把一条从没注入过的记忆顶到前面。
+    for (var i = 0; i < _cache.length; i++) {
+      if (idSet.contains(_cache[i].id)) {
+        _cache[i] = _cache[i].copyWith(
+          hitCount: _cache[i].hitCount + 1,
+          lastUsedAt: now,
+        );
+      }
+    }
+  }
+
+  /// 标记已人工核对（用户编辑或点击确认）：置信度置 1.0。
+  static Future<void> markVerified(String id, {required DateTime now}) async {
+    await _db.update(
+      'host_memories',
+      {
+        'verifiedAt': now.millisecondsSinceEpoch,
+        'confidence': 1.0,
+        'updatedAt': now.millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    final idx = _cache.indexWhere((m) => m.id == id);
+    if (idx >= 0) {
+      _cache[idx] = _cache[idx].copyWith(verifiedAt: now, confidence: 1.0);
+    }
+  }
+
+  /// 删除某主机的全部记忆（删除主机时调用）。
+  ///
+  /// 只删 host 作用域的条目：group/global 行的 `hostId` 是**溯源**字段（记录
+  /// "这条组记忆当初是在哪台机器上写下的"），不是所有权。按 hostId 一起删会
+  /// 把同组其它主机仍在使用的共享记忆静默删掉 —— 那些主机的注入段落会无故缺
+  /// 内容，且用户无从发现。这类行改为清掉溯源字段后保留。
+  static Future<void> deleteByHost(String hostId) async {
+    await _db.delete('host_memories',
+        where: 'scope = ? AND scopeId = ?',
+        whereArgs: [HostMemoryScope.host.name, hostId]);
+    await _db.update(
+      'host_memories',
+      {'hostId': null},
+      where: 'hostId = ? AND scope != ?',
+      whereArgs: [hostId, HostMemoryScope.host.name],
+    );
+    // 两条 DB 写都落定后，缓存按同一规则重算（先库后缓存）。
+    _cache = [
+      for (final m in _cache)
+        if (!(m.scope == HostMemoryScope.host && m.scopeId == hostId))
+          // 该主机的专属记忆：丢弃；group/global 只清溯源字段，条目保留。
+          (m.hostId == hostId ? m.copyWith(clearHostId: true) : m),
+    ];
+  }
+
+  /// 单作用域保留上限兜底：仅淘汰历史/过期条目，有效且未过期的版本保留。
+  static Future<void> _enforceRetention(
+      HostMemoryScope scope, String scopeId) async {
+    final scoped = _cache
+        .where((m) => m.scope == scope && m.scopeId == scopeId)
+        .toList(growable: false);
+    if (scoped.length <= _retainPerScope) return;
+
+    final now = DateTime.now();
+    final droppable = scoped
+        .where((m) => m.supersededBy != null || m.isExpiredAt(now))
+        .toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt)); // 最旧在前
+    final excess = scoped.length - _retainPerScope;
+    for (final m in droppable.take(excess)) {
+      await _db.delete('host_memories', where: 'id = ?', whereArgs: [m.id]);
+      _cache.removeWhere((e) => e.id == m.id);
+    }
+  }
+
+  /// 还原淡忘：validTo 回到原值、forgottenAt 清空。
+  ///
+  /// 不能直接用 `copyWith(clearValidTo: true)` —— 那会把"原本设过 TTL"误写成
+  /// "永不过期"。原值就在 forgottenAt 里。
+  static HostMemory _copyWithClearedForget(HostMemory m) => m.forgottenAt == null
+      ? m.copyWith(clearValidTo: true, clearForgottenAt: true)
+      : m.copyWith(validTo: m.forgottenAt, clearForgottenAt: true);
+
+  static HostMemory _copyWithClearedSupersede(HostMemory m) => HostMemory(
+        id: m.id,
+        scope: m.scope,
+        scopeId: m.scopeId,
+        hostId: m.hostId,
+        kind: m.kind,
+        memKey: m.memKey,
+        content: m.content,
+        source: m.source,
+        taskId: m.taskId,
+        conversationId: m.conversationId,
+        confidence: m.confidence,
+        importance: m.importance,
+        hitCount: m.hitCount,
+        lastUsedAt: m.lastUsedAt,
+        verifiedAt: m.verifiedAt,
+        supersededBy: null,
+        validFrom: m.validFrom,
+        validTo: m.validTo,
+        forgottenAt: m.forgottenAt,
+        createdAt: m.createdAt,
+        updatedAt: DateTime.now(),
+      );
+
+  static Map<String, dynamic> _toRow(HostMemory m) => {
+        'id': m.id,
+        'scope': m.scope.name,
+        'scopeId': m.scopeId,
+        'hostId': m.hostId,
+        'kind': m.kind.name,
+        'memKey': m.memKey,
+        'content': m.content,
+        'source': m.source.name,
+        'taskId': m.taskId,
+        'conversationId': m.conversationId,
+        'confidence': m.confidence,
+        'importance': m.importance,
+        'hitCount': m.hitCount,
+        'lastUsedAt': m.lastUsedAt?.millisecondsSinceEpoch,
+        'verifiedAt': m.verifiedAt?.millisecondsSinceEpoch,
+        'supersededBy': m.supersededBy,
+        'validFrom': m.validFrom.millisecondsSinceEpoch,
+        'validTo': m.validTo?.millisecondsSinceEpoch,
+        'forgottenAt': m.forgottenAt?.millisecondsSinceEpoch,
+        'createdAt': m.createdAt.millisecondsSinceEpoch,
+        'updatedAt': m.updatedAt.millisecondsSinceEpoch,
+      };
+
+  static HostMemory _fromRow(Map<String, dynamic> r) => HostMemory(
+        id: r['id'] as String,
+        scope: HostMemoryScope.values.firstWhere(
+          (s) => s.name == r['scope'],
+          orElse: () => HostMemoryScope.host,
+        ),
+        scopeId: r['scopeId'] as String? ?? '',
+        hostId: r['hostId'] as String?,
+        kind: HostMemoryKind.parse(r['kind'] as String?),
+        memKey: r['memKey'] as String? ?? '',
+        content: r['content'] as String? ?? '',
+        source: HostMemorySource.parse(r['source'] as String?),
+        taskId: r['taskId'] as String?,
+        conversationId: r['conversationId'] as String?,
+        confidence: (r['confidence'] as num?)?.toDouble() ?? 1.0,
+        importance: (r['importance'] as int?) ?? 2,
+        hitCount: (r['hitCount'] as int?) ?? 0,
+        lastUsedAt: _dt(r['lastUsedAt']),
+        verifiedAt: _dt(r['verifiedAt']),
+        supersededBy: r['supersededBy'] as String?,
+        validFrom: _dt(r['validFrom']) ?? DateTime.now(),
+        validTo: _dt(r['validTo']),
+        forgottenAt: _dt(r['forgottenAt']),
+        createdAt: _dt(r['createdAt']) ?? DateTime.now(),
+        updatedAt: _dt(r['updatedAt']) ?? DateTime.now(),
+      );
+
+  static DateTime? _dt(Object? v) => v == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch((v as num).toInt());
+}
+
+// ═══════════════════════════════════════════════════════════
+// HostDraftsDao
+// ═══════════════════════════════════════════════════════════
+/// 连接草案的数据访问层。
+///
+/// 草案只是"预填编辑页的中转数据"，不参与运行时（编排/执行/注入），
+/// 缓存只保留待处理草案。
+class HostDraftsDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  static List<HostDraft> _cache = [];
+
+  /// 待处理草案缓存上限。
+  ///
+  /// 依据：待处理草案是临时态，用户要么很快处理要么丢弃；50 条足以覆盖
+  /// "批量加十台"的规模，又不让失效草案长期占内存。
+  static const int cacheLimit = 50;
+
+  static Future<void> loadCache() async {
+    final rows = await _db.query('host_drafts',
+        where: 'status = ?',
+        whereArgs: [HostDraftStatus.pending.name],
+        orderBy: 'createdAt DESC',
+        limit: cacheLimit);
+    _cache = rows.map(_fromRow).toList(growable: true);
+  }
+
+  static List<HostDraft> get cached => List.unmodifiable(_cache);
+
+  static HostDraft? getCachedById(String id) {
+    for (final d in _cache) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+
+  static Future<List<HostDraft>> getPending() async {
+    final rows = await _db.query('host_drafts',
+        where: 'status = ?',
+        whereArgs: [HostDraftStatus.pending.name],
+        orderBy: 'createdAt DESC',
+        limit: cacheLimit);
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<void> upsert(HostDraft d) async {
+    final idx = _cache.indexWhere((e) => e.id == d.id);
+    if (d.status == HostDraftStatus.pending) {
+      if (idx >= 0) {
+        _cache[idx] = d;
+      } else {
+        _cache.insert(0, d);
+        if (_cache.length > cacheLimit) _cache.removeLast();
+      }
+    } else if (idx >= 0) {
+      _cache.removeAt(idx);
+    }
+    await _db.insert('host_drafts', _toRow(d),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<void> updateStatus(
+    String id,
+    HostDraftStatus status, {
+    DateTime? decidedAt,
+  }) async {
+    final now = decidedAt ?? DateTime.now();
+    final idx = _cache.indexWhere((e) => e.id == id);
+    if (idx >= 0) {
+      if (status == HostDraftStatus.pending) {
+        _cache[idx] = _cache[idx].copyWith(status: status, decidedAt: now);
+      } else {
+        _cache.removeAt(idx);
+      }
+    }
+    await _db.update(
+      'host_drafts',
+      {'status': status.name, 'decidedAt': now.millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// 把超过 [maxAge] 仍未处理的待处理草案标记为 expired。
+  ///
+  /// 依据：草案是任务产物，任务结束很久后用户不会再回来点它；过期不物理
+  /// 删除，便于追溯"曾经起草过什么"。
+  static Future<int> expireStale({
+    Duration maxAge = const Duration(days: 7),
+    DateTime? now,
+  }) async {
+    final cutoff = (now ?? DateTime.now()).subtract(maxAge);
+    final stale = _cache
+        .where((d) =>
+            d.status == HostDraftStatus.pending && d.createdAt.isBefore(cutoff))
+        .map((d) => d.id)
+        .toList(growable: false);
+    for (final id in stale) {
+      await updateStatus(id, HostDraftStatus.expired, decidedAt: cutoff);
+    }
+    return stale.length;
+  }
+
+  static Map<String, dynamic> _toRow(HostDraft d) => {
+        'id': d.id,
+        'name': d.name,
+        'host': d.host,
+        'port': d.port,
+        'username': d.username,
+        'authType': d.authType,
+        'groupName': d.groupName,
+        'tagColor': d.tagColor,
+        'jumpHost': d.jumpHost,
+        'jumpPort': d.jumpPort,
+        'jumpUsername': d.jumpUsername,
+        'jumpAuthType': d.jumpAuthType,
+        'roleHint': d.roleHint,
+        'notes': d.notes,
+        'rationale': d.rationale,
+        'sourceTaskId': d.sourceTaskId,
+        'sourceConversationId': d.sourceConversationId,
+        'status': d.status.name,
+        'createdAt': d.createdAt.millisecondsSinceEpoch,
+        'decidedAt': d.decidedAt?.millisecondsSinceEpoch,
+      };
+
+  static HostDraft _fromRow(Map<String, dynamic> r) => HostDraft(
+        id: r['id'] as String,
+        name: r['name'] as String? ?? '',
+        host: r['host'] as String? ?? '',
+        port: (r['port'] as int?) ?? 22,
+        username: r['username'] as String? ?? '',
+        authType: r['authType'] as String? ?? 'password',
+        groupName: r['groupName'] as String?,
+        tagColor: r['tagColor'] as String?,
+        jumpHost: r['jumpHost'] as String?,
+        jumpPort: (r['jumpPort'] as int?) ?? 22,
+        jumpUsername: r['jumpUsername'] as String?,
+        jumpAuthType: r['jumpAuthType'] as String?,
+        roleHint: r['roleHint'] as String?,
+        notes: r['notes'] as String?,
+        rationale: r['rationale'] as String? ?? '',
+        sourceTaskId: r['sourceTaskId'] as String?,
+        sourceConversationId: r['sourceConversationId'] as String?,
+        status: HostDraftStatus.parse(r['status'] as String?),
+        createdAt: DateTime.fromMillisecondsSinceEpoch(r['createdAt'] as int),
+        decidedAt: r['decidedAt'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                (r['decidedAt'] as num).toInt()),
+      );
+}
+
+// ═══════════════════════════════════════════════════════════
+// RunbookDraftsDao
+// ═══════════════════════════════════════════════════════════
+/// 工作流草案数据访问层。
+///
+/// 草案由 AI 起草、用户在面板确认后才写入 [runbooks]；未确认前不占用模板库。
+/// 缓存只保留待处理草案（与 [HostDraftsDao] 同构）。
+class RunbookDraftsDao {
+  static Database? databaseOverride;
+  static Database get _db => databaseOverride ?? DbInit.db;
+
+  static List<RunbookDraft> _cache = [];
+
+  /// 待处理草案缓存上限（依据同 HostDraftsDao：一次性起草不会很多，
+  /// 50 条覆盖"一次任务沉淀多套流程"的极端情况）。
+  static const int cacheLimit = 50;
+
+  static Future<void> loadCache() async {
+    final rows = await _db.query('runbook_drafts',
+        where: 'status = ?',
+        whereArgs: [RunbookDraftStatus.pending.name],
+        orderBy: 'createdAt DESC',
+        limit: cacheLimit);
+    _cache = rows.map(_fromRow).toList(growable: true);
+  }
+
+  static List<RunbookDraft> get cached => List.unmodifiable(_cache);
+
+  static RunbookDraft? getCachedById(String id) {
+    for (final d in _cache) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+
+  static Future<List<RunbookDraft>> getPending() async {
+    final rows = await _db.query('runbook_drafts',
+        where: 'status = ?',
+        whereArgs: [RunbookDraftStatus.pending.name],
+        orderBy: 'createdAt DESC',
+        limit: cacheLimit);
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  static Future<void> upsert(RunbookDraft d) async {
+    final idx = _cache.indexWhere((e) => e.id == d.id);
+    if (d.status == RunbookDraftStatus.pending) {
+      if (idx >= 0) {
+        _cache[idx] = d;
+      } else {
+        _cache.insert(0, d);
+        if (_cache.length > cacheLimit) _cache.removeLast();
+      }
+    } else if (idx >= 0) {
+      _cache.removeAt(idx);
+    }
+    await _db.insert('runbook_drafts', _toRow(d),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<void> updateStatus(
+    String id,
+    RunbookDraftStatus status, {
+    DateTime? decidedAt,
+  }) async {
+    final now = decidedAt ?? DateTime.now();
+    final idx = _cache.indexWhere((e) => e.id == id);
+    if (idx >= 0) {
+      if (status == RunbookDraftStatus.pending) {
+        _cache[idx] = _cache[idx].copyWith(status: status, decidedAt: now);
+      } else {
+        _cache.removeAt(idx);
+      }
+    }
+    await _db.update(
+      'runbook_drafts',
+      {'status': status.name, 'decidedAt': now.millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// 过期清理（依据同 HostDraftsDao.expireStale）。
+  static Future<int> expireStale({
+    Duration maxAge = const Duration(days: 7),
+    DateTime? now,
+  }) async {
+    final cutoff = (now ?? DateTime.now()).subtract(maxAge);
+    final stale = _cache
+        .where((d) =>
+            d.status == RunbookDraftStatus.pending &&
+            d.createdAt.isBefore(cutoff))
+        .map((d) => d.id)
+        .toList(growable: false);
+    for (final id in stale) {
+      await updateStatus(id, RunbookDraftStatus.expired, decidedAt: cutoff);
+    }
+    return stale.length;
+  }
+
+  static Map<String, dynamic> _toRow(RunbookDraft d) => {
+        'id': d.id,
+        'name': d.name,
+        'icon': d.icon,
+        'description': d.description,
+        'type': d.type.name,
+        'category': d.category.name,
+        'content': d.content,
+        'rationale': d.rationale,
+        'sourceTaskId': d.sourceTaskId,
+        'sourceConversationId': d.sourceConversationId,
+        'status': d.status.name,
+        'createdAt': d.createdAt.millisecondsSinceEpoch,
+        'decidedAt': d.decidedAt?.millisecondsSinceEpoch,
+      };
+
+  static RunbookDraft _fromRow(Map<String, dynamic> r) => RunbookDraft(
+        id: r['id'] as String,
+        name: r['name'] as String? ?? '',
+        icon: r['icon'] as String? ?? '📋',
+        description: r['description'] as String?,
+        type: RunbookType.values.firstWhere(
+          (t) => t.name == r['type'],
+          orElse: () => RunbookType.agent,
+        ),
+        category: RunbookCategory.values.firstWhere(
+          (c) => c.name == r['category'],
+          orElse: () => RunbookCategory.custom,
+        ),
+        content: r['content'] as String? ?? '',
+        rationale: r['rationale'] as String? ?? '',
+        sourceTaskId: r['sourceTaskId'] as String?,
+        sourceConversationId: r['sourceConversationId'] as String?,
+        status: RunbookDraftStatus.parse(r['status'] as String?),
+        createdAt: DateTime.fromMillisecondsSinceEpoch(r['createdAt'] as int),
+        decidedAt: r['decidedAt'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                (r['decidedAt'] as num).toInt()),
+      );
 }

@@ -28,6 +28,8 @@ import '../utils/token_estimator.dart';
 import '../core/l10n_holder.dart';
 import '../models/agent_state.dart';
 import '../models/chat_item.dart';
+import '../models/host_memory_candidate.dart';
+import '../services/host_memory_extractor.dart';
 export '../models/agent_state.dart';
 export '../models/chat_item.dart';
 
@@ -399,6 +401,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
     engine.onError = null;
     engine.onTaskUpdated = null;
     engine.onCompleted = null;
+    engine.onHostMemoryCandidates = null;
     // 三个交互透传回调：清空后废弃引擎不再持有页面处理器闭包
     engine.onSecretRequest = null;
     engine.onInteractiveInputRequest = null;
@@ -991,6 +994,53 @@ class AgentNotifier extends StateNotifier<AgentState> {
         _maybeGenerateTitle(scopeId);
       }
     };
+
+    // 主机记忆自动抽取：任务成功后，引擎从变更台账抽出候选批次。
+    // 这里只把它塞进本 scope 的 state，由 UI 渲染可勾选卡片；**不**自动落库。
+    // R3：批次自带 hostId/scopId 归属（在引擎侧已冻结），此处不回退 activeHost。
+    engine.onHostMemoryCandidates = (batch) {
+      if (batch.isEmpty) return;
+      _updateScopeState(
+        scopeId,
+        (s) => s.copyWith(pendingMemoryCandidates: batch),
+      );
+    };
+  }
+
+  /// 用户在记忆候选卡片上确认后调用：把选中的候选落库。
+  ///
+  /// 返回写入条数与被校验拦下的原因（卡片据此提示用户）。批次归属
+  /// （hostId/group/taskId/conversationId）在抽取时已冻结，这里原样
+  /// 使用，不读 activeHost（R3）。[shareToGroup] 是卡片上的批次级显式
+  /// 开关：默认 false → host 作用域；只有用户主动打开且主机在分组里，
+  /// extractor 才写 group 作用域。
+  Future<HostMemoryCommitResult> commitMemoryCandidates(
+    String scopeId,
+    HostMemoryCandidateBatch batch,
+    List<HostMemoryCandidate> selected, {
+    bool shareToGroup = false,
+  }) async {
+    final dropped = <String>[];
+    final written = await HostMemoryExtractor.commit(
+      selected: selected,
+      hostId: batch.hostId,
+      group: batch.group,
+      taskId: batch.taskId,
+      conversationId: batch.conversationId,
+      shareToGroup: shareToGroup,
+      onDropped: dropped.addAll,
+    );
+    _updateScopeState(scopeId, (s) => s.copyWith(
+          clearPendingMemoryCandidates: true,
+        ));
+    return HostMemoryCommitResult(written: written, droppedReasons: dropped);
+  }
+
+  /// 用户忽略候选卡片。
+  void dismissMemoryCandidates(String scopeId) {
+    _updateScopeState(scopeId, (s) => s.copyWith(
+          clearPendingMemoryCandidates: true,
+        ));
   }
 
   /// 将当前流式内容累积到 content 中，并持久化保存

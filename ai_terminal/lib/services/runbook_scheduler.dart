@@ -254,10 +254,7 @@ class RunbookScheduler {
     required bool manual,
     Duration? missedBy,
   }) async {
-    final missing = <String>[];
-    for (final v in runbook.getAllVariables()) {
-      if ((schedule.variables[v] ?? '').trim().isEmpty) missing.add(v);
-    }
+    final missing = runbook.unfilledVariables(schedule.variables);
     if (missing.isNotEmpty) {
       return ScheduledRunOutcome(
         status: RunbookRunStatus.failed,

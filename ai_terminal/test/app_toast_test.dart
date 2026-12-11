@@ -77,4 +77,42 @@ void main() {
     expect(tapped, isTrue);
     expect(find.text('可撤销'), findsNothing);
   });
+
+  testWidgets('顶部提示落在顶栏下方，且可手动关闭', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(useMaterial3: true),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () {
+                showTopSnackBar(
+                  context,
+                  const SnackBar(
+                    content: Text('可关闭提示'),
+                    duration: Duration(seconds: 5),
+                  ),
+                );
+              },
+              child: const Text('show'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('show'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('可关闭提示'), findsOneWidget);
+    // 不能压在页面最上面一排功能区（标准顶栏高度）上
+    expect(
+      tester.getTopLeft(find.text('可关闭提示')).dy,
+      greaterThanOrEqualTo(kToolbarHeight),
+    );
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text('可关闭提示'), findsNothing);
+  });
 }

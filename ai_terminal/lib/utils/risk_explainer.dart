@@ -218,6 +218,44 @@ const Map<String, _ToolImpact> _toolImpacts = {
       '还原：只读操作无需回滚',
       _readOnlyRestoreEn),
 
+  // 主机记忆：写入的是本机记忆库（会进后续会话的提示词），不碰目标主机
+  'memory_recall': _readOnly,
+  'memory_remember': _ToolImpact(
+      '把一条事实写入本机的主机记忆库，后续会话会把它注入提示词；不改动任何服务器',
+      'Writes a fact into this machine\'s host-memory store; later sessions inject it into the prompt — nothing on any server changes',
+      '还原：记忆可在记忆面板删除或淡忘，淡忘后 90 天内可恢复',
+      'Restore: memories can be deleted or forgotten in the memory panel; forgotten ones are restorable within 90 days'),
+  'memory_forget': _ToolImpact(
+      '淡忘（软删除）一条主机记忆：不再注入提示词，但记录仍在，可在记忆面板恢复',
+      'Forgets (soft-deletes) a host memory: no longer injected, but the record remains and can be restored in the panel',
+      '还原：软删除不抹数据，可在记忆面板恢复该条记忆',
+      'Restore: soft delete keeps the record; it can be restored in the memory panel'),
+
+  // 连接草案 / 工作流：草案只落本机库；执行类才动主机
+  'host_draft': _ToolImpact(
+      '起草一条服务器连接草案（只写本机草案表，不含任何凭据），不会真正创建连接，也不会连接该服务器',
+      'Drafts a server connection (local draft table only, no credentials); does not create the connection or contact that server',
+      '还原：草案可在连接草案面板丢弃；确认前不会进入主机列表',
+      'Restore: the draft can be discarded in the drafts panel; it stays out of the host list until accepted'),
+  'host_inventory': _readOnly,
+  'runbook_list': _readOnly,
+  'runbook_propose': _ToolImpact(
+      '生成一条工作流草案（只写本机草案表），用户确认前不会进入模板库，也不会执行任何命令',
+      'Drafts a runbook (local draft table only); nothing enters the template library and no command runs before the user confirms',
+      '还原：草案可在工作流草案面板丢弃',
+      'Restore: the draft can be discarded in the runbook-drafts panel'),
+  'runbook_run': _ToolImpact(
+      '在当前会话主机上执行已保存的工作流模板命令，可能改变该主机状态',
+      'Runs a saved runbook command on the current session host; may change that host\'s state',
+      '还原：工作流没有内置自动回滚；执行过的命令会记入审计与改动台账，但多数模板无法自动生成回滚命令',
+      'Restore: runbooks have no built-in rollback; the command is recorded in the audit log and change ledger, but most templates have no auto-generated rollback'),
+  'runbook_schedule': _ToolImpact(
+      '新建或启停定时工作流：计划会在无人值守时自动执行，可能改变主机状态',
+      'Creates or toggles a scheduled runbook; it runs unattended and may change host state',
+      '还原：停用计划只能阻止后续执行，已产生的副作用不会撤销',
+      'Restore: disabling the schedule stops future runs but does not undo past effects'),
+  'audit_query': _readOnly,
+
   // 托管后台作业：命令本身可能改变主机状态，且作业独立于任务运行
   'job_start': _ToolImpact(
       '在主机上启动脱离会话的后台作业并立即返回：作业会继续运行，可能改变主机状态',

@@ -99,6 +99,24 @@ class SecretRedactor {
     ),
   ];
 
+  /// 私钥头部标记（不要求成对）。
+  ///
+  /// 依据：截断、复制漏尾、或命令里只贴了密钥开头，都会得到"头 + base64
+  /// 残片"。这类残片对 [_pemBlock]（要求 BEGIN/END 成对）不可见，但仍是
+  /// 密钥材料的一部分。标签用 `[A-Z0-9 ]*` 而不是 [_pemBlock] 的 `[A-Z ]*`：
+  /// PGP 的 `BEGIN PGP PRIVATE KEY BLOCK` 带数字，同样得被认出来。
+  static final RegExp _pemHeader =
+      RegExp(r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----');
+
+  /// 文本中是否出现私钥标记——**完整块或残片都算**。
+  ///
+  /// 这是"该写入目标一旦含密钥就整条拒绝"的唯一判据（记忆正文、主机草案
+  /// 与模板的各字段）。之所以是拒绝而不是脱敏：占位符留在记忆里会让模型
+  /// 以为那里真有密钥。审计/日志一侧不在此列——那些通道必须落盘，走
+  /// [redact] 的占位符替换。
+  static bool containsKeyMaterial(String input) =>
+      input.isNotEmpty && _pemHeader.hasMatch(input);
+
   /// 脱敏任意文本（命令、参数、错误消息、日志行）。
   ///
   /// 幂等：对已脱敏文本重复调用结果不变，因此可以安全地用于

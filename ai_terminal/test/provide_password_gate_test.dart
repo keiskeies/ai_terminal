@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_terminal/models/agent_memory.dart';
-import 'package:ai_terminal/models/agent_model.dart';
 import 'package:ai_terminal/models/ai_model_config.dart';
 import 'package:ai_terminal/models/chat_session.dart';
 import 'package:ai_terminal/models/token_usage.dart';

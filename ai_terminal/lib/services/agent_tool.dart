@@ -23,6 +23,7 @@ import '../core/safety_guard.dart';
 import '../utils/line_diff.dart';
 import '../utils/local_file_ops.dart';
 import '../utils/tool_args_parser.dart';
+import 'executor_host.dart';
 import 'local_file_tools.dart';
 import 'local_file_policy.dart';
 import 'local_access.dart';
@@ -31,6 +32,9 @@ import 'host_profile_service.dart';
 import 'managed_job_service.dart';
 import 'rollout_service.dart';
 import 'project_tools.dart';
+import 'host_draft_tools.dart';
+import 'workflow_tools.dart';
+import 'memory_tools.dart';
 import 'verification_service.dart';
 import 'web_tools.dart';
 
@@ -3916,7 +3920,7 @@ class HostProfileTool extends AgentTool {
     required ToolArgs args,
     void Function(String message)? onProgress,
   }) async {
-    final hostId = _hostIdOf(executor);
+    final hostId = executorHostId(executor);
     final refresh = args.getBool('refresh', defaultValue: false);
     onProgress?.call(refresh ? '重新采集主机画像...' : '读取主机画像...');
     final profile = await HostProfileService().getOrCollect(
@@ -4016,7 +4020,7 @@ class HostDiffTool extends AgentTool {
     void Function(String message)? onProgress,
   }) async {
     final hostId = args.getString('hostId').trim().isEmpty
-        ? _hostIdOf(executor)
+        ? executorHostId(executor)
         : args.getString('hostId').trim();
     final refresh = args.getBool('refresh', defaultValue: false);
     final service = HostProfileService();
@@ -4072,7 +4076,7 @@ class ChangeHistoryTool extends AgentTool {
     void Function(String message)? onProgress,
   }) async {
     final hostId = args.getString('hostId').trim().isEmpty
-        ? _hostIdOf(executor)
+        ? executorHostId(executor)
         : args.getString('hostId').trim();
     final hours = args.getInt('hours', defaultValue: 24).clamp(1, 24 * 30);
     final limit = args.getInt('limit', defaultValue: 20).clamp(1, 100);
@@ -4115,11 +4119,6 @@ class ChangeHistoryTool extends AgentTool {
 }
 
 /// 当前执行器对应的 hostId（SSH 用配置 id，本地统一 local）
-String _hostIdOf(CommandExecutor executor) {
-  if (executor is SSHService) return executor.config.id;
-  return 'local';
-}
-
 /// 变更后验证工具（WP4）— 只读检查服务/端口/HTTP/配置/日志/进程/磁盘
 ///
 /// 每次调用返回结构化报告：通过 / 失败 / 无法验证 三种状态。
@@ -4277,7 +4276,7 @@ class JobStartTool extends AgentTool {
     onProgress?.call('启动作业...');
     try {
       final job = await ManagedJobService().start(
-        hostId: _hostIdOf(executor),
+        hostId: executorHostId(executor),
         taskId: taskId,
         command: command,
         description: description,
@@ -4330,7 +4329,7 @@ class JobStatusTool extends AgentTool {
     if (jobId.isEmpty) return ToolResult.failure('缺少 jobId 参数');
     final job = await ManagedJobsDao.getById(jobId);
     if (job == null) return ToolResult.failure('找不到作业 $jobId');
-    final currentHost = _hostIdOf(executor);
+    final currentHost = executorHostId(executor);
     if (job.hostId != currentHost) {
       return ToolResult.failure(
           '作业 $jobId 属于主机 ${job.hostId}，当前连接是 $currentHost；'
@@ -4403,7 +4402,7 @@ class JobLogsTool extends AgentTool {
     if (jobId.isEmpty) return ToolResult.failure('缺少 jobId 参数');
     final job = await ManagedJobsDao.getById(jobId);
     if (job == null) return ToolResult.failure('找不到作业 $jobId');
-    final currentHost = _hostIdOf(executor);
+    final currentHost = executorHostId(executor);
     if (job.hostId != currentHost) {
       return ToolResult.failure(
           '作业 $jobId 属于主机 ${job.hostId}，当前连接是 $currentHost。');
@@ -4456,7 +4455,7 @@ class JobCancelTool extends AgentTool {
     if (jobId.isEmpty) return ToolResult.failure('缺少 jobId 参数');
     final job = await ManagedJobsDao.getById(jobId);
     if (job == null) return ToolResult.failure('找不到作业 $jobId');
-    final currentHost = _hostIdOf(executor);
+    final currentHost = executorHostId(executor);
     if (job.hostId != currentHost) {
       return ToolResult.failure(
           '作业 $jobId 属于主机 ${job.hostId}，当前连接是 $currentHost；'
@@ -4503,7 +4502,7 @@ class JobListTool extends AgentTool {
     void Function(String message)? onProgress,
   }) async {
     final explicitHost = args.getString('hostId').trim();
-    final currentHost = _hostIdOf(executor);
+    final currentHost = executorHostId(executor);
     final hostId = explicitHost.isEmpty ? currentHost : explicitHost;
     final activeOnly = args.getBool('activeOnly', defaultValue: false);
     final limit = args.getInt('limit', defaultValue: 20).clamp(1, 100);
@@ -4840,6 +4839,12 @@ class AgentToolRegistry {
     // 本地文件工具：作用域不限（SSH 会话里也要能改本机的部署配置），
     // 但每个路径都要过 LocalFilePolicy 的白名单 + 黑名单判定。
     registerLocalFileTools(this);
+    // 主机记忆 / 连接草案 / 工作流与审计：软件功能层的读写入口。
+    // 记忆工具只读档也放行（写入不碰目标环境）；草案/工作流涉及落库与执行，
+    // 各自在工具内部用 capabilities 精确声明（见各工具类）。
+    registerHostMemoryTools(this);
+    registerHostDraftTools(this);
+    registerWorkflowTools(this);
     // 本机 shell：只在 SSH 会话暴露。本地会话的 execute 已经在本机，
     // 再暴露 local_exec 只会让模型在两个等价入口之间犹豫。
     if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {

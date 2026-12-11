@@ -14,6 +14,7 @@ import '../widgets/host_card.dart';
 import '../widgets/logo_widget.dart';
 import '../widgets/ssh_config_import_dialog.dart';
 import '../core/app_toast.dart';
+import '../widgets/host_drafts_badge_button.dart';
 
 class HostListPage extends ConsumerStatefulWidget {
   const HostListPage({super.key});
@@ -68,6 +69,13 @@ class _HostListPageState extends ConsumerState<HostListPage> {
       appBar: AppBar(
         title: const LogoWidget(type: LogoType.wordmark, iconSize: 24),
         actions: [
+          IconButton(
+            tooltip: UiText.t('主机记忆', 'Host memory'),
+            icon: const Icon(Icons.psychology_outlined),
+            onPressed: () => context.push('/host-memory'),
+          ),
+          // 连接草案：AI 起草、等待用户补凭据；有待处理时显示数量角标。
+          const HostDraftsBadgeButton(),
           IconButton(
             tooltip: UiText.t('导入 SSH 配置', 'Import SSH config'),
             icon: const Icon(Icons.file_download_outlined),
@@ -548,11 +556,19 @@ class _HostListPageState extends ConsumerState<HostListPage> {
             onPressed: () async {
               Navigator.pop(context);
               await CredentialsStore.deleteAll(host.id);
-              await ref.read(hostsProvider.notifier).deleteHost(host.id);
+              final memoryCleaned =
+                  await ref.read(hostsProvider.notifier).deleteHost(host.id);
               if (context.mounted) {
                 showTopSnackBar(
                   context,
-                  SnackBar(content: Text(l10n.hostListDeleteSuccess)),
+                  SnackBar(
+                    content: Text(memoryCleaned
+                        ? l10n.hostListDeleteSuccess
+                        : UiText.t(
+                            '已删除主机，但其记忆清理失败，请到「主机记忆」手动删除',
+                            'Host deleted, but its memory cleanup failed. '
+                                'Remove those entries in Host memory.')),
+                  ),
                 );
               }
             },

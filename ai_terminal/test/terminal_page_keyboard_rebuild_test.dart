@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_terminal/main.dart';
 import 'package:ai_terminal/pages/terminal_page.dart';
 import 'package:ai_terminal/providers/terminal_provider.dart';
+import 'package:ai_terminal/services/daos.dart';
 
 /// 冒烟不启真实 PTY：Process.start 在 fake async 下会留下 pending timer。
 class _NoConnectTerminalNotifier extends TerminalNotifier {
@@ -103,5 +104,54 @@ void main() {
         reason: '键盘动画每帧只改 viewInsets，终端页一次都不该重建；实测 $rebuilds 次，'
             '说明页面 element 仍订阅了 viewInsets/全部 aspect（见 R 规则与 '
             'media_query_rebuild_scope_test.dart）');
+  });
+
+  testWidgets('拖动 AI 面板分隔条不重建终端页', (tester) async {
+    // 面板默认收起，先打开；SettingsDao.set 在测试里只写缓存，够用。
+    SettingsDao.set('aiPanelVisible', true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = _phoneSize
+      ..devicePixelRatio = _phoneDpr;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        terminalProvider.overrideWith((ref) => _NoConnectTerminalNotifier(ref)),
+      ],
+      child: const AISTerminalApp(),
+    ));
+    await tester.pump();
+    expect(find.byType(TerminalPage), findsOneWidget);
+
+    // 底部布局的分隔条：横向 resize 手势区
+    final handle = find.byWidgetPredicate(
+        (w) => w is MouseRegion && w.cursor == SystemMouseCursors.resizeRow);
+    expect(handle, findsWidgets, reason: 'AI 面板底部布局应有一条可拖手柄');
+
+    var pageRebuilds = 0;
+    void note(Element element, bool builtOnce) {
+      if (element.widget is TerminalPage) pageRebuilds++;
+    }
+
+    final dyBefore = tester.getCenter(handle.first).dy;
+    debugOnRebuildDirtyWidget = note;
+    try {
+      final gesture = await tester.startGesture(tester.getCenter(handle.first));
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, -20));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pump();
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+    }
+    final dyAfter = tester.getCenter(handle.first).dy;
+
+    // 尺寸真的跟着手指走了（向上拖 = 面板变高），不是"没生效所以没重建"
+    expect(dyAfter, lessThan(dyBefore), reason: '向上拖应把手柄连带面板顶边一起抬起');
+    expect(pageRebuilds, 0,
+        reason: '拖拽期间尺寸变化只该重建分栏子树，整页不该重建；实测 $pageRebuilds 次。'
+            '整页 setState 会连带重建顶栏、所有 tab 工作区和 Agent 消息列表，'
+            '这是手机上拖分隔条掉帧的主因');
   });
 }

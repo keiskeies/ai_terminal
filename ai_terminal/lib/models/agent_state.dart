@@ -4,6 +4,7 @@ import 'chat_item.dart';
 import 'agent_goal.dart';
 import 'ai_model_config.dart';
 import 'change_plan.dart';
+import 'host_memory_candidate.dart';
 
 /// Agent 状态
 class AgentState {
@@ -17,6 +18,10 @@ class AgentState {
   final int aiTimeoutSeconds;
   final String? pendingConfirmCommand; // 等待用户确认的危险命令
   final ChangePlan? pendingChangePlan; // 等待审批的变更计划（WP1）
+
+  /// 任务成功结束后抽取出的记忆候选，等待用户在卡片上勾选。
+  /// 与 pendingChangePlan 不同：它不阻塞任务，只在 chatItems 区渲染一张提示卡。
+  final HostMemoryCandidateBatch? pendingMemoryCandidates;
   final List<String> pendingOptions; // 等待用户选择的选项
   /// 当前会话所属 hostId（'local' 或服务器 id），用于持久化隔离
   final String? hostId;
@@ -55,6 +60,7 @@ class AgentState {
     this.aiTimeoutSeconds = kDefaultAiResponseTimeoutSeconds,
     this.pendingConfirmCommand,
     this.pendingChangePlan,
+    this.pendingMemoryCandidates,
     List<String>? pendingOptions,
     this.hostId,
     this.conversationId,
@@ -85,6 +91,8 @@ class AgentState {
     String? pendingConfirmCommand,
     ChangePlan? pendingChangePlan,
     bool clearPendingChangePlan = false,
+    HostMemoryCandidateBatch? pendingMemoryCandidates,
+    bool clearPendingMemoryCandidates = false,
     List<String>? pendingOptions,
     String? hostId,
     String? conversationId,
@@ -117,6 +125,9 @@ class AgentState {
       pendingChangePlan: clearPendingChangePlan
           ? null
           : (pendingChangePlan ?? this.pendingChangePlan),
+      pendingMemoryCandidates: clearPendingMemoryCandidates
+          ? null
+          : (pendingMemoryCandidates ?? this.pendingMemoryCandidates),
       pendingOptions:
           clearPendingOptions ? [] : (pendingOptions ?? this.pendingOptions),
       hostId: clearHostId ? null : (hostId ?? this.hostId),
