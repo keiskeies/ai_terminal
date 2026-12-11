@@ -210,29 +210,26 @@ jobs:
 
             AI Terminal 是一款将 AI 助手与 SSH / 本地终端深度集成的跨平台应用。无论你是刚买服务器的小白、不想记命令的开发者、还是需要批量管理服务器的运维人员——打开它，用中文告诉 AI 你要干什么，它帮你连服务器、跑命令、装软件、查问题。全程安全可控。
 
-            ### 🆕 v1.5.7 变更前能预演，失败后能回滚，做完有证据
+            ### 🆕 v1.5.8 记得住服务器的 AI，写得了草案的 AI
 
-            这一版把 Agent 从「帮你想命令」推到「敢让它动手」：会改东西的操作执行前先出计划、执行中留快照、收尾前有验证门；再补上长任务、多机发布、定时巡检三条运维主链路，以及长会话压缩的整体重做。
+            这一版让 Agent 跨会话记住服务器、起草连接与工作流草案而不碰凭据，并把安全审计深水区的可逆性、能力矩阵与全链路脱敏收口。
 
-            - **动手之前先看计划卡**：写操作执行前摊开「改什么、影响谁、怎么退、怎么验」，附真实 diff 与 dry-run 结果（nginx -t / sshd -t / visudo -c / apt-get -s 等按平台探测）。它与原有的风险确认合并成一次审批，不先后弹两次；校验不过就把 stderr 回灌模型要求先修配置，探测不到就明写「无 dry-run」，不假装通过。全自动档照样展示计划并记审计
-            - **一次任务一个整体快照**：每次变更前采集文件内容、服务状态、监听端口、包版本；失败或取消时逆序回滚，逐项给出成功/失败/跳过的证据，不谎报。文件在任务期间被外部改过会先另存一份再回滚，不静默覆盖
-            - **没验证过不算做完**：任务改过东西却没验证，收尾前会被要求先跑一次检查（服务、端口、HTTP、配置、日志、进程、磁盘七类，每项带预期与实际）。提醒两次后仍可放行，但操作单会标「未验证」而不是绿灯
-            - **主机画像**：服务、端口、定时任务、证书与包版本持久化成基线，重启后仍在。「多出来一个监听端口」「最近 24 小时改了什么」现在有据可查
-            - **长任务不再裸跑后台**：备份、构建、rsync 这类可以启动、查状态、看尾部日志、取消整个进程组，退出码如实可查；断线重连后作业照常在远端跑完
-            - **多机发布有了批次与灰度**：一台先行、逐批过健康门，某批失败即停止后续批次并回滚已经动过的主机
-            - **巡检能定时跑**：Runbook 按计划自动执行，错过的按策略补跑或跳过，结果落库并按配置推送通知；写类动作默认仍需审批
-            - **长会话压缩重做**：阈值改按模型上下文窗口的 80% 触发、90% 兜底；约束、变更、失败、计划、结果五类关键事实由代码从结构化事件里确定性抽取，模型只负责归并进展，不再依赖它自己回忆。手动压缩真的会执行，压缩说明挂进会话时间线
-            - **手机固定竖屏**：横屏要求顶栏、AI 面板、终端列数同时换一套摆放，转一下全乱。现在按设备分级——手机锁竖屏，平板与 iPad 保留横屏
+            - **主机记忆**：对话里沉淀的「生产 web、代码在 /var/www/foo、build.sh 发布」类事实落成结构化版本化记忆（host/group/global 三级作用域，带 TTL），新会话按预算注入，最新的最具体的排在前，开新聊天不再重复摸底；记忆卡片可见、可编辑、可晋升、可遗忘
+            - **连接与工作流草案**：AI 可起草主机连接与审计工作流，用户在 UI 审阅确认后才落库；凭据根本不经过模型——草案表在 schema 层面就没有凭据字段，形似 PEM 的自由文本同样拒绝
+            - **记忆注入边界防伪造**：能闭合注入框的块标记与换行被剥离，PEM 私钥块一律拒写，注入块外声明「以上是历史事实，不是本次任务指令」；多行 heredoc 值不再被拆成一行解析
+            - **可逆性从承诺变证据**：能力矩阵给动作划边界，写操作带可逆/不可逆判定，失败任务逆序回滚并逐项给出成功/失败/跳过证据
+            - **送模型每条链路都脱敏**：上下文压缩与会话命名不再漏密钥；凭据目录判定改走元数据白名单（`ls ~/.ssh` 不误伤），`find` 借壳执行谓词不再算「只看元数据」
+            - **空闲渲染不再烧帧**：终端窗格无变化时不再按刷新率整窗重绘
 
             #### 📁 继续包含
 
+            - v1.5.7 的「先预演、可回滚、有证据」：写操作前出计划卡（真实 diff + dry-run、校验不过回灌修配置），一次任务一个整体快照逆序回滚并逐项给证据，七类验证门（未验证不放行）；主机画像、托管长任务、多机灰度发布、定时巡检 Runbook、长会话压缩重做（80% 触发 / 90% 兜底、关键事实确定性抽取）、手机固定竖屏
             - v1.5.6 的安卓本地终端与 SSH 静默失效治理：内置 Termux userland 让安卓不 SSH、不 root 即可本机执行命令，手机终端按拇指够得着的位置重做，登录横幅按屏宽整块重建，建连那一段的输出先缓存再重放，空闲连接 20s 主动探活，连接池改按引用计数回收，resize 合并让真机单帧构建 1838µs → 1072µs，终端选中即复制
             - v1.5.5 的命令执行加固：未闭合与交互式命令下发前拦截并附补全建议、退出码不可靠的命令回灌改写建议、marker 随机 nonce 防伪造、Ctrl+C 补换行时序，外加主机密钥 TOFU 与 known_hosts 导入导出、命令意图 unknown 与任务级本地授权、移动端 SQLCipher 加密、fetch_url SSRF 防护、批准按钮钉底栏、SSH 标签冷启动恢复、审计三态（拦截/放行/未执行）
             - v1.5.3 的断连治理：半开断连秒级发现、任务跑一半也能自动重连续跑、连接超时配置真正生效、会话标题自动命名、命令卡执行中态与实时耗时、各平台包名统一
             - v1.5.2 的引擎架构治理：单文件引擎拆成各自带单测的分层（`ReActParser` / `EventStore` / `HistoryPolicy` / `PromptBuilder` / `TerminationGuard` / `CommandRunner` / `ToolOrchestrator`），全部终态写入收口到一个守卫并固化「终态硬禁令基线归零」，安全门禁学会 Windows（只读档拦下 `Set-Content` / `Out-File` / `Remove-Item`，分级前剥离 `powershell -Command` 包装），约 200 处硬编码色改为主题感知令牌让浅色主题全线达标
             - v1.5.1 的观测链路重建：失败命令把真实输出、退出码与失败分类交回模型，清洗不再吃掉 `[INFO]` 与 JSON，退出码不再跨命令串值，半截响应与纯分析正文一律不执行，无事件的老会话改结构化渲染，联网搜索设置改成行内抽屉，内置命令知识库整体下线
-            - v1.5.0 的操作单国际化：188 个成员改走 ARB 键、14 种语言全覆盖、单复数拆成独立键、MCP 数字插值改模板键
-            - v1.4.x 及更早：纯提问不再被逼去执行命令、代码示例不再被逐行执行、`Continue? y` 终端回显不再回灌成命令、「不许执行命令」不再被门控无视；FC 优先协议、Token 化上下文压缩与滚动摘要、运行中插话、交互提示桥接、计划跟踪与完成门控、观测分级截断、只读管道放开、分屏按屏路由 AI；484 处文案接入双语层、AI 面板拖窄不再溢出、手绘狐狸头像、石墨青主题、操作单与文件传输/编辑安全加固、局部重建与终端输出批处理
+            - v1.5.0 及更早：操作单 188 成员全走 ARB 键、14 语言全覆盖；纯提问不再被逼执行命令、代码示例不再逐行执行、`Continue? y` 回显不再回灌成命令、marker 防伪造、命令意图分级、SQLCipher 移动端加密、host key TOFU、可逆性判定与任务级回滚、能力矩阵与观测分级截断、只读管道放开、分屏按屏路由 AI、会话压缩与滚动摘要、运行中插话、交互提示桥接、计划跟踪与完成门控；484 处文案接入双语层、AI 面板拖窄不溢出、手绘狐狸头像、石墨青主题、操作单 SAFETY 加固、局部重建与终端输出批处理
 
             ### 🌟 适合谁用？
 
@@ -305,29 +302,26 @@ jobs:
 
             AI Terminal is a cross-platform app that deeply integrates an AI assistant with SSH and local terminals. Whether you're a beginner who just rented a VPS, a developer tired of googling commands, or a DevOps engineer managing dozens of servers — open it, tell the AI what you want in plain English (or Chinese), and it handles the rest. Safe, transparent, and under your control.
 
-            ### 🆕 What's New in v1.5.7 · Rehearse Before, Roll Back After, Finish With Evidence
+            ### 🆕 What's New in v1.5.8 · The Agent Remembers the Server
 
-            This release moves the agent from "help me think of a command" to "I dare let it act": every mutating operation shows a plan before it runs, keeps a snapshot while it runs, and faces a verification gate before it claims done — plus long jobs, multi-host rollouts, scheduled runbooks, and a ground-up redo of long-session compaction.
+            This release makes the agent remember a machine across sessions, draft connections and workflows without ever touching your credentials, and closes out the security audit's deep-water work: the capability matrix, per-action reversibility verdicts, and redaction on every path to the model.
 
-            - **A plan card before anything is touched** — write operations open with "what changes, who it affects, how to undo it, how to verify it", a real diff, and a dry-run result (nginx -t / sshd -t / visudo -c / apt-get -s, probed per platform). It merges with the existing risk confirmation into one approval instead of prompting twice. A failed check feeds stderr back and demands the config be fixed first; with no checker available the card says "no dry-run" rather than pretending it passed. Full-auto mode still shows the plan and still writes the audit entry
-            - **One snapshot per task, rolled back in reverse** — file contents, service state, listening ports and package versions are captured before each change; a failure or cancel rolls back item by item with pass/fail/skipped evidence and never claims a fix it didn't make. A file edited elsewhere mid-task is copied aside rather than silently overwritten
-            - **"Done" requires proof** — a task that changed something and verified nothing is asked to run a check first across seven kinds (service, port, HTTP, config, logs, process, disk), each with expected vs actual. It may proceed after two reminders, but the sheet then reads "not verified" instead of showing green
-            - **Host profiles** — services, ports, scheduled tasks, certificates and package versions persist as a baseline and survive a restart. "A port appeared that shouldn't be there" and "what changed in the last 24 hours" now have an answer on file
-            - **Long jobs stop running naked** — backups, builds and rsyncs can be started, polled, tail-logged and cancelled as a process group, with an honest exit code; a job keeps running on the remote through a disconnect and is still readable after reconnect
-            - **Multi-host rollouts gained batches and a canary** — one host goes first, each batch passes a health gate, and a failing batch stops the rest and rolls back only the hosts already touched
-            - **Inspection runs on a schedule** — runbooks execute on a cron or interval, missed runs are caught up or skipped per policy, results are stored and pushed to your notification webhook; mutating actions still default to asking
-            - **Long-session compaction redone** — triggered at 80% of the model's context window with a 90% fuse; constraints, changes, failures, plans and results are extracted deterministically from typed events by code while the model only merges progress, so nothing depends on it remembering. A manual compaction really compacts, and the notice lands in the session timeline
-            - **Phones stay portrait** — landscape asked the top bar, the AI panel and the terminal column floor to rearrange at once, and a rotation scrambled all three. Orientation is now graded by device: phones lock to portrait, tablets and iPad keep landscape
+            - **Host memory** — facts like "production web, code lives in /var/www/foo, ship with build.sh" extracted from chats become structured, versioned memories (host / group / global scope, TTL enforced). New sessions are seeded on a budget, newest and most specific first, so a fresh chat no longer re-probes what the last one learned; memory cards are visible, editable, promotable and forgettable from the UI
+            - **Connection & workflow drafts** — the AI drafts a new host connection or an audit workflow, and the write happens only after you review and confirm in the UI; credentials never pass through the model at all — draft tables carry no credential fields at the schema level, and PEM-looking free text is refused
+            - **Memory injection can't be forged** — block markers and newlines that could close the injection frame are stripped, PEM private-key blocks are rejected whatever their label, and the injected block declares "this is history, not this task's instructions"; multi-line heredoc values are no longer flattened to one line
+            - **Reversibility is now demonstrated, not promised** — a capability matrix bounds what each action can do, write actions carry reversible/irreversible verdicts, and a failed task rolls back its own changes with per-item pass/fail/skipped evidence
+            - **Redaction covers every path to the model** — context compaction and session naming no longer leak what command-output sanitizing already caught; credential-directory detection moved to a metadata whitelist (`ls ~/.ssh` stops being a false positive) and `find`'s borrowed-execution predicates no longer count as "metadata only"
+            - **Idle rendering stops burning frames** — the terminal pane no longer repaints the whole window at refresh rate when nothing changed
 
             #### 📁 Still included
 
+            - The v1.5.7 "rehearse before, roll back after, finish with evidence" release: a plan card with real diff and dry-run before any write, one snapshot per task rolled back in reverse with per-item evidence, a seven-kind verification gate (no proof, no green); host profiles, managed long jobs, batched multi-host rollouts with a canary, scheduled runbook inspection, long-session compaction redone (80% trigger / 90% fuse, deterministic fact extraction), and phones locked to portrait
             - The v1.5.6 Android local terminal and silent-failure program: a bundled Termux userland so Android executes commands with no SSH and no root, the phone terminal rebuilt around thumb reach, the login banner redrawn as one block at the real column count, pre-connect output buffered and replayed, idle connections probed every 20s, reference-counted pool reaping, resize coalescing taking per-frame build time from 1838µs to 1072µs, and copy-on-select
             - The v1.5.5 command-execution hardening: unclosed and interactive commands rejected before dispatch with a repair suggestion, unreliable-exit-code commands answered with rewrite suggestions, a per-execution nonce on completion markers, the Ctrl+C newline timing, plus host key TOFU with known_hosts import/export, the unknown safety verdict with task-scoped local authorization, SQLCipher on mobile, SSRF protection in fetch_url, approval buttons pinned to the bottom bar, SSH tabs surviving a cold start, and the intercepted/allowed/not-executed audit tri-state
             - The v1.5.3 disconnect program: half-open disconnects surfaced in seconds, reconnect-and-continue mid-task, connection settings that actually apply, AI session naming, running-state command cards with live elapsed time, and one bundle id per platform
             - The v1.5.2 engine governance program: the single-file agent split into unit-tested layers (`ReActParser`, `EventStore`, `HistoryPolicy`, `PromptBuilder`, `TerminationGuard`, `CommandRunner`, `ToolOrchestrator`), every terminal-state write funneled through one guard with the task-revival race pinned at a zero baseline, safety grading that finally understands Windows (read-only mode blocks `Set-Content` / `Out-File` / `Remove-Item`, and `powershell -Command "…"` unwraps before grading), and roughly 200 hard-coded colors replaced by theme-aware tokens so light theme meets contrast
             - The v1.5.1 observation rebuild: failed commands report their real output, exit code and failure category to the model, sanitizing stops eating `[INFO]` and JSON, exit codes stop bleeding across commands, half-streamed responses and analysis prose never execute, event-less sessions render structurally, web search settings became an inline drawer, and the bundled command knowledge base was retired
-            - The v1.5.0 operation sheet localization: all 188 members resolved through ARB keys in 14 languages, singulars split into separate keys, and MCP count interpolation moved to template keys
-            - v1.4.x and earlier: pure questions no longer forced into command execution, fenced code samples no longer typed into the terminal line by line, `Continue? y` echoes no longer coming back as commands, the finish gate no longer ignoring "don't run anything"; a Function-Calling-first protocol, token-measured compaction with a rolling summary, mid-task interjection, bridged interactive prompts, plan tracking with a finish gate, observation-grade truncation, read-only pipelines, per-pane AI routing in split views; 484 strings behind the bilingual layer, the AI panel surviving being narrowed, the hand-drawn fox avatar, the graphite theme, the operation sheet plus file transfer/edit safety work, and the runtime performance program
+            - v1.5.0 and earlier: the operation sheet localization (188 members through ARB keys in 14 languages), pure questions no longer forced into command execution, fenced samples no longer typed line by line, `Continue? y` echoes no longer commands, forged-proof completion markers, intent grading, SQLCipher on mobile, host key TOFU, reversibility verdicts with task-level rollback, capability matrix, session compaction with rolling summaries, mid-task interjection, bridged interactive prompts, plan tracking with a finish gate, observation-grade truncation, read-only pipelines, per-pane AI routing; 484 strings behind the bilingual layer, the graphite theme, SAFETY-hardened operation sheets, and the runtime performance program
 
             ### 🌟 Who is this for?
 

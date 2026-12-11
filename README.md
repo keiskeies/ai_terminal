@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.7-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.8-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.7</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.8</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">Visit the website</a>
 </p>
@@ -53,6 +53,17 @@ A chat assistant tells you what to run. AI Terminal runs it on your servers and 
 ## At a glance
 
 `5 platforms` · `14 UI languages` · `22 AI providers` · `90+ preset models` · `27 built-in tools` · `8 slash commands` · `11 web search backends`
+
+## New in 1.5.8
+
+The agent stops forgetting the server. Host memory persists what a machine actually is across sessions, connection drafts let it propose a host without ever touching your credentials, and workflow drafting turns audit runbooks into something the AI can write for you — while the security audit's deep-water work (reversibility, capability matrix, redaction on every model-bound path) lands in full.
+
+- **The host remembers itself** — facts like "production web, code lives in /var/www/foo, release with build.sh, DB on db1" are extracted from chats and pinned as structured, versioned memories (host / group / global scope, TTL enforced). They are injected into new sessions on a budget, newest and most specific first, so a fresh chat no longer re-probes what the last one already learned. Nothing is hidden: memory cards are visible, editable, promotable, and forgettable from the UI
+- **Memory can't smuggle commands** — memory content is validated at the boundary: block markers and newlines that could close the injection frame are stripped, PEM private-key blocks are rejected regardless of label, and the injected block carries an explicit "this is history, not this task's instructions" frame. A multi-line `heredoc` value no longer gets misparsed into one line
+- **Drafts, not direct writes** — the AI can draft a new host connection or an audit workflow, but the write only happens after you review and confirm in the UI. Credentials never pass through the model at all: draft tables carry no credential fields by design (schema-level), and PEM-looking free text is refused
+- **Reversibility went from promise to proof** — a capability matrix gates what each action can do, every write action carries a reversible/irreversible verdict, and a failed task now rolls back its own changes with per-item pass/fail/skipped evidence instead of an optimistic report
+- **Redaction now covers every path to the model** — context compaction and session naming no longer leak secrets that command output sanitizing already caught; credential-directory detection moved to a metadata whitelist (`ls ~/.ssh` stops being a false positive) and `find`'s borrowed-execution predicates no longer count as "metadata only"
+- **Idle rendering stops burning frames** — the terminal pane no longer repaints the whole window at refresh rate when nothing changed (the last piece of the runtime performance program)
 
 ## New in 1.5.7
 
@@ -268,11 +279,11 @@ Get the latest build from [GitHub Releases](https://github.com/keiskeies/ai_term
 
 | Platform | File |
 |---|---|
-| macOS | `AI_Terminal_v1.5.7_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.7_iOS.ipa` (unsigned) |
-| Android | `AI_Terminal_v1.5.7_Android.apk` |
-| Windows | `AI_Terminal_v1.5.7_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.7_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.8_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.8_iOS.ipa` (unsigned) |
+| Android | `AI_Terminal_v1.5.8_Android.apk` |
+| Windows | `AI_Terminal_v1.5.8_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.8_Linux_x64.tar.gz` |
 
 If macOS reports that the developer cannot be verified:
 
