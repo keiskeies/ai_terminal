@@ -110,7 +110,7 @@ class AgentLogger {
   /// 异步初始化日志文件：写入应用文档目录（持久化），append 模式
   Future<void> _initLogFileAsync() async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await getApplicationSupportDirectory();
       _logFile = File('${dir.path}/agent.log');
       // 启动时写入分隔标记（append 模式，保留历史日志）
       await _logFile!.writeAsString(

@@ -38,7 +38,7 @@ class CrashReporter {
     if (_initialized) return;
     _initialized = true;
     try {
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await getApplicationSupportDirectory();
       _crashFile = File('${dir.path}/crash.log');
       if (!_crashFile!.existsSync()) {
         await _crashFile!.create(recursive: true);

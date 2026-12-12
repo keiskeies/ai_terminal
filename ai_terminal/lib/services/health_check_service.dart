@@ -54,7 +54,7 @@ class HealthCheckService {
       // 1. 本地磁盘可写性探测
       bool diskWritable = true;
       try {
-        final dir = await getApplicationDocumentsDirectory();
+        final dir = await getApplicationSupportDirectory();
         final probe = File('${dir.path}/.health_probe');
         try {
           await probe.writeAsString('ok', flush: true);
