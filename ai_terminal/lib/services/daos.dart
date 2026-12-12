@@ -1579,6 +1579,11 @@ class AuditLogsDao {
     await trimByRetention();
   }
 
+  /// 注入内存库重放 [loadCache] 的用例结束后还原全局缓存：`_cache` 是静态的，
+  /// 不清掉的话同进程后面的测试会在审计区看到上个用例的假行。
+  @visibleForTesting
+  static void resetCacheForTesting() => _cache.clear();
+
   /// 清洗存量审计日志中的明文凭据（安全审查 P3）
   ///
   /// 新写入已在 [AuditLogger.log] 收口脱敏，但历史行仍是明文。

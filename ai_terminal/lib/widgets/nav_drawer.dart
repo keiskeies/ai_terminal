@@ -28,8 +28,9 @@ import '../core/l10n_holder.dart';
 /// 抽屉里**不 push 任何页面、不弹任何对话框**：编辑表单就长在这里。这样终端
 /// 视口尺寸一寸不变，手机端也不会出现「抽屉上又压一个全屏页」。
 ///
-/// 宽度：窗口 < 640 视为手机，直接占满屏宽；桌面端 min(600, 92%)。所有分区
-/// 同一个宽度 —— 之前设置 480、其它 360，切分区时抽屉会跟着变宽窄，很跳。
+/// 宽度：窗口 < 640 视为手机，直接占满屏宽；桌面端 min(720, 62%)，宽屏够到
+/// 720、窄屏给终端留够位置。所有分区同一个宽度 —— 之前设置 480、其它 360，
+/// 切分区时抽屉会跟着变宽窄，很跳。
 class NavDrawer extends StatefulWidget {
   const NavDrawer({
     super.key,
@@ -378,9 +379,99 @@ class _NavDrawerState extends State<NavDrawer> {
   /// 表单保存成功：退回列表层，列表直接读 DAO 缓存，立即看到新条目。
   void _saved() => _back();
 
-  void _toggle(String id) => setState(() {
-        if (!_expanded.remove(id)) _expanded.add(id);
-      });
+  /// 展开/收起某张卡。收起时只有「偏移被钳过」才修滚动，判据见
+  /// [_anchorIfClamped]；展开只在下方长东西、不碰偏移，什么都不做。
+  ///
+  /// 列表是 setState 直出、高度突变（没有展开动画），且滚动偏移记的是文档
+  /// 像素、不锚任何行 —— 这才是「收起后滚动乱跳」的根因。
+  void _toggle(String id, GlobalKey cardKey) {
+    final collapsing = _expanded.contains(id);
+    final wasPixels = collapsing ? _pixelsOf(cardKey) : null;
+    setState(() {
+      if (collapsing) {
+        _expanded.remove(id);
+      } else {
+        _expanded.add(id);
+      }
+    });
+    if (collapsing) _anchorIfClamped(cardKey, wasPixels);
+  }
+
+  /// 收起「搜索自动展开」的那组。和 [_toggle] 分开写，是因为它翻的是
+  /// [_searchExpanded] 而不是 [_expanded]。
+  ///
+  /// 交集情形：[_expanded] 优先于 [_searchExpanded]（`expanded` 是两者的并），
+  /// 命中搜索又手动展开过的卡，光移除搜索集合**并不会真的收起** —— 高度没变、
+  /// 偏移没动，[_anchorIfClamped] 的判据不成立，不会乱滚。
+  void _collapseSearchHit(String id, GlobalKey cardKey) {
+    final wasPixels = _pixelsOf(cardKey);
+    setState(() => _searchExpanded.remove(id));
+    _anchorIfClamped(cardKey, wasPixels);
+  }
+
+  double? _pixelsOf(GlobalKey cardKey) {
+    final ctx = cardKey.currentContext;
+    if (ctx == null) return null;
+    return Scrollable.maybeOf(ctx)?.position.pixels;
+  }
+
+  /// 收起之后，只有滚动偏移被钳过才把这张卡钉回视口顶部附近。
+  ///
+  /// 先说清楚什么会跳、什么不会（偏移 = 文档像素、不锚行，收起删掉的面板高
+  /// 记作 H）：收起必须点卡头，卡头因此必然在视口里，而面板长在卡头**下方**
+  /// —— 所以被删掉的高度全在视口上沿以下，视口上方的内容文档位置一个字节都
+  /// 不变。卡头纹丝不动，用户眼前的画面只可能因**一件事**跑掉：内容变矮 →
+  /// `maxScrollExtent` 收缩 → 当前偏移被钳小，整屏连带下滑（判据
+  /// `wasPixels - 当前偏移 > 0.5`，布局只会因钳位把偏移变小）。这正是报障的
+  /// 「配置完收起，滚动跑到下面去了」。
+  ///
+  /// 钳过了就把卡钉到顶部附近（explicit 策略，无条件求目标），落点可预期，
+  /// 而不是停在钳位随便给出的位置。诚实的边界：当这张卡下面的内容不足一屏时
+  /// （在列表末尾收起就是这种），钉顶的目标本身也超出新上限，实际仍会落在
+  /// 内容末尾附近 —— 列表比视口短时这是几何上无解的，不是这里能修的；真要
+  /// 消除它得给列表加尾部垫高，属于另一个决定。
+  ///
+  /// 没钳过就**一行都不做**。之前无条件调 `ensureVisible` 的毛病就在这里：
+  /// explicit 策略无条件 animateTo（scroll_position.dart
+  /// `ScrollPositionAlignmentPolicy.explicit` 分支），画面毫无变化也把整列表
+  /// 拖 180ms —— 修一个跳动换来另一个跳动。自带的 keepVisibleAtStart/AtEnd
+  /// 同样不行：它们各管一头（前者只处理滚出上沿的，而收起时卡头必然在视口
+  /// 里；后者会在卡本来可见时硬滚）。
+  void _anchorIfClamped(GlobalKey cardKey, double? wasPixels) {
+    if (wasPixels == null) return;
+    // 下一帧再判：这一帧刚移除 detail，新高度和钳过的偏移都还没算出来。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final itemCtx = cardKey.currentContext;
+      if (itemCtx == null) return;
+      final position = Scrollable.maybeOf(itemCtx)?.position;
+      if (position == null) return;
+      if (wasPixels - position.pixels < 0.5) return; // 没钳 = 画面没动，别碰
+      // alignment 留一点顶距：卡顶贴着视口上沿时，上沿那条 hairline 会压住
+      // 圆角边框，看着像缺了一角。
+      Scrollable.ensureVisible(itemCtx,
+          duration: kAnchorScroll,
+          curve: Curves.easeOut,
+          alignment: kAnchorAlignment);
+    });
+  }
+
+  /// 「已修改」跳转：用户主动点的「跳到这一组」，卡本来就可见也要拖到顶部，
+  /// 位置才可预期。和收起锚定（[_anchorIfDisturbed]：搞乱了才滚）是两条路。
+  void _anchorCard(GlobalKey cardKey) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final itemCtx = cardKey.currentContext;
+      if (itemCtx == null) return;
+      Scrollable.ensureVisible(itemCtx,
+          duration: kAnchorScroll,
+          curve: Curves.easeOut,
+          alignment: kAnchorAlignment);
+    });
+  }
+
+  static const kAnchorScroll = Duration(milliseconds: 180);
+  static const double kAnchorAlignment = 0.04;
 
   String get _title {
     final form = _level.form;
@@ -429,16 +520,17 @@ class _NavDrawerState extends State<NavDrawer> {
                 final tc = ThemeColors.of(context);
                 // 手机（窄于 640）直接占满屏宽：360 的侧栏在手机上既难打字又难滚。
                 //
-                // 桌面上设置分区比其它分区宽 120px：AI 端点行是「名称 + 状态 +
-                // 编辑/删除」，600 宽下名称已经开始省略号截断；配色卡和字号滑杆
-                // 也需要横向空间。抽屉是覆盖层，不参与布局，终端尺寸不受影响。
-                final maxW =
-                    _level.section == NavDrawer.sectionSettings ? 720.0 : 600.0;
+                // 桌面端 720 与屏宽 62% 取小：720 下 AI 端点那种「名称 + 状态 +
+                // 编辑/删除」的行基本不截断，齐全之后切分区宽度也不再跳变。留
+                // 62% 是因为抽屉是覆盖层，720 定宽在 1024 的窗口上会盖掉 70%，
+                // 终端基本看不见了。抽屉不参与布局，终端尺寸本身不受影响。
+                const maxW = 720.0;
+                const maxRatio = 0.62;
                 final width = c.maxWidth < 640
                     ? c.maxWidth
-                    : (c.maxWidth * 0.92).clamp(0.0, maxW);
+                    : (c.maxWidth * maxRatio).clamp(0.0, maxW);
                 return AnimatedContainer(
-                  // 切分区时宽度有 150ms 过渡：600 ↔ 720 硬跳会晃眼。
+                  // 宽度变化有 animFast 过渡，避免跟随窗口缩放时硬跳。
                   duration: animFast,
                   curve: Curves.easeOut,
                   width: width,
@@ -557,6 +649,17 @@ class _NavDrawerState extends State<NavDrawer> {
   }
 
   Widget _body() {
+    // 这一帧用到哪些卡片 key，边建边记，末尾据此回收（见 [_cardKeys]）。
+    // 集中在 _body 而不是每个分区各清一次：五个分区迟早有人漏掉一处。
+    final used = <String>{};
+    _usedCardKeys = used;
+    final body = _bodyContent();
+    _usedCardKeys = null;
+    _pruneCardKeys(used);
+    return body;
+  }
+
+  Widget _bodyContent() {
     final tc = ThemeColors.of(context);
     final form = _level.form;
     if (form != null) {
@@ -740,11 +843,12 @@ class _NavDrawerState extends State<NavDrawer> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: _RowCard(
+            key: _cardKey(s.id),
             tc: tc,
             title: s.name,
             subtitle: s.command,
             expanded: _expanded.contains(s.id),
-            onToggle: () => _toggle(s.id),
+            onToggle: () => _toggle(s.id, _cardKey(s.id)),
             detail: [
               _monoBlock(tc, s.command),
               if (s.description != null && s.description!.isNotEmpty)
@@ -826,6 +930,7 @@ class _NavDrawerState extends State<NavDrawer> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: _RowCard(
+            key: _cardKey(rb.id),
             tc: tc,
             title: '${rb.icon} ${rb.name}',
             subtitle: rb.description ??
@@ -833,7 +938,7 @@ class _NavDrawerState extends State<NavDrawer> {
                     ? UiText.t('AI 执行', 'AI run')
                     : UiText.t('直接执行', 'Run directly')),
             expanded: _expanded.contains(rb.id),
-            onToggle: () => _toggle(rb.id),
+            onToggle: () => _toggle(rb.id, _cardKey(rb.id)),
             detail: [
               _monoBlock(tc, rb.content),
               _rowSub(
@@ -872,6 +977,7 @@ class _NavDrawerState extends State<NavDrawer> {
             _query.isEmpty ||
             (l['command'] as String? ?? '').toLowerCase().contains(_query))
         .toList();
+    final cardKeys = _auditCardKeys(logs);
     return _list([
       _searchField(tc, UiText.t('搜索命令', 'Search commands')),
       const SizedBox(height: 10),
@@ -882,9 +988,27 @@ class _NavDrawerState extends State<NavDrawer> {
         icon: Icons.copy_all_rounded,
       ),
       const SizedBox(height: 12),
-      for (final l in logs) _auditRow(tc, l),
+      for (var i = 0; i < logs.length; i++)
+        _auditRow(tc, logs[i], _cardKey(cardKeys[i])),
       if (logs.isEmpty) _empty(tc, UiText.t('还没有审计记录', 'No audit records yet')),
     ]);
+  }
+
+  /// 每条审计日志一个 GlobalKey。
+  ///
+  /// 用「内容 + 同内容出现次序」而不是行号：抽屉开着的时候终端里每执行一条命令
+  /// 就会往列表顶部插一行，行号全体位移，按行号取的 key 会锚到隔壁那条卡上
+  /// （AGENTS.md R3 说的「按位置而不是按身份找人」）。内容加次序既稳定又必然唯一
+  /// —— GlobalKey 同树重复会直接断言崩。
+  List<String> _auditCardKeys(List<Map<String, dynamic>> logs) {
+    final seen = <String, int>{};
+    final keys = <String>[];
+    for (final l in logs) {
+      final base = 'audit-card:${l['timestamp']}:${l['command']}';
+      final n = seen.update(base, (v) => v + 1, ifAbsent: () => 0);
+      keys.add(n == 0 ? base : '$base#$n');
+    }
+    return keys;
   }
 
   /// 导出 = 复制到剪贴板。原来这功能只在整页审计里，抽屉里点「走整页」才能用；
@@ -919,13 +1043,17 @@ class _NavDrawerState extends State<NavDrawer> {
     );
   }
 
-  Widget _auditRow(ThemeColors tc, Map<String, dynamic> log) {
+  Widget _auditRow(
+      ThemeColors tc, Map<String, dynamic> log, GlobalKey cardKey) {
     final blocked = (log['safetyLevel'] as String?) == 'blocked';
     // chip 说「放行」的门槛必须是这条记录真的执行过：执行前预写行、
     // 只读档被拒的 warn 命令都是 executed=false，此前只看 safetyLevel
     // 会出现列表写 Allowed、详情写「未执行」的自相矛盾
     final executed = log['executed'] as bool? ?? false;
     final ts = log['timestamp'] as String? ?? '';
+    // 展开态按内容（时间+命令）记：与卡片在列表里的位置无关，新日志插到顶上
+    // 也不会把已展开的条目错位到别的行。代价是两条完全同 ts 同 command 的日志
+    // 会一起展开 —— 可接受，且这是既有行为。
     final id = 'audit:$ts:${log['command']}';
     final out = log['output'] as String? ?? '';
     final host = log['hostId'] as String? ?? '';
@@ -940,6 +1068,7 @@ class _NavDrawerState extends State<NavDrawer> {
             ? (UiText.t('放行', 'Allowed'), tc.ok, tc.okBg)
             : (UiText.t('未执行', 'Not run'), tc.warn, tc.warnBg);
     return _RowCard(
+      key: cardKey,
       tc: tc,
       title: '${_hhmm(ts)}  ${log['command'] as String? ?? ''}',
       subtitle: '$hostLabel'
@@ -947,7 +1076,7 @@ class _NavDrawerState extends State<NavDrawer> {
       titleMono: true,
       trailing: _statusChip(tc, text: chipText, fg: chipFg, bg: chipBg),
       expanded: _expanded.contains(id),
-      onToggle: () => _toggle(id),
+      onToggle: () => _toggle(id, cardKey),
       detail: [
         _rowSub(
             tc,
@@ -1028,9 +1157,9 @@ class _NavDrawerState extends State<NavDrawer> {
             // 收起搜索自动展开的组：同步把它从 _searchExpanded 摘掉，
             // 否则并集又把它顶回来，点一下看着没反应。
             if (_searchExpanded.contains(entry.id)) {
-              setState(() => _searchExpanded.remove(entry.id));
+              _collapseSearchHit(entry.id, _cardKey(entry.id));
             } else {
-              _toggle(entry.id);
+              _toggle(entry.id, _cardKey(entry.id));
             }
           },
           detail: [
@@ -1091,13 +1220,33 @@ class _NavDrawerState extends State<NavDrawer> {
     return hay.contains(_query);
   }
 
-  /// 每张组卡一个稳定的 GlobalKey，供「已修改」的行滚到对应组。
-  /// 只给当前渲染的组建，不在全局状态里囤。
+  /// 每张卡一个稳定的 GlobalKey，供锚定滚动：收起后把视口拉回卡头。
   ///
-  /// 键的取值域是 kSettingsEntries 的 id（8 个），不是无限增长的 —— 抽屉
-  /// 反复开关也不会有数组越界或泄漏风险。
+  /// 键随当前渲染过的条目累积，上限约等于各分区的条目数之和（设置 8 组 +
+  /// 卡片锚定用的 GlobalKey，按卡片身份复用。
+  ///
+  /// 有界靠 [_pruneCardKeys]：每个分区 build 末尾把这一帧没用到的 key 丢掉。
+  /// 光靠「id 集合本身就有限」是不成立的 —— 审计卡的 key 是按内容现造的，抽屉
+  /// 开着时每执行一条命令就多一个，而 DAO 缓存只留最近几十条，加进来的比淘汰的
+  /// 快，会一直涨。
+  ///
+  /// 审计卡的 key 用「audit-card:<内容>#<同内容次序>」而不是行号，保证同一列表
+  /// 内必然唯一（GlobalKey 同树重复会直接断言崩）。两种 key 方案：内容 id
+  /// （'audit:<ts>:<cmd>'）只进 [_expanded] 记展开态，卡片 key 只进这里。
   final Map<String, GlobalKey> _cardKeys = {};
-  GlobalKey _cardKey(String id) => _cardKeys.putIfAbsent(id, GlobalKey.new);
+
+  /// build 期间非 null，记下这一帧请求过的 key 身份（见 [_body]）。
+  Set<String>? _usedCardKeys;
+
+  GlobalKey _cardKey(String id) {
+    _usedCardKeys?.add(id);
+    return _cardKeys.putIfAbsent(id, GlobalKey.new);
+  }
+
+  /// 丢掉这一帧没渲染的卡对应的 key。每个分区的 [_list] 末尾调一次。
+  void _pruneCardKeys(Iterable<String> used) {
+    _cardKeys.removeWhere((id, _) => !used.contains(id));
+  }
 
   /// 「已修改」折叠后显示的行数。
   static const kChangedPreview = 5;
@@ -1166,13 +1315,9 @@ class _NavDrawerState extends State<NavDrawer> {
         onTap: () {
           _expanded.add(row.groupId);
           setState(() {});
-          // 下一帧再滚：这一帧刚把组展开，高度还没算出来。
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final ctx = _cardKeys[row.groupId]?.currentContext;
-            if (ctx == null) return;
-            Scrollable.ensureVisible(ctx,
-                duration: const Duration(milliseconds: 220), alignment: 0.1);
-          });
+          // 用户主动点的「跳过去」：卡本来就可见也要拖到顶部，位置才可预期。
+          // 这和收起锚定（_anchorIfMoved：真被挪走了才滚）是两条路。
+          _anchorCard(_cardKey(row.groupId));
         },
         child: Container(
           height: 36,
@@ -1457,6 +1602,7 @@ class _NavDrawerState extends State<NavDrawer> {
 /// 折叠卡（设计稿 .rowcard）：标题行 + 展开后的详情区与动作按钮。
 class _RowCard extends StatelessWidget {
   const _RowCard({
+    super.key,
     required this.tc,
     required this.title,
     required this.subtitle,
