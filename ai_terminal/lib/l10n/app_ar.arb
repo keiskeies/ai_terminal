@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "منطقة إعادة التدوير فارغة",
   "agentUiLocalFileTrashClear": "أفرغ منطقة إعادة التدوير",
   "agentUiLocalFileTrashClearRefused": "هناك مسارات ليست موجودة في منطقة إعادة التدوير وتم تخطيها ولم يتم حذفها",
+  "agentUiLocalFileAddDirFailed": "تعذر إضافة المجلد: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "السماح بالوصول إلى الدليل المحلي؟",
   "agentUiLocalExecAuthNote": "تظل المسارات الحساسة (~/.ssh، و.env، والمفاتيح، وما إلى ذلك) محظورة.",
   "agentUiLocalExecAuthAllow": "السماح والمتابعة",

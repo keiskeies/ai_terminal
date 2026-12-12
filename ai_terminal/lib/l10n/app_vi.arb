@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "Vùng tái chế trống",
   "agentUiLocalFileTrashClear": "Làm trống vùng tái chế",
   "agentUiLocalFileTrashClearRefused": "Có các đường dẫn không nằm trong vùng tái chế và đã bị bỏ qua và không bị xóa",
+  "agentUiLocalFileAddDirFailed": "Không thể thêm thư mục: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "Cho phép truy cập thư mục cục bộ?",
   "agentUiLocalExecAuthNote": "Các đường dẫn nhạy cảm (~/.ssh, .env, key, v.v.) vẫn nằm ngoài giới hạn.",
   "agentUiLocalExecAuthAllow": "Cho phép và tiếp tục",

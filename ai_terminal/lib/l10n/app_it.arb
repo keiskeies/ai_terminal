@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "L'area di riciclo è vuota",
   "agentUiLocalFileTrashClear": "Svuota l'area di riciclo",
   "agentUiLocalFileTrashClearRefused": "Ci sono percorsi che non si trovano nell'area di riciclo e sono stati saltati e non eliminati",
+  "agentUiLocalFileAddDirFailed": "Impossibile aggiungere la directory: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "Consentire l'accesso alla directory locale?",
   "agentUiLocalExecAuthNote": "I percorsi sensibili (~/.ssh, .env, chiavi, ecc.) rimangono vietati.",
   "agentUiLocalExecAuthAllow": "Consenti e continua",

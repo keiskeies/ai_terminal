@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "Esvazie a área de reciclagem",
   "agentUiLocalFileTrashClear": "Existem caminhos que não estão na área de reciclagem e foram ignorados e não excluídos",
   "agentUiLocalFileTrashClearRefused": "Permitir acesso ao diretório local?",
+  "agentUiLocalFileAddDirFailed": "Não foi possível adicionar a pasta: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "Caminhos sensíveis (~/.ssh, .env, chaves, etc.) permanecem fora dos limites.",
   "agentUiLocalExecAuthNote": "Permitir e continuar",
   "agentUiLocalExecAuthAllow": "Comando do terminal",

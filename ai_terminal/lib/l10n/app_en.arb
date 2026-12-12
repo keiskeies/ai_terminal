@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "Trash is empty",
   "agentUiLocalFileTrashClear": "Empty trash",
   "agentUiLocalFileTrashClearRefused": "Some paths are outside the trash and were skipped",
+  "agentUiLocalFileAddDirFailed": "Could not add folder: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "Allow local folder access?",
   "agentUiLocalExecAuthNote": "Sensitive paths (~/.ssh, .env, keys) remain blocked.",
   "agentUiLocalExecAuthAllow": "Allow and continue",

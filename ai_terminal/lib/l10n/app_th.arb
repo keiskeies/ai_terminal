@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "พื้นที่รีไซเคิลว่างเปล่า",
   "agentUiLocalFileTrashClear": "ล้างพื้นที่รีไซเคิล",
   "agentUiLocalFileTrashClearRefused": "มีพาธที่ไม่ได้อยู่ในพื้นที่รีไซเคิลและถูกข้ามและไม่ถูกลบ",
+  "agentUiLocalFileAddDirFailed": "เพิ่มไดเร็กทอรีไม่สำเร็จ: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "อนุญาตการเข้าถึงไดเรกทอรีท้องถิ่นหรือไม่",
   "agentUiLocalExecAuthNote": "เส้นทางที่ละเอียดอ่อน (~/.ssh, .env, คีย์ ฯลฯ) ยังคงไม่ถูกจำกัด",
   "agentUiLocalExecAuthAllow": "อนุญาตและดำเนินการต่อ",

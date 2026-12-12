@@ -678,14 +678,28 @@ class LocalFileAccessSectionState extends State<LocalFileAccessSection> {
   }
 
   Future<void> _addDirectory() async {
-    final picked = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: AgentUiText.of(context).localFilePickTitle,
-    );
-    if (picked == null || picked.isEmpty) return;
-    if (_policy.allowedDirs.contains(picked)) return;
-    await _save(_policy.copyWith(
-      allowedDirs: [..._policy.allowedDirs, picked],
-    ));
+    try {
+      final picked = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: AgentUiText.of(context).localFilePickTitle,
+      );
+      if (picked == null || picked.isEmpty) return;
+      if (_policy.allowedDirs.contains(picked)) return;
+      await _save(_policy.copyWith(
+        allowedDirs: [..._policy.allowedDirs, picked],
+      ));
+    } catch (e) {
+      // 原生侧缺 files.user-selected entitlement 或平台通道缺失时会抛错；
+      // 吞掉等于“点了没反应”（R8：失败必须可见化）
+      if (!mounted) return;
+      showTopSnackBar(
+        context,
+        SnackBar(
+          content: Text(AgentUiText.of(context).localFileAddDirFailed('$e')),
+          backgroundColor: ThemeColors.of(context).error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _remove(String dir) async {

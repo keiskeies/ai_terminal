@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "リサイクル領域が空です",
   "agentUiLocalFileTrashClear": "リサイクル領域を空にします",
   "agentUiLocalFileTrashClearRefused": "リサイクル領域に存在せず、スキップされ、削除されていないパスがあります",
+  "agentUiLocalFileAddDirFailed": "ディレクトリを追加できません：{error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "ローカル ディレクトリへのアクセスを許可しますか?",
   "agentUiLocalExecAuthNote": "機密性の高いパス (~/.ssh、.env、キーなど) は立ち入り禁止のままです。",
   "agentUiLocalExecAuthAllow": "許可して続行",

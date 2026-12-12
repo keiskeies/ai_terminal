@@ -3991,6 +3991,14 @@
   "agentUiLocalFileTrashEmpty": "回收区为空",
   "agentUiLocalFileTrashClear": "清空回收区",
   "agentUiLocalFileTrashClearRefused": "有路径不在回收区内，已跳过未删除",
+  "agentUiLocalFileAddDirFailed": "添加目录失败：{error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "允许本机目录访问？",
   "agentUiLocalExecAuthNote": "敏感路径（~/.ssh、.env、密钥等）仍然禁止访问。",
   "agentUiLocalExecAuthAllow": "允许并继续",

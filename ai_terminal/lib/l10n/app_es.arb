@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "El área de reciclaje está vacía",
   "agentUiLocalFileTrashClear": "Vaciar el área de reciclaje",
   "agentUiLocalFileTrashClearRefused": "Hay rutas que no están en el área de reciclaje y se han omitido y no se han eliminado",
+  "agentUiLocalFileAddDirFailed": "No se pudo agregar el directorio: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "¿Permitir el acceso al directorio local?",
   "agentUiLocalExecAuthNote": "Las rutas confidenciales (~/.ssh, .env, claves, etc.) permanecen fuera de los límites.",
   "agentUiLocalExecAuthAllow": "Permitir y continuar",

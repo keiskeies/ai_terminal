@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "재활용 영역이 비어 있습니다.",
   "agentUiLocalFileTrashClear": "재활용 영역을 비우세요.",
   "agentUiLocalFileTrashClearRefused": "재활용 영역에 포함되지 않고 건너뛰거나 삭제되지 않은 경로가 있습니다.",
+  "agentUiLocalFileAddDirFailed": "디렉터리를 추가할 수 없습니다: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "로컬 디렉터리 액세스를 허용하시겠습니까?",
   "agentUiLocalExecAuthNote": "민감한 경로(~/.ssh, .env, 키 등)는 계속 금지되어 있습니다.",
   "agentUiLocalExecAuthAllow": "허용 및 계속",

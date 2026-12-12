@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "La zone de recyclage est vide",
   "agentUiLocalFileTrashClear": "Vider la zone de recyclage",
   "agentUiLocalFileTrashClearRefused": "Il y a des chemins qui ne sont pas dans la zone de recyclage et ont été ignorés et non supprimés",
+  "agentUiLocalFileAddDirFailed": "Impossible d'ajouter le dossier : {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "Autoriser l'accès au répertoire local ?",
   "agentUiLocalExecAuthNote": "Les chemins sensibles (~/.ssh, .env, clés, etc.) restent interdits.",
   "agentUiLocalExecAuthAllow": "Autoriser et continuer",

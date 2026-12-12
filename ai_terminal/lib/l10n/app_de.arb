@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "Der Papierkorb ist leer",
   "agentUiLocalFileTrashClear": "Leeren Sie den Papierkorb",
   "agentUiLocalFileTrashClearRefused": "Es gibt Pfade, die sich nicht im Papierkorb befinden und übersprungen und nicht gelöscht wurden",
+  "agentUiLocalFileAddDirFailed": "Ordner konnte nicht hinzugefügt werden: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "Zugriff auf lokales Verzeichnis zulassen?",
   "agentUiLocalExecAuthNote": "Sensible Pfade (~/.ssh, .env, Schlüssel usw.) bleiben tabu.",
   "agentUiLocalExecAuthAllow": "Erlauben und fortfahren",

@@ -214,6 +214,8 @@ class AgentUiText {
   String get localFileEnable => _l.agentUiLocalFileEnable;
   String get localFileDirs => _l.agentUiLocalFileDirs;
   String get localFileAddDir => _l.agentUiLocalFileAddDir;
+  String localFileAddDirFailed(String error) =>
+      _l.agentUiLocalFileAddDirFailed(error);
   String get localFileRemoveDir => _l.agentUiLocalFileRemoveDir;
   String get localFilePickTitle => _l.agentUiLocalFilePickTitle;
   String get localFileNoDirs => _l.agentUiLocalFileNoDirs;

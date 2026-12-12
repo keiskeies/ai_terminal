@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "Область корзины пуста",
   "agentUiLocalFileTrashClear": "Очистите область корзины",
   "agentUiLocalFileTrashClearRefused": "Существуют пути, которые не входят в область корзины, которые были пропущены и не удалены",
+  "agentUiLocalFileAddDirFailed": "Не удалось добавить каталог: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "Разрешить доступ к локальному каталогу?",
   "agentUiLocalExecAuthNote": "Конфиденциальные пути (~/.ssh, .env, ключи и т. д.) остаются закрытыми.",
   "agentUiLocalExecAuthAllow": "Разрешить и продолжить",

@@ -3953,6 +3953,14 @@
   "agentUiLocalFileTrashEmpty": "रीसायकल क्षेत्र खाली है",
   "agentUiLocalFileTrashClear": "रीसायकल क्षेत्र खाली करें",
   "agentUiLocalFileTrashClearRefused": "ऐसे पथ हैं जो रीसायकल क्षेत्र में नहीं हैं और छोड़ दिए गए हैं और हटाए नहीं गए हैं",
+  "agentUiLocalFileAddDirFailed": "निर्देशिका जोड़ी नहीं जा सकी: {error}",
+  "@agentUiLocalFileAddDirFailed" : {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUiLocalExecAuthTitle": "स्थानीय निर्देशिका पहुंच की अनुमति दें?",
   "agentUiLocalExecAuthNote": "संवेदनशील पथ (~/.ssh, .env, कुंजियाँ, आदि) सीमा से बाहर रहते हैं।",
   "agentUiLocalExecAuthAllow": "अनुमति दें और जारी रखें",
