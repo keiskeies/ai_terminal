@@ -1,0 +1,37 @@
+# 行尾策略：仓库内一律存 LF，签出也一律给 LF。
+#
+# 为什么要写死：Git for Windows 把 core.autocrlf 装在系统级 gitconfig 里（=true），
+# 于是这台机器上签出的 .ts/.dart 全带 CRLF。agent_core 的 golden 比对是按字节的
+# （byte_comparison_10 这类），CRLF 让 96 个测试凭空变红 —— CI 跑 ubuntu 复现不了，
+# 本地却每次都是假失败，分不清是回归还是行尾。
+# 这里显式 eol=lf，让同一份仓库在任何机器上签出的字节都一致。
+* text=auto eol=lf
+
+# Windows 批处理必须 CRLF：cmd 对 LF 行的解析不稳定。
+# 目前没有签入的 .bat/.cmd，agent_core 的 demo 启动脚本是运行时生成的，先立规矩。
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制：显式声明，不靠 git 嗅探。嗅探会因单个字节误判（比如图标里出现 NUL 之外的
+# 控制序列），一旦误判成文本，checkout 时会改写字节，图标/字库/内核库当场损坏。
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.so binary
+*.dll binary
+*.dylib binary
+*.a binary
+*.lib binary
+*.jar binary
+*.zip binary
+*.gz binary
+*.mp4 binary
+*.webm binary
