@@ -26,6 +26,8 @@ void main() {
         id: 'm-2',
         name: 'Qwen',
         modelName: 'qwen3.8-flash-next',
+        // 新模型默认开推理，这个用例要的是「未启用」的分支
+        reasoningEnabled: false,
       ),
     ],
   );

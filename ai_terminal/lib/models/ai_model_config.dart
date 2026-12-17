@@ -36,6 +36,9 @@ class AIModelConfig {
 
   /// 模型上下文窗口大小（tokens）。0 表示未知，按默认值 262144（256K）处理
   /// 用于 token-aware 上下文裁剪（_trimMessages）和自动压缩触发判断
+  ///
+  /// 这里保留「0 = 未知」哨兵而不是直接填 262144：旧库行与手填清空都会写 0，
+  /// 统一由 [effectiveContextWindow] 兜底，配置层与运行时只有一处判据。
   int contextWindow = 0;
 
   /// 备用模型 ID（指向另一个模型配置的 id）。
@@ -43,6 +46,11 @@ class AIModelConfig {
   String? fallbackModelId;
 
   /// 是否支持原生 Function Calling（OpenAI tools API）。
+  ///
+  /// 这里默认 false 而配置层（[AIEndpointModel]）默认 true 是有意的：本对象是
+  /// 「端点 + 模型」拍平出来的运行时快照，永远由 `fromEndpoint` 从已保存配置
+  /// 取值，自己不该替用户假设能力；默认留 false 才能让手写快照的调用方与
+  /// 测试显式声明开了 FC，而不是意外发出不被网关支持的 tools 字段。
   bool supportsFunctionCalling = false;
 
   /// 非空时随请求发送 `reasoning_effort: <值>`；空表示不发送。

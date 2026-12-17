@@ -98,16 +98,17 @@ class AIEndpointModel {
     required this.id,
     required this.name,
     required this.modelName,
-    this.contextWindow = 0,
+    this.contextWindow = kDefaultContextWindow,
     this.maxTokens = kDefaultMaxOutputTokens,
     this.temperature = 0.3,
-    this.supportsFunctionCalling = false,
+    this.supportsFunctionCalling = true,
     this.fallbackModelId,
-    this.reasoningEnabled = false,
+    this.reasoningEnabled = true,
     this.reasoningTiers = const [],
   });
 
-  /// 启用推理但档位为空时退回标准四档，避免界面上「开了却没有可选档位」。
+  /// 启用推理但档位为空时退回内置的 off→max 全档，
+  /// 避免界面上「开了却没有可选档位」。
   List<AIReasoningTier> get activeReasoningTiers {
     if (!reasoningEnabled) return const [];
     if (reasoningTiers.isNotEmpty) return reasoningTiers;
@@ -179,6 +180,9 @@ class AIEndpointModel {
 
   factory AIEndpointModel.fromJson(Map<String, dynamic> json) {
     final rawTiers = json['reasoningTiers'] as List<dynamic>? ?? const [];
+    // 缺字段 = 这条记录早于对应的默认值上线，按旧行为还原，不能在读取时替
+    // 老用户打开推理/FC（不支持 reasoning_effort 的网关会直接 400）。
+    // 新默认值只作用于新建的模型，因此这里是 ?? 0 / ?? false 而不是常量。
     return AIEndpointModel(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
@@ -257,9 +261,16 @@ const int kDefaultContextWindow = 262144;
 /// 未显式配置最大输出时的默认值（32K）
 const int kDefaultMaxOutputTokens = 32768;
 
+/// 新建模型的默认推理档位：off → max 全档预置，用户按需删减。
+///
+/// `apiValue` 为空表示该档**不发送** `reasoning_effort`（见
+/// `OpenAIProvider.buildChatRequestBody`），所以 off 档不会给不支持该参数的
+/// 网关添麻烦；其余档位按 OpenAI 兼容命名发送。
 const List<AIReasoningTier> kDefaultReasoningTiers = [
   AIReasoningTier(level: 'off', apiValue: ''),
   AIReasoningTier(level: 'low', apiValue: 'low'),
   AIReasoningTier(level: 'medium', apiValue: 'medium'),
   AIReasoningTier(level: 'high', apiValue: 'high'),
+  AIReasoningTier(level: 'xhigh', apiValue: 'xhigh'),
+  AIReasoningTier(level: 'max', apiValue: 'max'),
 ];

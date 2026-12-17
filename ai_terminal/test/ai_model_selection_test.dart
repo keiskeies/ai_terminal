@@ -23,6 +23,8 @@ void main() {
         id: 'm-a2',
         name: 'Qwen',
         modelName: 'qwen',
+        // 该用例断言「未启用推理不发送参数」，新模型默认已开启，需显式关闭
+        reasoningEnabled: false,
       ),
     ],
   );

@@ -66,11 +66,18 @@ class AIEndpointsMigration {
             id: m.id,
             name: m.name,
             modelName: m.modelName,
+            // 旧行的窗口/输出上限可能是 0（旧表默认值），保持「未知」语义：
+            // 运行时仍按 256K 兜底，但不在迁移时替用户写下一个他没选过的值。
             contextWindow: m.contextWindow,
             maxTokens: m.maxTokens,
             temperature: m.temperature,
             supportsFunctionCalling: m.supportsFunctionCalling,
             fallbackModelId: m.fallbackModelId,
+            // 新模型默认开推理/FC，但迁移是「搬运已有配置」而不是新建：
+            // 这里必须显式关掉，否则老用户的模型会突然开始发送
+            // reasoning_effort，不支持该参数的网关直接 400。
+            reasoningEnabled: false,
+            reasoningTiers: const [],
           ));
         }
 

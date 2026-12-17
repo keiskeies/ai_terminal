@@ -810,8 +810,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
 
     final tier = choice.model.resolveReasoningTier(tierLevel);
     final endpoint = choice.endpoint;
-    final maxTokens =
-        choice.model.maxTokens <= 0 ? 4096 : choice.model.maxTokens;
+    final maxTokens = choice.model.maxTokens <= 0
+        ? kDefaultMaxOutputTokens
+        : choice.model.maxTokens;
     final effort =
         tier != null && tier.sendsParameter ? tier.apiValue.trim() : null;
     final unchanged = current != null &&

@@ -99,7 +99,10 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
               id: const Uuid().v4(),
               name: m.name,
               modelName: m.name,
-              contextWindow: m.contextWindow,
+              // 预设声明了真实窗口/输出上限时以预设为准（超出模型真实上限会
+              // 直接 400），没声明的按 256K / 32K 填成可见的默认值。
+              contextWindow:
+                  m.contextWindow > 0 ? m.contextWindow : kDefaultContextWindow,
               maxTokens:
                   m.maxTokens > 0 ? m.maxTokens : kDefaultMaxOutputTokens,
               supportsFunctionCalling: m.supportsFunctionCalling,
@@ -175,7 +178,8 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
           id: existing?.id ?? const Uuid().v4(),
           name: m.name,
           modelName: m.name,
-          contextWindow: m.contextWindow,
+          contextWindow:
+              m.contextWindow > 0 ? m.contextWindow : kDefaultContextWindow,
           maxTokens: m.maxTokens > 0 ? m.maxTokens : kDefaultMaxOutputTokens,
           supportsFunctionCalling: m.supportsFunctionCalling,
         );
@@ -699,8 +703,8 @@ class _InlineModelFormState extends State<_InlineModelForm> {
   final _context = TextEditingController();
   final _maxTokens = TextEditingController();
 
-  bool _reasoning = false;
-  bool _functionCalling = false;
+  bool _reasoning = true;
+  bool _functionCalling = true;
   double _temperature = 0.3;
   String? _fallbackId;
   String? _error;
@@ -730,6 +734,8 @@ class _InlineModelFormState extends State<_InlineModelForm> {
     } else {
       _context.text = '$kDefaultContextWindow';
       _maxTokens.text = '$kDefaultMaxOutputTokens';
+      // 新模型：推理默认开启，档位一次铺满 off→max，用户按网关支持情况删档。
+      _addDefaultTiers();
     }
   }
 
@@ -746,17 +752,19 @@ class _InlineModelFormState extends State<_InlineModelForm> {
     super.dispose();
   }
 
+  void _addDefaultTiers() {
+    for (final t in kDefaultReasoningTiers) {
+      _tiers.add((
+        level: TextEditingController(text: t.level),
+        value: TextEditingController(text: t.apiValue),
+      ));
+    }
+  }
+
   void _toggleReasoning(bool on) {
     setState(() {
       _reasoning = on;
-      if (on && _tiers.isEmpty) {
-        for (final t in kDefaultReasoningTiers) {
-          _tiers.add((
-            level: TextEditingController(text: t.level),
-            value: TextEditingController(text: t.apiValue),
-          ));
-        }
-      }
+      if (on && _tiers.isEmpty) _addDefaultTiers();
     });
   }
 

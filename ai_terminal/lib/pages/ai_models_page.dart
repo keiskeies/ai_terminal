@@ -343,7 +343,9 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
               id: const Uuid().v4(),
               name: m.name,
               modelName: m.name,
-              contextWindow: m.contextWindow,
+              // 预设没写窗口时按 256K 填，让配置页直接看得到实际生效值
+              contextWindow:
+                  m.contextWindow > 0 ? m.contextWindow : kDefaultContextWindow,
               maxTokens:
                   m.maxTokens > 0 ? m.maxTokens : kDefaultMaxOutputTokens,
               supportsFunctionCalling: m.supportsFunctionCalling,
@@ -467,7 +469,8 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
           id: existing?.id ?? const Uuid().v4(),
           name: m.name,
           modelName: m.name,
-          contextWindow: m.contextWindow,
+          contextWindow:
+              m.contextWindow > 0 ? m.contextWindow : kDefaultContextWindow,
           maxTokens: m.maxTokens > 0 ? m.maxTokens : kDefaultMaxOutputTokens,
           supportsFunctionCalling: m.supportsFunctionCalling,
         );
@@ -1071,8 +1074,8 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   final _contextController = TextEditingController();
   final _maxTokensController = TextEditingController();
 
-  bool _reasoningEnabled = false;
-  bool _supportsFunctionCalling = false;
+  bool _reasoningEnabled = true;
+  bool _supportsFunctionCalling = true;
   double _temperature = 0.3;
   String? _fallbackModelId;
   String? _error;
@@ -1098,9 +1101,10 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
             .add(_TierControllers(level: tier.level, apiValue: tier.apiValue));
       }
     } else {
-      // 新模型显式给出默认值：256K 上下文 / 32K 最大输出
+      // 新模型显式给出默认值：256K 上下文 / 32K 最大输出，推理档位铺满 off→max
       _contextController.text = '$kDefaultContextWindow';
       _maxTokensController.text = '$kDefaultMaxOutputTokens';
+      _addDefaultTiers();
     }
   }
 
@@ -1116,14 +1120,16 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     super.dispose();
   }
 
+  void _addDefaultTiers() {
+    for (final t in kDefaultReasoningTiers) {
+      _tiers.add(_TierControllers(level: t.level, apiValue: t.apiValue));
+    }
+  }
+
   void _toggleReasoning(bool enabled) {
     setState(() {
       _reasoningEnabled = enabled;
-      if (enabled && _tiers.isEmpty) {
-        for (final t in kDefaultReasoningTiers) {
-          _tiers.add(_TierControllers(level: t.level, apiValue: t.apiValue));
-        }
-      }
+      if (enabled && _tiers.isEmpty) _addDefaultTiers();
     });
   }
 

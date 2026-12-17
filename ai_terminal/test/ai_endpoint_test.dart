@@ -60,9 +60,14 @@ void main() {
           isNull);
     });
 
-    test('启用但未配置档位时回退标准四档', () {
+    test('启用但未配置档位时回退内置档位（off→max 全档）', () {
       final tiers = model.activeReasoningTiers;
-      expect(tiers.map((t) => t.level), ['off', 'low', 'medium', 'high']);
+      expect(tiers.map((t) => t.level),
+          ['off', 'low', 'medium', 'high', 'xhigh', 'max']);
+      // off 档不发参数，其余档位按同名发送
+      expect(tiers.first.sendsParameter, isFalse);
+      expect(tiers.last.apiValue, 'max');
+      expect(tiers.last.label, 'Max');
     });
 
     test('没有保存值时默认 medium', () {
@@ -127,7 +132,7 @@ void main() {
       expect(config.effectiveContextWindow, 262144);
     });
 
-    test('新模型默认最大输出 32768，未知上下文按 256K 处理', () {
+    test('新模型默认：256K 上下文 / 32K 输出 / 推理与 FC 开启', () {
       const fresh = AIEndpointModel(
         id: 'm-new',
         name: 'New',
@@ -135,12 +140,72 @@ void main() {
       );
       expect(fresh.maxTokens, kDefaultMaxOutputTokens);
       expect(fresh.maxTokens, 32768);
-      expect(fresh.contextWindow, 0);
+      // 新建即写入真实窗口值，配置页显示的就是实际生效值
+      expect(fresh.contextWindow, kDefaultContextWindow);
+      expect(fresh.contextWindow, 262144);
+      expect(fresh.reasoningEnabled, isTrue);
+      expect(fresh.supportsFunctionCalling, isTrue);
+      // 档位表为空时由 activeReasoningTiers 兜底铺满 off→max
+      expect(fresh.reasoningTiers, isEmpty);
+      expect(fresh.activeReasoningTiers.map((t) => t.level).toList(),
+          kDefaultReasoningTiers.map((t) => t.level).toList());
       final config = AIModelConfig.fromEndpoint(
         endpoint: endpoint,
         model: fresh,
+        tier: fresh.resolveReasoningTier(),
       );
       expect(config.effectiveContextWindow, 262144);
+      expect(config.contextWindow, 262144);
+      expect(config.supportsFunctionCalling, isTrue);
+      expect(config.reasoningEffort, 'medium');
+    });
+
+    test('显式关掉推理/FC 的模型不会被默认值翻回来', () {
+      const off = AIEndpointModel(
+        id: 'm-off',
+        name: 'Local',
+        modelName: 'llama-local',
+        reasoningEnabled: false,
+        supportsFunctionCalling: false,
+        contextWindow: 0,
+      );
+      final config = AIModelConfig.fromEndpoint(
+        endpoint: endpoint,
+        model: off,
+        tier: off.resolveReasoningTier(),
+      );
+      expect(config.reasoningEffort, isNull);
+      expect(config.supportsFunctionCalling, isFalse);
+      // 窗口 0（旧数据/手填清空）仍由 effectiveContextWindow 兜底
+      expect(config.contextWindow, 0);
+      expect(config.effectiveContextWindow, 262144);
+    });
+
+    test('旧库行缺新字段时按旧行为还原，不被新默认值打开推理/FC', () {
+      // v1.5.8 及更早落库的行没有这三个字段。fromJson 必须用 ?? 0 / ?? false
+      // 还原，改成 ?? kDefault* 会让老用户的模型突然开始发 reasoning_effort，
+      // 不支持该参数的网关直接 400（R9：契约变更不能顺带改写已有数据）。
+      final legacy = AIEndpointModel.fromJson(const {
+        'id': 'old-1',
+        'name': 'Old',
+        'modelName': 'old-model',
+        'temperature': 0.3,
+        'maxTokens': 8192,
+        'reasoningTiers': <dynamic>[],
+      });
+      expect(legacy.reasoningEnabled, isFalse);
+      expect(legacy.supportsFunctionCalling, isFalse);
+      expect(legacy.contextWindow, 0);
+      expect(legacy.resolveReasoningTier(), isNull);
+
+      final config = AIModelConfig.fromEndpoint(
+        endpoint: endpoint,
+        model: legacy,
+        tier: legacy.resolveReasoningTier(),
+      );
+      expect(config.reasoningEffort, isNull);
+      expect(config.supportsFunctionCalling, isFalse);
+      expect(config.effectiveContextWindow, 262144, reason: '窗口仍按 256K 兜底');
     });
   });
 }
