@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.8-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.9-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.8</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.9</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">访问官网</a>
 </p>
@@ -53,6 +53,18 @@
 ## 一眼看懂
 
 `5 个平台` · `14 种界面语言` · `22 个 AI 供应商` · `90+ 预设模型` · `27 个内置工具` · `8 个斜杠命令` · `11 种联网搜索后端`
+
+## 1.5.9 新增
+
+变更台账从「命令流水」变成真正能读、能查、能追溯的审计视图：每条记录直接说明这条命令在做什么、影响了谁、能不能退、退成没成；查询下沉到 SQL 分页与按主机聚合，90 天保留期先脱敏导出再裁剪。同时把 14 种语言文案对齐，并修掉手机端几处手感问题。
+
+- **每条记录说人话**：卡片直接给出命令解释、影响范围与回滚方式（由命令文本现算，只读记录不挂「不可回滚」徽标，判不准就明说）；支持类型/状态/关键字筛选（搜索防抖）与分页「加载更多」，不再有 200 条静默截断
+- **回滚结果落账**：`rolledBack` 单布尔扩成完整状态（成功 / 失败 / 跳过 / 未处理，含时间与错误），任务级回滚把逐项结果回写到对应记录
+- **执行证据与结构化目标**：写入时快照退出码、耗时、脱敏截断的输出摘要、命令来源、结构化目标与 diff 行数，旧记录仍可正常读取
+- **为十万级台账设计**：默认进入按主机聚合的总览卡片（条数、最近变更、回滚失败数、可撤销数），点入单主机明细；过滤、排序、分页都在 SQL 层完成，切换主机首帧不再闪现上一台主机的记录；超过 90 天的记录按月导出 NDJSON（命令/回滚/输出/目标全脱敏，追加幂等）后再裁剪
+- **14 种语言文案对齐**：补齐并修复缺失/串位译文，占位符与符号按模板校验；提取、机器翻译、合并三个管线脚本纳入版本管理
+- **手机端修复**：权限按钮改为 30×30 正圆；底部弹层避开状态栏与手势导航条；手机端隐藏「切换 AI 面板位置」（竖屏固定在底、横屏固定在右）；抽屉宽度改比例上限，收起卡片不再跳动
+- **其它**：模型配置默认值开箱可用（256K/32K、推理 max、FC 开）；日志与磁盘探测迁出 `~/Documents`，消除 macOS 启动 TCC 权限询问；修复 macOS「添加目录」按钮无响应；Node 侧 `agent_core` 继续补齐与 Dart 的行为对齐与单测
 
 ## 1.5.8 新增
 
@@ -279,11 +291,11 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 
 | 平台 | 文件 |
 |---|---|
-| macOS | `AI_Terminal_v1.5.8_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.8_iOS.ipa`（未签名） |
-| Android | `AI_Terminal_v1.5.8_Android.apk` |
-| Windows | `AI_Terminal_v1.5.8_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.8_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.9_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.9_iOS.ipa`（未签名） |
+| Android | `AI_Terminal_v1.5.9_Android.apk` |
+| Windows | `AI_Terminal_v1.5.9_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.9_Linux_x64.tar.gz` |
 
 macOS 首次打开如提示“无法验证开发者”，可执行：
 

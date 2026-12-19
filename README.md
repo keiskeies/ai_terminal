@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.8-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.9-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.8</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.9</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">Visit the website</a>
 </p>
@@ -53,6 +53,18 @@ A chat assistant tells you what to run. AI Terminal runs it on your servers and 
 ## At a glance
 
 `5 platforms` · `14 UI languages` · `22 AI providers` · `90+ preset models` · `27 built-in tools` · `8 slash commands` · `11 web search backends`
+
+## New in 1.5.9
+
+The change ledger becomes something you can actually read, audit and trust: every record now says what the command meant, what it touched, whether it can be rolled back and what happened when it was — with SQL-backed filtering, a per-host overview and a 90-day retention policy that exports before it deletes. The 14-language UI is realigned, and the phone build gets its rough edges filed off.
+
+- **Records that explain themselves** — each change card carries a plain-language explanation, affected scope and rollback method computed from the command text (read-only records never wear a "not reversible" badge; uncertain verdicts say so). Filter by type/status/keyword, search with debounce, and load more in pages instead of hitting a silent 200-row ceiling
+- **Rollback outcomes are written down** — the single `rolledBack` flag becomes a full status (success / failed / skipped / pending) with timestamp and error; task-level rollback reports each item's outcome back onto its record
+- **Execution evidence and structure** — exit code, duration, a redacted truncated output excerpt, command source, structured targets and diff line counts are snapshotted at write time, with old rows still readable
+- **Built for a large ledger** — the page opens on a per-host overview (record count, latest change, rollback failures, reversible count), drills into one host, and filters/paginates in SQL; switching hosts never flashes the previous host's rows. Records older than 90 days are exported month by month to NDJSON (secrets redacted, appends idempotent) before pruning
+- **14 languages brought back in line** — missing or drifted translations are filled and repaired with placeholder/symbol validation against the English source; the extraction, machine-translation and merge scripts are now versioned
+- **Phone polish** — the permission pill is a true 30×30 circle, bottom sheets clear the status bar and gesture bar, "Move AI panel" is hidden on phones (portrait puts it at the bottom, landscape on the right), and drawer width follows a ratio cap
+- **Also in this release** — out-of-the-box model defaults (256K/32K context, reasoning max, function calling on), logs and disk probing moved out of `~/Documents` (no more macOS TCC prompt), macOS "Add directory" fixed, plus Node-side `agent_core` parity work with tests
 
 ## New in 1.5.8
 
@@ -279,11 +291,11 @@ Get the latest build from [GitHub Releases](https://github.com/keiskeies/ai_term
 
 | Platform | File |
 |---|---|
-| macOS | `AI_Terminal_v1.5.8_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.8_iOS.ipa` (unsigned) |
-| Android | `AI_Terminal_v1.5.8_Android.apk` |
-| Windows | `AI_Terminal_v1.5.8_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.8_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.9_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.9_iOS.ipa` (unsigned) |
+| Android | `AI_Terminal_v1.5.9_Android.apk` |
+| Windows | `AI_Terminal_v1.5.9_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.9_Linux_x64.tar.gz` |
 
 If macOS reports that the developer cannot be verified:
 

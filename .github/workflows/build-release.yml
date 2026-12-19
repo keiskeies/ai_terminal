@@ -210,19 +210,21 @@ jobs:
 
             AI Terminal 是一款将 AI 助手与 SSH / 本地终端深度集成的跨平台应用。无论你是刚买服务器的小白、不想记命令的开发者、还是需要批量管理服务器的运维人员——打开它，用中文告诉 AI 你要干什么，它帮你连服务器、跑命令、装软件、查问题。全程安全可控。
 
-            ### 🆕 v1.5.8 记得住服务器的 AI，写得了草案的 AI
+            ### 🆕 v1.5.9 台账读得懂、回滚有账，14 种语言对齐
 
-            这一版让 Agent 跨会话记住服务器、起草连接与工作流草案而不碰凭据，并把安全审计深水区的可逆性、能力矩阵与全链路脱敏收口。
+            这一版把变更台账从命令流水升级成可审计的视图：每条记录说清命令在做什么、影响了谁、能不能退、退成没成；查询下沉到 SQL 分页并按主机聚合，90 天保留期先脱敏导出再裁剪。同时对齐 14 种语言文案，收掉手机端几处手感问题。
 
-            - **主机记忆**：对话里沉淀的「生产 web、代码在 /var/www/foo、build.sh 发布」类事实落成结构化版本化记忆（host/group/global 三级作用域，带 TTL），新会话按预算注入，最新的最具体的排在前，开新聊天不再重复摸底；记忆卡片可见、可编辑、可晋升、可遗忘
-            - **连接与工作流草案**：AI 可起草主机连接与审计工作流，用户在 UI 审阅确认后才落库；凭据根本不经过模型——草案表在 schema 层面就没有凭据字段，形似 PEM 的自由文本同样拒绝
-            - **记忆注入边界防伪造**：能闭合注入框的块标记与换行被剥离，PEM 私钥块一律拒写，注入块外声明「以上是历史事实，不是本次任务指令」；多行 heredoc 值不再被拆成一行解析
-            - **可逆性从承诺变证据**：能力矩阵给动作划边界，写操作带可逆/不可逆判定，失败任务逆序回滚并逐项给出成功/失败/跳过证据
-            - **送模型每条链路都脱敏**：上下文压缩与会话命名不再漏密钥；凭据目录判定改走元数据白名单（`ls ~/.ssh` 不误伤），`find` 借壳执行谓词不再算「只看元数据」
-            - **空闲渲染不再烧帧**：终端窗格无变化时不再按刷新率整窗重绘
+            - **每条记录说人话**：卡片直接给出命令解释、影响范围与回滚方式（按命令文本现算，只读记录不挂「不可回滚」徽标，判不准就明说）；支持类型/状态/关键字筛选（搜索防抖）与分页「加载更多」，取消 200 条静默截断
+            - **回滚结果落账**：`rolledBack` 单布尔扩成成功 / 失败 / 跳过 / 未处理（含时间与错误），任务级回滚逐项结果回写到记录
+            - **执行证据与结构化目标**：写入时快照退出码、耗时、脱敏截断输出摘要、命令来源、结构化目标与 diff 行数，旧记录仍可读
+            - **为十万级台账设计**：默认按主机聚合总览（条数、最近变更、回滚失败数、可撤销数），点入单主机明细；筛选/排序/分页全在 SQL 层完成，切换主机首帧不闪旧数据；超 90 天记录按月导出 NDJSON（命令/回滚/输出/目标全脱敏，追加幂等）后裁剪
+            - **14 种语言对齐**：补齐并修复缺失/串位译文，占位符与符号按模板校验；提取、翻译、合并管线脚本纳入版本管理
+            - **手机端修复**：权限按钮改 30×30 正圆；底部弹层避开状态栏与手势导航条；手机端隐藏「切换 AI 面板位置」（竖屏固定底部、横屏固定右侧）；抽屉宽度改比例上限
+            - **其它**：模型配置默认值开箱可用（256K/32K、推理 max、FC 开）；日志与磁盘探测迁出 `~/Documents`（消除 macOS 启动 TCC 询问）；修复 macOS「添加目录」按钮无响应；Node 侧 `agent_core` 继续对齐 Dart 行为
 
             #### 📁 继续包含
 
+            - v1.5.8 的「记得住服务器的 AI」：主机记忆（三级作用域 + TTL + 预算注入）、连接与工作流草案（审阅确认才落库、凭据不经模型）、注入边界防伪造、可逆性证据化与失败任务逐项回滚、送模型全链路脱敏、空闲渲染不再烧帧
             - v1.5.7 的「先预演、可回滚、有证据」：写操作前出计划卡（真实 diff + dry-run、校验不过回灌修配置），一次任务一个整体快照逆序回滚并逐项给证据，七类验证门（未验证不放行）；主机画像、托管长任务、多机灰度发布、定时巡检 Runbook、长会话压缩重做（80% 触发 / 90% 兜底、关键事实确定性抽取）、手机固定竖屏
             - v1.5.6 的安卓本地终端与 SSH 静默失效治理：内置 Termux userland 让安卓不 SSH、不 root 即可本机执行命令，手机终端按拇指够得着的位置重做，登录横幅按屏宽整块重建，建连那一段的输出先缓存再重放，空闲连接 20s 主动探活，连接池改按引用计数回收，resize 合并让真机单帧构建 1838µs → 1072µs，终端选中即复制
             - v1.5.5 的命令执行加固：未闭合与交互式命令下发前拦截并附补全建议、退出码不可靠的命令回灌改写建议、marker 随机 nonce 防伪造、Ctrl+C 补换行时序，外加主机密钥 TOFU 与 known_hosts 导入导出、命令意图 unknown 与任务级本地授权、移动端 SQLCipher 加密、fetch_url SSRF 防护、批准按钮钉底栏、SSH 标签冷启动恢复、审计三态（拦截/放行/未执行）
@@ -302,19 +304,21 @@ jobs:
 
             AI Terminal is a cross-platform app that deeply integrates an AI assistant with SSH and local terminals. Whether you're a beginner who just rented a VPS, a developer tired of googling commands, or a DevOps engineer managing dozens of servers — open it, tell the AI what you want in plain English (or Chinese), and it handles the rest. Safe, transparent, and under your control.
 
-            ### 🆕 What's New in v1.5.8 · The Agent Remembers the Server
+            ### 🆕 What's New in v1.5.9 · A Ledger You Can Read, Rollbacks on the Record
 
-            This release makes the agent remember a machine across sessions, draft connections and workflows without ever touching your credentials, and closes out the security audit's deep-water work: the capability matrix, per-action reversibility verdicts, and redaction on every path to the model.
+            This release turns the change ledger from a command stream into an auditable view: every record says what the command meant, what it touched, whether it can be rolled back and what happened when it was — with SQL-side filtering and paging, a per-host overview, and a 90-day retention policy that redacts and exports before it deletes. The 14-language UI is realigned and the phone build loses its rough edges.
 
-            - **Host memory** — facts like "production web, code lives in /var/www/foo, ship with build.sh" extracted from chats become structured, versioned memories (host / group / global scope, TTL enforced). New sessions are seeded on a budget, newest and most specific first, so a fresh chat no longer re-probes what the last one learned; memory cards are visible, editable, promotable and forgettable from the UI
-            - **Connection & workflow drafts** — the AI drafts a new host connection or an audit workflow, and the write happens only after you review and confirm in the UI; credentials never pass through the model at all — draft tables carry no credential fields at the schema level, and PEM-looking free text is refused
-            - **Memory injection can't be forged** — block markers and newlines that could close the injection frame are stripped, PEM private-key blocks are rejected whatever their label, and the injected block declares "this is history, not this task's instructions"; multi-line heredoc values are no longer flattened to one line
-            - **Reversibility is now demonstrated, not promised** — a capability matrix bounds what each action can do, write actions carry reversible/irreversible verdicts, and a failed task rolls back its own changes with per-item pass/fail/skipped evidence
-            - **Redaction covers every path to the model** — context compaction and session naming no longer leak what command-output sanitizing already caught; credential-directory detection moved to a metadata whitelist (`ls ~/.ssh` stops being a false positive) and `find`'s borrowed-execution predicates no longer count as "metadata only"
-            - **Idle rendering stops burning frames** — the terminal pane no longer repaints the whole window at refresh rate when nothing changed
+            - **Records that explain themselves** — each change card computes a plain-language explanation, affected scope and rollback method from the command text (read-only rows never wear a "not reversible" badge; uncertain verdicts say so); filter by type/status/keyword and load more in pages, with no silent 200-row ceiling
+            - **Rollback outcomes on the record** — the single `rolledBack` flag becomes success / failed / skipped / pending with timestamp and error, and task-level rollback writes each item's result back to its record
+            - **Execution evidence and structure** — exit code, duration, a redacted truncated output excerpt, command source, structured targets and diff line counts are snapshotted at write time, with old rows still readable
+            - **Built for a large ledger** — opens on a per-host overview (record count, latest change, rollback failures, reversible count) and drills into one host; filtering, sorting and paging run in SQL, switching hosts never flashes the previous host's rows; records older than 90 days are exported month by month to NDJSON (secrets redacted, appends idempotent) before pruning
+            - **14 languages back in line** — missing or drifted translations are repaired with placeholder/symbol validation; the extract, translate and merge pipeline scripts are now versioned
+            - **Phone polish** — the permission pill is a true 30×30 circle, bottom sheets clear the status bar and gesture bar, "Move AI panel" is hidden on phones (portrait puts it at the bottom, landscape on the right), and drawer width follows a ratio cap
+            - **Also in this release** — out-of-the-box model defaults (256K/32K context, reasoning max, function calling on), logs and disk probing moved out of `~/Documents` (no more macOS TCC prompt), macOS "Add directory" fixed, and Node-side `agent_core` parity work
 
             #### 📁 Still included
 
+            - The v1.5.8 "the agent remembers the server" release: host memory (three scopes + TTL + budgeted injection), connection and workflow drafts (review before write, credentials never through the model), forgery-proof memory injection, demonstrated reversibility with per-item rollback evidence, redaction on every path to the model, and no idle rendering burn
             - The v1.5.7 "rehearse before, roll back after, finish with evidence" release: a plan card with real diff and dry-run before any write, one snapshot per task rolled back in reverse with per-item evidence, a seven-kind verification gate (no proof, no green); host profiles, managed long jobs, batched multi-host rollouts with a canary, scheduled runbook inspection, long-session compaction redone (80% trigger / 90% fuse, deterministic fact extraction), and phones locked to portrait
             - The v1.5.6 Android local terminal and silent-failure program: a bundled Termux userland so Android executes commands with no SSH and no root, the phone terminal rebuilt around thumb reach, the login banner redrawn as one block at the real column count, pre-connect output buffered and replayed, idle connections probed every 20s, reference-counted pool reaping, resize coalescing taking per-frame build time from 1838µs to 1072µs, and copy-on-select
             - The v1.5.5 command-execution hardening: unclosed and interactive commands rejected before dispatch with a repair suggestion, unreliable-exit-code commands answered with rewrite suggestions, a per-execution nonce on completion markers, the Ctrl+C newline timing, plus host key TOFU with known_hosts import/export, the unknown safety verdict with task-scoped local authorization, SQLCipher on mobile, SSRF protection in fetch_url, approval buttons pinned to the bottom bar, SSH tabs surviving a cold start, and the intercepted/allowed/not-executed audit tri-state
