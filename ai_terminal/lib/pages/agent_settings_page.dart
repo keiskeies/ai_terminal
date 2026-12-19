@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants.dart';
+import '../core/db_init.dart';
 import '../models/ai_model_config.dart';
 import '../services/daos.dart';
 import '../core/prompts.dart';
@@ -600,10 +601,16 @@ class LocalFileAccessSectionState extends State<LocalFileAccessSection> {
   Future<void> _loadTrash() async {
     // 回收条目从台账反查，而不是扫授权目录：删除时把位置写进了 localRestoreFrom，
     // 扫目录要在整棵授权树里找 .ai_terminal_trash，大仓库上代价高且会碰黑名单路径。
-    final restorePaths = ChangeRecordsDao.cachedAll
-        .map((r) => r.localRestoreFrom ?? '')
-        .where((s) => s.isNotEmpty)
-        .toList();
+    // 台账未就绪（DbInit 未初始化，如只挂设置页的界面单测）或读库失败时按空回收站
+    // 处理：这里只是附加用量展示，不能拖垮整页设置。
+    var restorePaths = const <String>[];
+    if (ChangeRecordsDao.databaseOverride != null || DbInit.isInitialized) {
+      try {
+        restorePaths = await ChangeRecordsDao.getLocalRestorePaths();
+      } catch (e) {
+        debugPrint('[Settings] 读取回收站台账失败，按空回收站处理: $e');
+      }
+    }
     final entries = trashEntriesFromRestorePaths(
       restorePaths,
       trashDirName: LocalFilePolicy.trashDirName,

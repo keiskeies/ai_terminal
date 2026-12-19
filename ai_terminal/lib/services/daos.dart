@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -30,6 +31,7 @@ import '../models/host_memory.dart';
 import '../models/host_draft.dart';
 import '../models/runbook_draft.dart';
 import 'host_memory_rules.dart';
+import 'agent_logger.dart';
 
 // ═══════════════════════════════════════════════════════════
 // HostsDao
@@ -1017,39 +1019,37 @@ class ChangeRecordsDao {
   static Database? databaseOverride;
   static Database get _db => databaseOverride ?? DbInit.db;
 
-  // 内存缓存：启动时加载全部，sync 读路径使用
-  static List<ChangeRecord> _cache = [];
+  /// 台账保留期：与审计日志一致（[AuditLogsDao.retention] = 90 天）。
+  ///
+  /// 依据：台账行只增不减，长期使用后单表可达数万乃至十万行；超过保留期
+  /// 的记录已无操作价值却持续拖慢查询与备份。裁剪前先导出（[pruneExpired]），
+  /// 不会凭空丢证据。
+  static Duration retention = const Duration(days: 90);
 
-  static Future<void> loadCache() async {
-    _cache = await getAll();
-  }
+  /// 单轮裁剪上限：避免启动时一次性导出/删除大量行造成 I/O 峰值
+  /// （与审计日志 [AuditLogsDao.maxTrimPerRun] 同口径）。
+  static const int maxTrimPerRun = 2000;
+
+  /// 导出目录（测试注入）；默认与数据库同级的 `change-export/`
+  static Directory? exportDirOverride;
+
+  /// 最近一次保留期导出的落盘目录（供 UI 提示）
+  static String? lastExportPath;
+
+  /// 是否有尚未告知用户的保留期导出
+  static bool exportNoticePending = false;
 
   static Future<List<ChangeRecord>> getAll() async {
-    final rows =
-        await _db.query('change_records', orderBy: 'timestamp DESC');
+    final rows = await _db.query('change_records',
+        orderBy: 'timestamp DESC, id DESC');
     return rows.map(_fromRow).toList();
   }
 
-  /// 同步获取缓存中指定 host 的变更记录（按时间倒序）
-  static List<ChangeRecord> getCachedByHost(String hostId, {int limit = 100}) {
-    final list = _cache.where((r) => r.hostId == hostId).toList();
-    list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    return list.take(limit).toList();
-  }
-
-  /// 同步获取缓存中所有变更记录（按时间倒序）
-  static List<ChangeRecord> get cachedAll {
-    final list = List<ChangeRecord>.from(_cache);
-    list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    return list;
-  }
-
-  /// 同步按 id 获取
-  static ChangeRecord? getCachedById(String id) {
-    for (final r in _cache) {
-      if (r.id == id) return r;
-    }
-    return null;
+  /// 按 id 取单条（回滚落账等写路径使用）
+  static Future<ChangeRecord?> getById(String id) async {
+    final rows = await _db
+        .query('change_records', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : _fromRow(rows.first);
   }
 
   static Future<List<ChangeRecord>> getByHost(String hostId,
@@ -1057,24 +1057,419 @@ class ChangeRecordsDao {
     final rows = await _db.query('change_records',
         where: 'hostId = ?',
         whereArgs: [hostId],
-        orderBy: 'timestamp DESC',
+        orderBy: 'timestamp DESC, id DESC',
         limit: limit);
     return rows.map(_fromRow).toList();
   }
 
-  static Future<void> upsert(ChangeRecord r) async {
-    final idx = _cache.indexWhere((e) => e.id == r.id);
-    if (idx >= 0) {
-      _cache[idx] = r;
-    } else {
-      _cache.add(r);
+  /// 可回滚（有远程回滚命令，或有本机还原对）—— 与 [ChangeRecord.isRollbackable]
+  /// 同口径的 SQL 表达式（下推到 WHERE / CASE，避免整表读进内存再过滤）。
+  static const String _rollbackableExpr =
+      "((rollbackCommand IS NOT NULL AND TRIM(rollbackCommand) <> '') "
+      "OR (localRestoreFrom IS NOT NULL AND localRestoreFrom <> '' "
+      "AND localRestoreTo IS NOT NULL AND localRestoreTo <> ''))";
+
+  /// 已成功撤销（结构化状态优先，旧行回落 rolledBack 镜像）—— 与
+  /// [ChangeRecord.effectiveRollbackStatus] 的 success 判定同口径。
+  ///
+  /// 必须用 COALESCE 把 `NULL = 'success'`（三值逻辑的 NULL）落成 0：
+  /// 否则最常见的"从未尝试回滚"行（rollbackStatus IS NULL 且 rolledBack=0）
+  /// 整式为 NULL，被 `NOT expr` 排除掉（onlyRollbackable 会漏掉所有未尝试
+  /// 回滚的可回滚记录，hostSummaries 的 rollbackable 也会计数为 0）。
+  static const String _rollbackedSuccessExpr =
+      "(COALESCE(rollbackStatus = 'success', 0) "
+      "OR (rollbackStatus IS NULL AND rolledBack = 1))";
+
+  /// 构造 [queryPage] / [hostSummaries] 共用的 WHERE。
+  ///
+  /// 关键字匹配：command / targets / hostId 用 LIKE，hostName 与类型文案
+  /// 数据库里没有，由服务层换算成 [keywordHostIds] / [keywordTypes] 传入。
+  /// SQLite LIKE 对 ASCII 大小写不敏感；通配符 `%` `_` `\` 已转义。
+  static ({String sql, List<Object?> args}) _buildWhere({
+    String? hostId,
+    ChangeType? type,
+    bool onlyRollbackable = false,
+    bool onlyRollbackFailed = false,
+    String keyword = '',
+    Set<String> keywordHostIds = const {},
+    Set<ChangeType> keywordTypes = const {},
+  }) {
+    final clauses = <String>[];
+    final args = <Object?>[];
+    if (hostId != null) {
+      clauses.add('hostId = ?');
+      args.add(hostId);
     }
+    if (type != null) {
+      clauses.add('type = ?');
+      args.add(type.name);
+    }
+    if (onlyRollbackable) {
+      clauses.add('$_rollbackableExpr AND NOT $_rollbackedSuccessExpr');
+    }
+    if (onlyRollbackFailed) {
+      clauses.add("rollbackStatus = 'failed'");
+    }
+    final kw = keyword.trim();
+    if (kw.isNotEmpty) {
+      final escaped = kw
+          .replaceAll(r'\', r'\\')
+          .replaceAll('%', r'\%')
+          .replaceAll('_', r'\_');
+      final like = '%$escaped%';
+      final ors = <String>[
+        r"command LIKE ? ESCAPE '\'",
+        r"targets LIKE ? ESCAPE '\'",
+        r"hostId LIKE ? ESCAPE '\'",
+      ];
+      args.addAll([like, like, like]);
+      if (keywordHostIds.isNotEmpty) {
+        // SQLite 对单条语句的绑定参数个数有上限（旧版默认 999），主机匹配
+        // 集合随主机数增长，统一走 [_inClause] 分块（超限会直接抛
+        // "too many SQL variables" 把带关键词的查询整条打挂）。
+        final groups = <String>[];
+        final hs = keywordHostIds.toList(growable: false);
+        for (var i = 0; i < hs.length; i += _inChunkSize) {
+          final end = math.min(i + _inChunkSize, hs.length);
+          final chunk = hs.sublist(i, end);
+          groups.add('hostId IN (${List.filled(chunk.length, '?').join(',')})');
+          args.addAll(chunk);
+        }
+        ors.add('(${groups.join(' OR ')})');
+      }
+      if (keywordTypes.isNotEmpty) {
+        final ts = keywordTypes.map((t) => t.name).toList(growable: false);
+        ors.add('type IN (${List.filled(ts.length, '?').join(',')})');
+        args.addAll(ts);
+      }
+      clauses.add('(${ors.join(' OR ')})');
+    }
+    return (sql: clauses.join(' AND '), args: args);
+  }
+
+  /// 分页查询（SQL 过滤 + 排序 + LIMIT/OFFSET），同时返回满足条件的总数。
+  ///
+  /// 排序 `timestamp DESC, id DESC`（同毫秒稳定序）。[limit] <= 0 时只数数。
+  static Future<ChangeRecordPage> queryPage({
+    String? hostId,
+    ChangeType? type,
+    bool onlyRollbackable = false,
+    bool onlyRollbackFailed = false,
+    String keyword = '',
+    Set<String> keywordHostIds = const {},
+    Set<ChangeType> keywordTypes = const {},
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final where = _buildWhere(
+      hostId: hostId,
+      type: type,
+      onlyRollbackable: onlyRollbackable,
+      onlyRollbackFailed: onlyRollbackFailed,
+      keyword: keyword,
+      keywordHostIds: keywordHostIds,
+      keywordTypes: keywordTypes,
+    );
+    final whereSql = where.sql.isEmpty ? null : where.sql;
+    final total = Sqflite.firstIntValue(await _db.rawQuery(
+          'SELECT COUNT(*) FROM change_records'
+          '${whereSql == null ? '' : ' WHERE $whereSql'}',
+          where.args,
+        )) ??
+        0;
+    if (total == 0 || limit <= 0 || offset >= total) {
+      return ChangeRecordPage(records: const [], total: total);
+    }
+    final rows = await _db.query(
+      'change_records',
+      where: whereSql,
+      whereArgs: where.args,
+      orderBy: 'timestamp DESC, id DESC',
+      limit: limit,
+      offset: offset < 0 ? 0 : offset,
+    );
+    return ChangeRecordPage(
+      records: rows.map(_fromRow).toList(growable: false),
+      total: total,
+    );
+  }
+
+  /// 按主机聚合成总览（全主机视图）：满足同样筛选条件的每台主机统计，
+  /// 按最近变更时间倒序（没有变更的主机不会出现）。
+  static Future<List<HostChangeSummary>> hostSummaries({
+    ChangeType? type,
+    bool onlyRollbackable = false,
+    bool onlyRollbackFailed = false,
+    String keyword = '',
+    Set<String> keywordHostIds = const {},
+    Set<ChangeType> keywordTypes = const {},
+  }) async {
+    final where = _buildWhere(
+      type: type,
+      onlyRollbackable: onlyRollbackable,
+      onlyRollbackFailed: onlyRollbackFailed,
+      keyword: keyword,
+      keywordHostIds: keywordHostIds,
+      keywordTypes: keywordTypes,
+    );
+    final whereSql = where.sql.isEmpty ? '' : ' WHERE ${where.sql}';
+    final rows = await _db.rawQuery(
+      'SELECT hostId, COUNT(*) AS total, MAX(timestamp) AS lastTimestamp, '
+      "SUM(CASE WHEN rollbackStatus = 'failed' THEN 1 ELSE 0 END) AS rollbackFailed, "
+      'SUM(CASE WHEN $_rollbackableExpr AND NOT $_rollbackedSuccessExpr '
+      'THEN 1 ELSE 0 END) AS rollbackable '
+      'FROM change_records$whereSql '
+      'GROUP BY hostId ORDER BY lastTimestamp DESC, hostId ASC',
+      where.args,
+    );
+    return rows
+        .map((r) => HostChangeSummary(
+              hostId: r['hostId'] as String,
+              total: (r['total'] as num?)?.toInt() ?? 0,
+              lastTimestamp: DateTime.fromMillisecondsSinceEpoch(
+                  (r['lastTimestamp'] as num?)?.toInt() ?? 0),
+              rollbackFailed: (r['rollbackFailed'] as num?)?.toInt() ?? 0,
+              rollbackable: (r['rollbackable'] as num?)?.toInt() ?? 0,
+            ))
+        .toList(growable: false);
+  }
+
+  /// 按会话 id 批量取全部记录（任务步骤用），按执行顺序（旧→新）返回。
+  ///
+  /// 不应用页面筛选、不分页、上限无截断 —— 任务级回滚必须拿到整次任务的
+  /// 完整步骤，不能因为当前列表筛选只拿到一部分。
+  static Future<Map<String, List<ChangeRecord>>> getByConversationIds(
+      Iterable<String> conversationIds) async {
+    final ids = conversationIds
+        .where((e) => e.isNotEmpty && e.trim().isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return const {};
+    final out = <String, List<ChangeRecord>>{};
+    // IN (...) 分块：会话 id 随「加载更多」/任务步骤累积，超过 SQLite 绑定
+    // 参数上限（旧版 999）会抛 too many SQL variables，整次任务回滚取不到步。
+    // 同一会话只出现在一个分块里，分块结果拼接后组内顺序仍是
+    // `timestamp ASC, id ASC`。
+    for (var i = 0; i < ids.length; i += _inChunkSize) {
+      final end = math.min(i + _inChunkSize, ids.length);
+      final chunk = ids.sublist(i, end);
+      final rows = await _db.query(
+        'change_records',
+        where: 'conversationId IN (${List.filled(chunk.length, '?').join(',')})',
+        whereArgs: chunk,
+        orderBy: 'timestamp ASC, id ASC',
+      );
+      for (final row in rows) {
+        final rec = _fromRow(row);
+        final conv = rec.conversationId;
+        if (conv == null || conv.isEmpty) continue;
+        out.putIfAbsent(conv, () => <ChangeRecord>[]).add(rec);
+      }
+    }
+    return out;
+  }
+
+  /// 所有本机还原记录的来源路径（回收站反查用）
+  static Future<List<String>> getLocalRestorePaths() async {
+    final rows = await _db.rawQuery(
+      'SELECT DISTINCT localRestoreFrom FROM change_records '
+      "WHERE localRestoreFrom IS NOT NULL AND localRestoreFrom <> ''",
+    );
+    return rows
+        .map((r) => (r['localRestoreFrom'] as String?) ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  /// 按保留期裁剪超期台账：**先导出 NDJSON，导出失败则本轮不删**。
+  ///
+  /// 口径与审计日志（[AuditLogsDao.trimByRetention]）一致：单轮最多
+  /// [maxTrimPerRun] 条、从旧到新。本机还原记录（localRestoreFrom 非空）
+  /// 不参与裁剪 —— 回收站靠它反查回收区条目，删掉会让仍留在磁盘上的备份
+  /// 文件变成无主孤儿。
+  ///
+  /// 返回删掉的行数（0 = 没有超期行，或导出失败而放弃）。
+  /// SQLite 单条语句的绑定参数上限：旧版（3.32 之前，Android 11 及更早 /
+  /// 旧桌面捆绑库）默认 999，新版 32766。500 留足余量、语句也不至于过长。
+  static const int _inChunkSize = 500;
+
+  static Future<int> pruneExpired({DateTime? now}) async {
+    final cutoff =
+        (now ?? DateTime.now()).subtract(retention).millisecondsSinceEpoch;
+    final victims = await _db.query(
+      'change_records',
+      where:
+          "timestamp < ? AND (localRestoreFrom IS NULL OR localRestoreFrom = '')",
+      whereArgs: [cutoff],
+      orderBy: 'timestamp ASC, id ASC',
+      limit: maxTrimPerRun,
+    );
+    if (victims.isEmpty) return 0;
+
+    try {
+      final dir = exportDirOverride ??
+          Directory(p.join(p.dirname(_db.path), 'change-export'));
+      if (!await dir.exists()) await dir.create(recursive: true);
+      // 先按月份、再按月内文件去重：写盘成功但删除失败时，下次启动会把这批
+      // 行再导出一次；若直接 append，同一行会在 NDJSON 里无限重复。以既有
+      // 文件里的 id 去重，保证重试幂等（不确定是否有重复的旧文件也不会
+      // 重写历史内容，只跳过已存在的 id）。
+      final byMonth = <String, List<Map<String, dynamic>>>{};
+      for (final row in victims) {
+        final ts = DateTime.fromMillisecondsSinceEpoch(
+            (row['timestamp'] as num?)?.toInt() ?? 0);
+        final month = '${ts.year.toString().padLeft(4, '0')}-'
+            '${ts.month.toString().padLeft(2, '0')}';
+        byMonth
+            .putIfAbsent('change-$month.ndjson', () => [])
+            .add(_redactedExportRow(row));
+      }
+      var wroteAny = false;
+      for (final e in byMonth.entries) {
+        final file = File(p.join(dir.path, e.key));
+        final exported = await _existingExportIds(file);
+        final pending = e.value
+            .where((r) => !exported.contains(r['id'] as String? ?? ''))
+            .toList(growable: false);
+        if (pending.isEmpty) continue;
+        final buf = StringBuffer();
+        for (final row in pending) {
+          buf.writeln(jsonEncode(row));
+        }
+        // 旧文件末行可能没有换行（手改/上次异常中断）：直接追加会把新行粘到
+        // 旧行尾部，两条 JSON 都损坏。先探测末字节，缺换行就补一个。
+        final prefix = await _needsLeadingNewline(file) ? '\n' : '';
+        await file.writeAsString('$prefix$buf',
+            mode: FileMode.append, flush: true);
+        wroteAny = true;
+      }
+      // 本轮没有实际写入（全部已在旧文件里）时不置提示/路径：否则每次重试
+      // 都会弹一个"已导出到某目录"的提示，实际没有新文件内容。
+      if (wroteAny) {
+        lastExportPath = dir.path;
+        exportNoticePending = true;
+      }
+    } catch (e) {
+      agentLogger.warn('ChangeRecord',
+          '保留期导出失败，本轮不裁剪台账(oldRows=${victims.length}): $e');
+      return 0;
+    }
+
+    final ids = victims.map((r) => r['id'] as String).toList(growable: false);
+    var deleted = 0;
+    for (var i = 0; i < ids.length; i += _inChunkSize) {
+      final end = math.min(i + _inChunkSize, ids.length);
+      final chunk = ids.sublist(i, end);
+      deleted += await _db.delete(
+        'change_records',
+        where: 'id IN (${List.filled(chunk.length, '?').join(',')})',
+        whereArgs: chunk,
+      );
+    }
+    return deleted;
+  }
+
+  /// 导出行脱敏：导出目录里的 NDJSON 是明文文件，而库内是 SQLCipher 加密
+  /// 的。命令/回滚命令可能带 `mysql -p***`、`Authorization:`、URL 内嵌
+  /// 凭据，输出片段的敏感命令也按 [SecretRedactor.redactOutput] 整段省略，
+  /// 口径与审计日志一致。
+  static Map<String, dynamic> _redactedExportRow(Map<String, dynamic> row) {
+    final out = Map<String, dynamic>.from(row);
+    final cmd = out['command'];
+    if (cmd is String && cmd.isNotEmpty) {
+      out['command'] = SecretRedactor.redact(cmd);
+    }
+    final rb = out['rollbackCommand'];
+    if (rb is String && rb.isNotEmpty) {
+      out['rollbackCommand'] = SecretRedactor.redact(rb);
+    }
+    final rbDesc = out['rollbackDescription'];
+    if (rbDesc is String && rbDesc.isNotEmpty) {
+      out['rollbackDescription'] = SecretRedactor.redact(rbDesc);
+    }
+    final excerpt = out['outputExcerpt'];
+    if (excerpt is String && excerpt.isNotEmpty) {
+      out['outputExcerpt'] =
+          SecretRedactor.redactOutput(cmd is String ? cmd : '', excerpt);
+    }
+    // targets 存的是 JSON 数组（可能含 user:pass@host、带 token 的 URL 等），
+    // 与 command 同样必须脱敏后再写明文导出文件；解析不了则整串脱敏兜底。
+    final targets = out['targets'];
+    if (targets is String && targets.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(targets);
+        if (decoded is List) {
+          out['targets'] = jsonEncode([
+            for (final t in decoded)
+              t is String ? SecretRedactor.redact(t) : t,
+          ]);
+        } else {
+          out['targets'] = SecretRedactor.redact(targets);
+        }
+      } catch (_) {
+        out['targets'] = SecretRedactor.redact(targets);
+      }
+    }
+    return out;
+  }
+
+  /// 已有文件非空且末字节不是 `\n` 时需要先补换行再追加。
+  static Future<bool> _needsLeadingNewline(File file) async {
+    try {
+      if (!await file.exists()) return false;
+      final len = await file.length();
+      if (len <= 0) return false;
+      final raf = await file.open(mode: FileMode.read);
+      try {
+        await raf.setPosition(len - 1);
+        final last = await raf.read(1);
+        return last.isEmpty || last[0] != 0x0A;
+      } finally {
+        await raf.close();
+      }
+    } catch (_) {
+      // 探测失败按需要补换行处理：多一个空行无害，粘连坏行有害
+      return true;
+    }
+  }
+
+  /// 既有导出文件中已落盘的记录 id（只用于幂等去重；破损行忽略）。
+  static Future<Set<String>> _existingExportIds(File file) async {
+    final ids = <String>{};
+    if (!await file.exists()) return ids;
+    try {
+      final lines = file
+          .openRead()
+          .transform(utf8.decoder)
+          .transform(const LineSplitter());
+      await for (final line in lines) {
+        if (line.isEmpty) continue;
+        try {
+          final obj = jsonDecode(line);
+          final id = obj is Map ? obj['id'] : null;
+          if (id is String && id.isNotEmpty) ids.add(id);
+        } catch (_) {
+          // 单行损坏（例如旧版本缺换行导致的 `}{` 粘连）不影响其他行去重；
+          // 尽量把粘连行里的 id 也捞出来，避免再追加一次重复行。
+          for (final m in RegExp(r'"id"\s*:\s*"([^"]+)"').allMatches(line)) {
+            final id = m.group(1);
+            if (id != null && id.isNotEmpty) ids.add(id);
+          }
+        }
+      }
+    } catch (e) {
+      // 读不了旧文件时按空集处理：宁可重复也不漏导出
+      agentLogger.warn('ChangeRecord', '读取既有导出文件失败(按空集去重): $e');
+    }
+    return ids;
+  }
+
+  static Future<void> upsert(ChangeRecord r) async {
     await _db.insert('change_records', _toRow(r),
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static Future<void> delete(String id) async {
-    _cache.removeWhere((e) => e.id == id);
     await _db.delete('change_records', where: 'id = ?', whereArgs: [id]);
   }
 
@@ -1095,9 +1490,45 @@ class ChangeRecordsDao {
         'taskId': r.taskId,
         'checkpointId': r.checkpointId,
         'planId': r.planId,
+        'source': r.source,
+        'targets': r.targets == null ? null : jsonEncode(r.targets),
+        'exitCode': r.exitCode,
+        'durationMs': r.durationMs,
+        'outputExcerpt': r.outputExcerpt,
+        'diffAdditions': r.diffAdditions,
+        'diffDeletions': r.diffDeletions,
+        'rollbackStatus': r.rollbackStatus?.name,
+        'rollbackAt': r.rollbackAt?.millisecondsSinceEpoch,
+        'rollbackError': r.rollbackError,
       };
 
+  /// 容错解析老库 / 半迁移数据：JSON 坏了或枚举值不认得时返回 null，
+  /// 让读取层按"无该项信息"降级，而不是整行读取抛异常把台账页打崩。
+  static List<String>? _parseTargets(dynamic raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      final out = <String>[];
+      for (final item in decoded) {
+        if (item is String && item.isNotEmpty) out.add(item);
+      }
+      return out.isEmpty ? null : out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static ChangeRollbackStatus? _parseRollbackStatus(dynamic raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    // 未知枚举值（降级安装 / 手工改库）回落 null，不抛 StateError
+    return ChangeRollbackStatus.values.asNameMap()[raw];
+  }
+
   static ChangeRecord _fromRow(Map<String, dynamic> r) {
+    final rollbackStatus = _parseRollbackStatus(r['rollbackStatus']);
+    final legacyRolledBack = (r['rolledBack'] as int?) == 1;
+    final rollbackAt = r['rollbackAt'] as int?;
     return ChangeRecord(
       id: r['id'] as String,
       hostId: r['hostId'] as String,
@@ -1107,11 +1538,24 @@ class ChangeRecordsDao {
       rollbackDescription: r['rollbackDescription'] as String?,
       localRestoreFrom: r['localRestoreFrom'] as String?,
       localRestoreTo: r['localRestoreTo'] as String?,
+      source: r['source'] as String?,
+      targets: _parseTargets(r['targets']),
+      exitCode: (r['exitCode'] as num?)?.toInt(),
+      durationMs: (r['durationMs'] as num?)?.toInt(),
+      outputExcerpt: r['outputExcerpt'] as String?,
+      diffAdditions: (r['diffAdditions'] as num?)?.toInt(),
+      diffDeletions: (r['diffDeletions'] as num?)?.toInt(),
+      rollbackStatus: rollbackStatus,
+      rollbackAt: rollbackAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(rollbackAt),
+      rollbackError: r['rollbackError'] as String?,
       timestamp: DateTime.fromMillisecondsSinceEpoch(r['timestamp'] as int),
       success: (r['success'] as int) == 1,
       username: r['username'] as String?,
       conversationId: r['conversationId'] as String?,
-      rolledBack: (r['rolledBack'] as int?) == 1,
+      rolledBack:
+          rollbackStatus == ChangeRollbackStatus.success || legacyRolledBack,
       taskId: r['taskId'] as String?,
       checkpointId: r['checkpointId'] as String?,
       planId: r['planId'] as String?,

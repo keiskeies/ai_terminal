@@ -115,7 +115,6 @@ Future<Database> _useRealSchema() async {
   await RunbookDraftsDao.loadCache();
   await RunbooksDao.loadCache();
   await RunbookSchedulesDao.loadCache();
-  await ChangeRecordsDao.loadCache();
   await AuditLogsDao.loadCache();
   return db;
 }
@@ -153,7 +152,6 @@ Future<ChangeRecord> _change(
     taskId: taskId,
   );
   await ChangeRecordsDao.upsert(r);
-  await ChangeRecordsDao.loadCache();
   return r;
 }
 

@@ -334,6 +334,7 @@ const GET_TIP_PREFIX = 'SafetyGuard.getTip(';
 
 type Matcher =
   | {readonly kind: 'level'; readonly value: SafetyLevel}
+  | {readonly kind: 'notLevel'; readonly value: SafetyLevel}
   | {readonly kind: 'contains'; readonly value: string}
   | {readonly kind: 'equals'; readonly value: string}
   | {readonly kind: 'isNull'}
@@ -343,7 +344,9 @@ type Matcher =
 
 type DartCase =
   | {readonly kind: 'check'; readonly cmd: string; readonly level: SafetyLevel}
+  | {readonly kind: 'checkNot'; readonly cmd: string; readonly level: SafetyLevel}
   | {readonly kind: 'reasonNull'; readonly cmd: string}
+  | {readonly kind: 'reasonNotNull'; readonly cmd: string}
   | {readonly kind: 'reasonContains'; readonly cmd: string; readonly needle: string}
   | {readonly kind: 'boundNotNull'; readonly cmd: string}
   | {readonly kind: 'boundContains'; readonly cmd: string; readonly needle: string}
@@ -356,6 +359,10 @@ type Located = {
   readonly text: string;
   readonly line: number;
   readonly index: number;
+  // Set when the expect sits inside `for (final <name> in const [...])`: the
+  // replay runs once per element, with the loop variable bound to <value>.
+  readonly loopVar?: string;
+  readonly loopVal?: string;
 };
 
 /** Narrows a Dart enum name to the ported union, so an unknown name cannot hide. */
@@ -380,6 +387,16 @@ function matcherOf(arg: string, line: number): Matcher {
   const t = arg.trim();
   const level = t.match(/^SafetyLevel\.([A-Za-z_][A-Za-z0-9_]*)$/);
   if (level !== null) return {kind: 'level', value: levelOf(level[1])};
+  // isNot(SafetyLevel.blocked) - the allowed-cmds loop added on main. Parsed as
+  // its own kind rather than folded into 'level', so the replay below still
+  // asserts exactly the inequality the Dart side wrote.
+  const notLevel = callArgs(t, 'isNot(');
+  if (notLevel !== null) {
+    if (notLevel.length !== 1) throw new Error('isNot arity ' + notLevel.length + ' at line ' + line);
+    const inner = notLevel[0].trim().match(/^SafetyLevel\.([A-Za-z_][A-Za-z0-9_]*)$/);
+    if (inner === null) throw new Error('isNot expects a SafetyLevel member at line ' + line + ': ' + notLevel[0]);
+    return {kind: 'notLevel', value: levelOf(inner[1])};
+  }
   if (t === 'isNull') return {kind: 'isNull'};
   if (t === 'isNotNull') return {kind: 'isNotNull'};
   if (t === 'isTrue') return {kind: 'isTrue'};
@@ -397,8 +414,44 @@ function matcherOf(arg: string, line: number): Matcher {
   throw new Error('unrecognised Dart matcher at line ' + line + ': ' + t);
 }
 
+/**
+ * Regions of `for (final <name> in const [ ... ]) { ... }` in the Dart suite.
+ *
+ * The suite enumerates candidate commands this way instead of spelling one test
+ * per command, so a replay that ignored the loop would quietly assert one case
+ * where the Dart side asserts one case PER ELEMENT. Each region carries the
+ * element literals, read with the same literal reader as everything else.
+ */
+type LoopRegion = {readonly from: number; readonly to: number; readonly name: string; readonly values: readonly string[]};
+
+function findLoopRegions(src: string): LoopRegion[] {
+  const out: LoopRegion[] = [];
+  const re = /for\s*\(\s*final\s+([A-Za-z_][\w]*)\s+in\s+const\s*\[/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const bracket = src.indexOf('[', m.index);
+    const listEnd = dartClose(src, bracket);
+    const listBody = src.slice(bracket + 1, listEnd);
+    const values: string[] = [];
+    let at = 0;
+    while (true) {
+      const q = listBody.indexOf(SQ, at);
+      if (q < 0) break;
+      const lit = dartLit(listBody, q);
+      values.push(lit.value);
+      at = lit.next;
+    }
+    if (values.length === 0) throw new Error('empty for-in const list at Dart offset ' + bracket);
+    const brace = src.indexOf('{', listEnd);
+    const bodyEnd = dartClose(src, brace);
+    out.push({from: brace, to: bodyEnd, name: m[1], values});
+  }
+  return out;
+}
+
 /** Splits the Dart suite into group/test tagged expect(...) calls, whole-source. */
 function locateDartExpectations(src: string): Located[] {
+  const loops = findLoopRegions(src);
   const out: Located[] = [];
   // Titles are read with the literal reader rather than a regex, so a raw literal title
   // or an escaped quote inside one cannot desynchronise the scan.
@@ -431,7 +484,18 @@ function locateDartExpectations(src: string): Located[] {
       }
       const index = offset + p;
       const close = dartClose(src, index + 'expect'.length);
-      out.push({group, test, text: src.slice(index, close + 1), line: lineNo, index});
+      const text = src.slice(index, close + 1);
+      const loop = loops.find((l) => index >= l.from && index <= l.to);
+      if (loop === undefined) {
+        out.push({group, test, text, line: lineNo, index});
+      } else {
+        // One replay per element, with the loop variable bound. A bare identifier
+        // first argument is the loop variable; reason: <same identifier> is the
+        // failure hint and is dropped by interpret().
+        for (const value of loop.values) {
+          out.push({group, test, text, line: lineNo, index, loopVar: loop.name, loopVal: value});
+        }
+      }
       at = close + 1 - offset;
     }
     offset += line.length + LF.length;
@@ -474,24 +538,66 @@ function enumName(arg: string, line: number, what: string): string {
 
 /** Turns one located expect() into an executable case against the port. */
 function interpret(src: string, loc: Located): DartCase {
-  const args = callArgs(loc.text, 'expect(');
+  let args = callArgs(loc.text, 'expect(');
   if (args === null) throw new Error('not an expect() at Dart line ' + loc.line);
+  // expect(actual, matcher, reason: ctx) - the third argument is test-failure
+  // context (main added it to the allowed-cmds loop), not part of the contract
+  // being replayed. Drop it by name; any OTHER third argument stays an error.
+  if (args.length === 3 && args[2].trim().startsWith('reason:')) args = args.slice(0, 2);
+  // Inside a for-in region the subject is the loop variable: substitute the
+  // element this replay stands for, so the case reads exactly like a spelled-out
+  // expect(SafetyGuard.check('rm ./build/x.txt'), ...).
+  if (loc.loopVar !== undefined) {
+    // The subject is usually nested - SafetyGuard.check(cmd) - so substitute the
+    // element wherever the loop variable appears as a standalone identifier,
+    // skipping quoted text so a literal that merely contains the name is
+    // untouched, and skipping a name preceded by a dot (a member, not the loop).
+    const sub = (text: string): string => {
+      let out = '';
+      let i = 0;
+      while (i < text.length) {
+        const c = text[i];
+        if (c === SQ || c === DQ) {
+          const next = skipQuoted(text, i);
+          out += text.slice(i, next);
+          i = next;
+          continue;
+        }
+        if (isIdentPart(c)) {
+          const run = /^[A-Za-z0-9_$]+/.exec(text.slice(i))![0];
+          const dotted = i > 0 && text[i - 1] === '.';
+          out += !dotted && run === loc.loopVar ? SQ + loc.loopVal + SQ : run;
+          i += run.length;
+          continue;
+        }
+        out += c;
+        i += 1;
+      }
+      return out;
+    };
+    args = args.map(sub);
+  }
   if (args.length !== 2) throw new Error('expect with ' + args.length + ' args at Dart line ' + loc.line);
   const actual = args[0].trim();
   const matcher = matcherOf(args[1], loc.line);
   const check = callArgs(actual, CHECK_PREFIX);
   if (check !== null) {
-    if (matcher.kind !== 'level') {
+    if (matcher.kind !== 'level' && matcher.kind !== 'notLevel') {
       throw new Error('check() paired with a ' + matcher.kind + ' matcher at Dart line ' + loc.line);
     }
     if (check.length !== 1) throw new Error('check arity ' + check.length + ' at Dart line ' + loc.line);
-    return {kind: 'check', cmd: dartLit(check[0].trim(), 0).value, level: matcher.value};
+    const cmd = dartLit(check[0].trim(), 0).value;
+    if (matcher.kind === 'notLevel') return {kind: 'checkNot', cmd, level: matcher.value};
+    return {kind: 'check', cmd, level: matcher.value};
   }
   const reason = callArgs(actual, GET_REASON_PREFIX);
   if (reason !== null) {
     if (reason.length !== 1) throw new Error('getReason arity ' + reason.length + ' at Dart line ' + loc.line);
     const cmd = dartLit(reason[0].trim(), 0).value;
     if (matcher.kind === 'isNull') return {kind: 'reasonNull', cmd};
+    // expect(getReason(cmd), isNotNull) - the drift-check loop main added: every
+    // command that is judged blocked/warn must also carry an explanation.
+    if (matcher.kind === 'isNotNull') return {kind: 'reasonNotNull', cmd};
     if (matcher.kind === 'contains') return {kind: 'reasonContains', cmd, needle: matcher.value};
     throw new Error('getReason paired with ' + matcher.kind + ' at Dart line ' + loc.line);
   }
@@ -532,8 +638,16 @@ function assertCase(c: DartCase): void {
       expect(checkSafety(c.cmd), 'check(' + c.cmd + ')').toBe(c.level);
       return;
     }
+    case 'checkNot': {
+      expect(checkSafety(c.cmd), 'check(' + c.cmd + ')').not.toBe(c.level);
+      return;
+    }
     case 'reasonNull': {
       expect(getSafetyReason(c.cmd), 'getReason(' + c.cmd + ')').toBeNull();
+      return;
+    }
+    case 'reasonNotNull': {
+      expect(getSafetyReason(c.cmd), 'getReason(' + c.cmd + ')').not.toBeNull();
       return;
     }
     case 'reasonContains': {

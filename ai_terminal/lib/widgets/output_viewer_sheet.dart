@@ -16,6 +16,8 @@ Future<void> showOutputViewer(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // 72% 高度在小屏 / 横屏仍可能顶到状态栏，先让框架避开顶部安全区
+    useSafeArea: true,
     backgroundColor: tc.cardElevated,
     builder: (_) => OutputViewerSheet(
       text: text,

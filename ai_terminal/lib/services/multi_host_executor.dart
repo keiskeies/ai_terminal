@@ -5,10 +5,12 @@ import '../core/l10n_holder.dart';
 import '../core/permission_policy.dart';
 import '../core/safety_guard.dart';
 import '../models/agent_permission_mode.dart';
+import '../models/change_record.dart';
 import '../models/host_config.dart';
 import '../models/orchestrator_state.dart';
 import '../utils/command_heuristics.dart';
 import 'agent_host_registry.dart';
+import 'agent_logger.dart';
 import 'change_record_service.dart';
 import 'change_window_service.dart';
 import 'command_executor.dart';
@@ -394,6 +396,8 @@ class MultiHostExecutor {
     String command,
     Map<String, CommandResult> results,
   ) async {
+    // 整批共用同一条命令：受影响目标只需剖析一次，逐台复用（空列表由 record() 归一为 null）
+    final targets = CommandAnalyzer.analyze(command).targetPaths;
     final recorded = <String>{};
     for (final hostId in hostIds) {
       final r = results[hostId];
@@ -411,9 +415,22 @@ class MultiHostExecutor {
           success: r.success,
           // 归组用：这批变更和发起它的任务同属一次会话
           conversationId: operationIdProvider?.call(),
+          // 批量的命令级证据逐台取自各自的 CommandResult（duration 非空）
+          source: ChangeRecordSource.batch,
+          targets: targets,
+          exitCode: r.exitCode,
+          durationMs: r.duration.inMilliseconds,
+          stdout: r.stdout,
+          stderr: r.stderr,
         );
-      } catch (_) {
-        // 台账写库失败不影响执行结果；执行本身已经完成
+      } catch (e) {
+        // R8: 台账写库失败不阻断执行结果，但不可静默吞掉。
+        // 命令原文可能含凭据，日志只记长度不打印命令内容。
+        agentLogger.warn(
+            'ChangeRecord',
+            '记录批量变更台账失败(忽略): hostId=$hostId, '
+            'conversationId=${operationIdProvider?.call()}, '
+            'cmdLen=${command.length}, exitCode=${r.exitCode}, err=$e');
       }
     }
   }

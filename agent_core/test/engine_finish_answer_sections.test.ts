@@ -76,9 +76,10 @@ const LABEL_ACTION = KEYWORDS[6];  // dong zuo
 const LABEL_COMMAND = KEYWORDS[8]; // ming ling
 const LABEL_ANSWER = KEYWORDS[16]; // hui da
 
-// the four report fields from _sectionStartLine in agent_engine.dart
+// the four report fields from _sectionStartLine, which main moved out of
+// agent_engine.dart into the react_parser.dart leaf
 function dartSectionLabels(): string[] {
-  const src = dartLines("../../ai_terminal/lib/services/agent_engine.dart").join(NL);
+  const src = dartLines("../../ai_terminal/lib/services/react_parser.dart").join(NL);
   const at = src.indexOf("_sectionStartLine");
   if (at < 0) throw new Error("_sectionStartLine not found");
   const m = /RegExp\(\s*r'\^\(([^)]*)\)/.exec(src.slice(at, at + 200));

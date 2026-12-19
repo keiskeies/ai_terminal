@@ -74,6 +74,10 @@ ai_terminal/lib/l10n/app_localizations*.dart
 /_shots/
 /.qoder/
 /tools/i18n_*
+# Keep the reusable i18n pipeline scripts; generated worklist/translations stay local.
+!/tools/i18n_arb_extract.py
+!/tools/i18n_arb_merge.py
+!/tools/i18n_mt.py
 /tools/agent_ui_*
 /tools/uitext_*
 /tools/verify_arb_tmp.py

@@ -1416,62 +1416,62 @@
   "ut_bf6e849886": "Operações de alto risco foram bloqueadas por políticas de segurança",
   "ut_873cf0baa9": "O caminho está vazio",
   "ut_4370f90a2c": "O caminho está vazio após a normalização",
-  "ut_0abbb47931": "Login na sessão",
-  "ut_79ab7ea24e": "Logoff da sessão",
+  "ut_0abbb47931": "Log de sessão",
+  "ut_79ab7ea24e": "Log de sessão",
   "ut_dc687b5190": "10.000 linhas",
   "ut_b80d4fdf1b": "Nenhum modelo configurado ainda",
-  "ut_62197ba790": "Fechado · A IA depende apenas do contexto local",
-  "ut_88b11effff": "O bloqueio de aplicativos está ativado",
-  "ut_aae6a1b7f8": "O bloqueio de aplicativos não está ativado",
-  "ut_7355cf069a": "Horário seguro não ativado",
+  "ut_62197ba790": "Fechado · AI depende apenas do contexto local",
+  "ut_88b11effff": "O bloqueio do aplicativo está ativado",
+  "ut_aae6a1b7f8": "O bloqueio do aplicativo não está ativado",
+  "ut_7355cf069a": "O período de segurança não está ativado",
   "ut_22b7a960c1": "Nenhum servidor ainda",
-  "ut_bf73a41ef9": "ainda não há regras",
+  "ut_bf73a41ef9": "Ainda não há regras",
   "ut_a86e6d7ade": "Não ativado",
-  "ut_c61e7e68e8": "Ativado · O endereço do webhook está ausente e não pode ser enviado.",
-  "ut_6839af3e8f": "Ativado · Lembrete para cada tarefa",
-  "ut_f9ab3c28bf": "Ativado · Alerta somente em caso de falha",
+  "ut_c61e7e68e8": "Ativado · O endereço do Webhook está faltando e não pode ser enviado",
+  "ut_6839af3e8f": "Ativado · Cada tarefa será lembrada de que",
+  "ut_f9ab3c28bf": "Ativado · Lembrado apenas quando falha",
   "ut_f500e9fc9a": "Modelo de comando com variáveis",
-  "ut_2d8f504c07": "Lista de verificação de várias etapas",
+  "ut_2d8f504c07": "Lista de operações em várias etapas",
   "ut_f53531d72c": "A origem e o resultado de cada comando",
-  "ut_5aa2535411": "Quem mudou o quê e quando?",
-  "ut_49efe264bb": "Tempo limite do comando múltiplo",
-  "ut_b1eedc7da7": "Aumente a velocidade para redes lentas e diminua-a para solucionar problemas de conexões travadas.",
+  "ut_5aa2535411": "Quem mudou o quê quando",
+  "ut_49efe264bb": "Multiplicador de tempo limite do comando",
+  "ut_b1eedc7da7": "Aumenta para rede lenta e diminui para solução de problemas travada.",
   "ut_0ef39843c1": "Colar conteúdo",
-  "ut_cfae7855b2": "Selecione do arquivo",
-  "ut_f77e687e7f": "Habilitado · Endereço a ser preenchido",
-  "ut_bb68aeb526": "Configurado · Injeção automática de IA",
+  "ut_cfae7855b2": "Selecione no arquivo",
+  "ut_f77e687e7f": "Ativado · Endereço a ser preenchido",
+  "ut_bb68aeb526": "Configurado · Autoinjeção de IA",
   "ut_1f46b82540": "Tempo limite de conexão",
   "ut_beac562f56": "Chave privada salva carregada",
-  "ut_8b9d8a0293": "Não há entradas canônicas para exportar",
-  "ut_9e0a441f63": "Exportar especificações internas",
-  "ut_393f76846d": "Importar especificações internas",
+  "ut_8b9d8a0293": "Nenhuma entrada de especificação exportável",
+  "ut_9e0a441f63": "Exportar especificação interna",
+  "ut_393f76846d": "Importar especificação interna",
   "ut_c1358ed65a": "Excluir especificação",
-  "ut_2d0ac889f0": "regulamentos internos",
+  "ut_2d0ac889f0": "Especificação interna",
   "ut_b8ff31b60e": "Importar JSON",
   "ut_70148cd17d": "Exportar JSON",
-  "ut_a25e5f2908": "Ainda não há especificações internas",
-  "ut_0a354147d1": "estrito",
-  "ut_e35e26caf1": "Sugestões",
+  "ut_a25e5f2908": "Não há especificações internas",
+  "ut_0a354147d1": "Estritas",
+  "ut_e35e26caf1": "Recomendações",
   "ut_321c7d5cbd": "Por exemplo: nginx apenas altera conf.d",
-  "ut_c841026fad": "Escreva as restrições claramente em linguagem natural e a IA as seguirá exatamente.\nPor exemplo: a rede interna usa mirrors.corp.internal, e não usa a rede pública apt source.",
-  "ut_cbf092e19a": "Servidor MCP",
+  "ut_c841026fad": "Escreva as restrições claramente em linguagem natural e a IA as seguirá como estão.\nPor exemplo: a rede interna usa mirrors.corp.internal, e não usa a rede pública apt source.",
+  "ut_cbf092e19a": "Servidores MCP",
   "ut_3ee244446d": "Adição rápida:",
   "ut_76aba21781": "Nenhum servidor MCP ainda",
   "ut_23784ffbb8": "Mais",
   "ut_bf9a7280ff": "Reconectar",
-  "ut_b3ea1460b7": "(ponto de extremidade não configurado)",
+  "ut_b3ea1460b7": "(Endpoint não configurado)",
   "ut_c6f94e5dc4": "Desconectar",
-  "ut_a037d357eb": "conectar",
-  "ut_d58e58c337": "Ferramentas e habilidades",
-  "ut_ac3cdbdaa3": "Autorização OAuth necessária",
+  "ut_a037d357eb": "Conectar",
+  "ut_d58e58c337": "Ferramentas e recursos",
+  "ut_ac3cdbdaa3": "Requer autorização OAuth",
   "ut_6d628c3737": "Autorização de login",
   "ut_55b9a7e0c0": "Copiar link de autorização",
-  "ut_8173ace3f3": "ferramentas somente leitura",
-  "ut_936b003fe8": "destrutivo",
-  "ut_bc386dcd56": "externo",
-  "ut_eb15558933": "Agente está disponível",
+  "ut_8173ace3f3": "Ferramentas somente leitura",
+  "ut_936b003fe8": "Destrutivo",
+  "ut_bc386dcd56": "Externo",
+  "ut_eb15558933": "Agente disponível",
   "ut_4fc8541fe1": "Não aberto",
-  "ut_fcabd36585": "sem parâmetros",
+  "ut_fcabd36585": "Sem parâmetros",
   "ut_7889ed8608": "Parâmetros:",
   "ut_69440da7fa": "Registros recentes",
   "ut_0dbb5c7bd4": "Desativado",
@@ -1618,7 +1618,7 @@
   "ut_d012b127eb": "proxy de saída",
   "ut_6a13f67dc3": "Insira uma consulta como últimas notícias da OpenAI",
   "ut_eeda5a24be": "Procurando",
-  "ut_7c5d801935": "Pesquisar",
+  "ut_7c5d801935": "Pesquisa",
   "ut_3d01e59d2e": "Nenhum resultado correspondente.",
   "ut_aef246a460": "Fonte:",
   "ut_a7de20e32a": "Insira a palavra-chave da consulta",
@@ -1630,88 +1630,88 @@
   "ut_c259d39a21": "Último estado salvo restaurado",
   "ut_1595af9c76": "redefinir estado",
   "ut_5046a76cef": "Aguardando confirmação",
-  "ut_3a760ee340": "Executando",
-  "ut_9b47257520": "Suspenso",
-  "ut_6bafadcb9f": "⏸️ A tarefa foi suspensa, você pode clicar para retomar para continuar",
+  "ut_3a760ee340": "Execução",
+  "ut_9b47257520": "Pausada",
+  "ut_6bafadcb9f": "⏸️ A tarefa foi pausada, você pode clicar em Retomar para continuar",
   "ut_5384a63ffb": "▶️ A tarefa foi retomada, continue a execução...",
-  "ut_48eb86eca2": "⚠️ AI afirma conclusão sem realmente executar o comando, exigindo verificação real",
-  "ut_c975d9cfca": "…(A resposta é muito longa e foi truncada)",
-  "ut_c0bd0404a4": "Para comandos nativos, use a ferramenta local_exec.",
-  "ut_a3621ea638": "Interceptação durante bloqueio de rede",
-  "ut_6c86646cba": "O modo somente leitura está habilitado e a execução deste comando é negada.",
-  "ut_6140f3dac8": "Modo de permissão atual, a execução deste comando foi negada",
-  "ut_b14923e57e": "Pergunte",
-  "ut_287a6d5c24": "automático",
-  "ut_64b5e22817": "✅ O usuário confirmou, inicie a execução...",
+  "ut_48eb86eca2": "⚠️ A IA afirma estar concluída sem realmente executar o comando, exigindo verificação real",
+  "ut_c975d9cfca": "... (a resposta é muito longa, truncada)",
+  "ut_c0bd0404a4": "Use local_exec para comandos nativos Ferramentas",
+  "ut_a3621ea638": "Interceptação durante o bloqueio da rede",
+  "ut_6c86646cba": "O modo somente leitura está ativado, este comando foi recusado na execução",
+  "ut_6140f3dac8": "Modo de permissão atual, este comando foi recusado na execução",
+  "ut_b14923e57e": "Pergunta",
+  "ut_287a6d5c24": "Automático",
+  "ut_64b5e22817": "✅ O usuário foi confirmado, inicia a execução...",
   "ut_748164be56": "⚠️ AI chama a ferramenta, mas não especifica o nome da ferramenta",
-  "ut_ee157cb455": "⏳Continuar...",
-  "ut_7d89802fc1": "Organizar conclusões",
+  "ut_ee157cb455": "⏳ Continua a execução...",
+  "ut_7d89802fc1": "Organize a conclusão",
   "ut_42d195aa5d": "Abrindo o subsistema SFTP...",
-  "ut_a70224cf55": "Carregamento concluído",
+  "ut_a70224cf55": "Upload concluído",
   "ut_3ce3c27270": "Download concluído",
-  "ut_90b80824a2": "A sincronização de arquivos foi interrompida",
-  "ut_948df560e2": "A sincronização de arquivos foi interrompida",
-  "ut_c6a06709f5": "Iniciando sincronização de arquivos...",
-  "ut_88dfa9a69c": "Parâmetro ausente: modo necessário (remote/local_file/ssh_hostkey)",
-  "ut_c767a0bfa3": "O intervalo de portas é ilegal (1-65535)",
-  "ut_7400d2fd8c": "certPath contém caracteres ilegais (aspas/ponto e vírgula/barras verticais/crases, etc.)",
-  "ut_272d2f4a52": "Lendo impressão digital da chave do host SSH...",
+  "ut_90b80824a2": "Sincronização de arquivo interrompida",
+  "ut_948df560e2": "Sincronização de arquivo interrompida",
+  "ut_c6a06709f5": "Sincronização de arquivo iniciada...",
+  "ut_88dfa9a69c": "Parâmetro ausente: modo necessário (remoto/arquivo_local/ssh_hostkey)",
+  "ut_c767a0bfa3": "Intervalo de portas ilegais (1-65535)",
+  "ut_7400d2fd8c": "certPath contém caracteres ilegais (sem aspas/ponto e vírgula/barras verticais/crases, etc.)",
+  "ut_272d2f4a52": "Leitura da impressão digital da chave do host SSH...",
   "ut_049487ff40": "Parâmetro ausente: content ou content_b64 deve fornecer um",
-  "ut_7515f1e67e": "Falha na gravação SFTP, revertendo backup...",
-  "ut_ee8e576b01": "Arquivo original restaurado do backup",
-  "ut_a3714eed7b": "Falha na gravação SFTP, tentando modo PTY stdin (cat > arquivo)...",
+  "ut_7515f1e67e": "Falha na gravação do SFTP, revertendo o backup...",
+  "ut_ee8e576b01": "O arquivo original foi restaurado do backup",
+  "ut_a3714eed7b": "Falha na gravação do SFTP, tente o modo PTY stdin (cat > arquivo)...",
   "ut_ca59f0145f": "Fazendo backup dos arquivos originais...",
-  "ut_ed571dc1ef": "arquivo local",
-  "ut_aeff3a9157": "A escrita local direta falhou, tentando escrever através do shell atual...",
+  "ut_ed571dc1ef": "Arquivo local",
+  "ut_aeff3a9157": "Falha na gravação direta local, tente gravar através do shell atual...",
   "ut_751b0202ff": "stdin PTY local",
-  "ut_ddd5f79db8": "PTY local stdin + sudo tee",
-  "ut_e67f272887": "  Nota: O processo atual não tem permissão para ler o arquivo original e não pode gerar um backup.",
-  "ut_d1dd8a4a86": "A sessão atual não tem acesso à entrada de senha. Preencha a senha sudo nas configurações do host.",
-  "ut_cdfaed0dc5": "Aguarde o usuário inserir a senha do sudo…",
+  "ut_ddd5f79db8": "stdin PTY local + sudo tee",
+  "ut_e67f272887": "Nota: O processo atual não tem permissão para ler o arquivo original e não pode gerar um backup.",
+  "ut_d1dd8a4a86": "A sessão atual não tem acesso à entrada de senha, preencha a senha sudo nas configurações do host",
+  "ut_cdfaed0dc5": "Aguardando o usuário inserir a senha sudo...",
   "ut_6d06b21d26": "O usuário não forneceu uma senha (cancelar ou inserir em branco). Use Action: peça para confirmar com o usuário ou execute em modo não privilegiado.",
   "ut_de63930b16": "Experiência de verificação nativa",
   "ut_587234aed7": "Este artigo foi truncado",
   "ut_fb8896831d": "O valor total excede o limite e as entradas subsequentes foram truncadas.",
-  "ut_89d6d1508a": "A plataforma atual não oferece suporte à execução de comandos nativos (apenas desktop Windows/macOS/Linux).",
-  "ut_4d2a25adb6": "Parâmetro ausente: consulta obrigatória",
-  "ut_039e6df512": "\nNota: O número de arquivos atingiu o limite superior de 5.000. A passagem não continuará. Use glob ou um caminho mais estreito para restringir o intervalo.",
+  "ut_89d6d1508a": "A plataforma atual não oferece suporte à execução de comandos nativos (suporta apenas desktop Windows / macOS / Linux).",
+  "ut_4d2a25adb6": "Parâmetro ausente: consulta necessária",
+  "ut_039e6df512": "Nota: O número de arquivos atingiu o limite superior de 5.000 e a passagem não continuará. Use glob ou um caminho mais estreito para restringir o intervalo",
   "ut_4d2db00134": "Argumento ausente: content ou content_b64 Um deve ser fornecido. Escreva várias linhas de conteúdo na mesma linha e use \\n para indicar uma quebra de linha.",
   "ut_1d0e0057ce": "[O processo foi encerrado]",
-  "ut_80fbd0db5a": "A autorização do OAuth expirou, faça login novamente",
-  "ut_3212b67b4f": "(A ferramenta MCP retorna resultados vazios)",
-  "ut_3043a371fb": "Chamada MCP cancelada",
+  "ut_80fbd0db5a": "A autorização OAuth expirou, faça login novamente",
+  "ut_3212b67b4f": "(a ferramenta MCP retorna um resultado vazio)",
+  "ut_3043a371fb": "A chamada MCP foi cancelada",
   "ut_4b697ab9d4": "Este servidor MCP não forneceu uma palavra de prompt.",
-  "ut_e6a3f8cacd": "Analisando a estrutura do projeto...",
-  "ut_18ecc05e1c": "=== Relatório de Análise do Projeto ===",
-  "ut_b814db8dc9": "Aguardando bloqueio de compilação...",
-  "ut_b703554a31": "Cancelado enquanto aguarda o bloqueio de compilação",
-  "ut_76fa7f5bc2": "Construa com sucesso",
-  "ut_957091cf2f": "Verificação de conexão aprovada\n",
-  "ut_892c3e0946": "[erro]",
+  "ut_e6a3f8cacd": "Analisando estrutura do projeto...",
+  "ut_18ecc05e1c": "===Relatório de análise do projeto ===",
+  "ut_b814db8dc9": "Aguardando bloqueio de build...",
+  "ut_b703554a31": "Cancelado enquanto aguarda bloqueio de build",
+  "ut_76fa7f5bc2": "Construção com sucesso",
+  "ut_957091cf2f": "Verificação de conexão aprovada",
+  "ut_892c3e0946": "[Erro]",
   "ut_d9a78ca9ae": "[Conexão fechada]",
   "ut_4db21d650d": "Conexão bem-sucedida",
-  "ut_7038dfdb24": "Falha na conexão:",
+  "ut_7038dfdb24": "Conexão falhou:",
   "ut_3902f53eb2": "[Erro] Não conectado",
   "ut_8d0408fbbe": "[Desconectado]",
-  "ut_87f4917a26": "Parâmetros ausentes: a consulta é obrigatória",
-  "ut_3561d2bc19": "O rastreamento foi bem-sucedido, mas o conteúdo da página está vazio.",
-  "ut_558bbf2918": "Analise o texto...",
+  "ut_87f4917a26": "Parâmetro ausente: consulta necessária",
+  "ut_3561d2bc19": "Buscada com sucesso, mas o conteúdo da página está vazio.",
+  "ut_558bbf2918": "Analisar texto...",
   "ut_d74776ae2e": "Este comando está bloqueado pela política de segurança",
-  "ut_1ebeb12158": "Confirme a execução do comando",
-  "ut_dfde5a0464": "Confirmação de operações perigosas",
+  "ut_1ebeb12158": "Confirmar a execução do comando",
+  "ut_dfde5a0464": "Confirmação de operação perigosa",
   "ut_517880c5b3": "Prestes a ser executado:",
   "ut_dd66d942fb": "Esta operação pode fazer com que o sistema fique indisponível, execute-a com cuidado!",
-  "ut_c5955eb9de": "Digite CONFIRMAR para continuar:",
-  "ut_68772a88f7": "Digite CONFIRMAR",
-  "ut_fccd2f755c": "Confirmar execução",
-  "ut_6863351895": "Execute chamadas de ferramenta que podem mudar de estado fora da sessão atual",
-  "ut_e6f77c3aa9": "A instalação ou atualização de pacotes de software pode alterar as dependências do sistema e afetar os serviços existentes.",
-  "ut_03303bd6da": "Desinstale o software, os serviços que dependem dele podem estar indisponíveis",
-  "ut_c8e25a26d1": "Iniciar o serviço alterará o status de execução atual",
-  "ut_cd5d5a98a0": "Pare o serviço e os sites/interfaces que dependem dele serão interrompidos",
-  "ut_88ec88c7b3": "Reinicie o serviço. O site/interface pode ser temporariamente interrompido.",
-  "ut_7ba837a04e": "Modifique, mova ou exclua arquivos que possam afetar a configuração ou os dados",
-  "ut_a1e726721a": "Modificar permissões ou proprietários de arquivos pode afetar o acesso ao serviço",
+  "ut_c5955eb9de": "Insira CONFIRM para continuar:",
+  "ut_68772a88f7": "Insira CONFIRM",
+  "ut_fccd2f755c": "Confirme a execução",
+  "ut_6863351895": "Execute chamadas de ferramenta, que podem alterar o estado fora da sessão atual",
+  "ut_e6f77c3aa9": "Instale ou atualize pacotes de software, que podem alterar as dependências do sistema e afetar os serviços existentes",
+  "ut_03303bd6da": "Desinstale o software e os serviços que dependem dele podem ficar indisponíveis",
+  "ut_c8e25a26d1": "Iniciar serviços, que alterarão o status de execução atual",
+  "ut_cd5d5a98a0": "Interromper serviços e sites/interfaces que dependem deles serão interrompidos",
+  "ut_88ec88c7b3": "Reiniciar serviços, sites/interfaces podem ser temporariamente interrompidos",
+  "ut_7ba837a04e": "Modificar, mover ou excluir arquivos, o que pode afetar a configuração ou os dados",
+  "ut_a1e726721a": "Modificar permissões ou proprietários de arquivos, o que pode afetar o acesso ao serviço",
   "ut_1210181241": "Modifique os arquivos de configuração, que podem alterar o comportamento do serviço",
   "ut_a0e4d573e8": "Modifique o status do servidor, confirme o escopo do impacto",
   "ut_ab356c88ee": "Verificação de configuração do Nginx aprovada",
@@ -2011,9 +2011,9 @@
   "ut_4d77c0da07": "Comando anterior",
   "ut_083f59cfec": "comando do próximo bloco",
   "ut_c49dbc7b41": "Nenhum conteúdo selecionado",
-  "ut_90074297f5": "Várias linhas de conteúdo serão executadas sequencialmente. Certifique-se de que não haja erros ao colar:",
-  "ut_3a1c210c39": "Execute este comando no terminal?",
-  "ut_a28740df5a": "Salvar saída do terminal",
+  "ut_90074297f5": "Múltiplas linhas de conteúdo serão executadas sequencialmente, certifique-se de que não haja nenhum erro ao colar:",
+  "ut_3a1c210c39": "Executar este comando no terminal?",
+  "ut_a28740df5a": "Salvando a saída do terminal",
   "ut_8a039d57ca": "Aguardando conexão...",
   "ut_364a8e7d72": "Terminal",
   "ut_6b4426c1f7": "Modelo de IA",
@@ -2025,7 +2025,7 @@
   "ut_6dbcd29d76": "auditoria",
   "ut_2e90894c9a": "só falhou",
   "ut_ec50bedaa8": "lembre sempre",
-  "ut_e39887dfed": "Falha ao fazer backup do arquivo original: {e}. A gravação foi abortada e o arquivo original não foi modificado.",
+  "ut_e39887dfed": "Falha no backup do arquivo original: {e}. A gravação foi abortada e o arquivo original não foi modificado.",
   "@ut_e39887dfed": {
     "placeholders": {
       "e": {
@@ -2033,7 +2033,7 @@
       }
     }
   },
-  "ut_fcda8e6588": "  O arquivo original foi salvo em backup: {backupPath}",
+  "ut_fcda8e6588": "O backup do arquivo original foi feito: {backupPath}",
   "@ut_fcda8e6588": {
     "placeholders": {
       "backupPath": {
@@ -2052,7 +2052,7 @@
       }
     }
   },
-  "ut_f4856090f2": "Lendo {path}...",
+  "ut_f4856090f2": "Leitura de {path} ...",
   "@ut_f4856090f2": {
     "placeholders": {
       "path": {
@@ -2060,7 +2060,7 @@
       }
     }
   },
-  "ut_1e823bfa18": "falha na execução do openssl: {stderr}",
+  "ut_1e823bfa18": "execução do openssl falhou: {stderr}",
   "@ut_1e823bfa18": {
     "placeholders": {
       "stderr": {
@@ -2068,7 +2068,7 @@
       }
     }
   },
-  "ut_a2a80977d9": "Fazendo backup dos arquivos originais para {backupPath}...",
+  "ut_a2a80977d9": "Fazer backup do arquivo original para {backupPath} ...",
   "@ut_a2a80977d9": {
     "placeholders": {
       "backupPath": {
@@ -2076,7 +2076,7 @@
       }
     }
   },
-  "ut_b9beeabb91": "  Para reverter: mv {backupPath} {path}",
+  "ut_b9beeabb91": "Se você precisar reverter: mv {backupPath} {path}",
   "@ut_b9beeabb91": {
     "placeholders": {
       "backupPath": {
@@ -2087,7 +2087,7 @@
       }
     }
   },
-  "ut_c4acfd10f3": "  Se você precisar reverter: substitua {path} por este backup",
+  "ut_c4acfd10f3": "Se você precisar reverter: substitua {path} por este backup",
   "@ut_c4acfd10f3": {
     "placeholders": {
       "path": {
@@ -2103,7 +2103,7 @@
       }
     }
   },
-  "ut_fb892c6b10": "  Substituição: bytes {length} → bytes {length}",
+  "ut_fb892c6b10": "Substituição: {length} bytes → {length} bytes",
   "@ut_fb892c6b10": {
     "placeholders": {
       "length": {
@@ -2114,7 +2114,7 @@
       }
     }
   },
-  "ut_59e5f6620a": "  Tamanho do arquivo: {length} → {length} bytes",
+  "ut_59e5f6620a": "Tamanho do arquivo: {length} → {length} bytes",
   "@ut_59e5f6620a": {
     "placeholders": {
       "length": {
@@ -2125,7 +2125,7 @@
       }
     }
   },
-  "ut_5fe0b81932": "Falha ao salvar: {e}",
+  "ut_5fe0b81932": "Falha no salvamento: {e}",
   "@ut_5fe0b81932": {
     "placeholders": {
       "e": {
@@ -2141,7 +2141,7 @@
       }
     }
   },
-  "ut_e275b00675": "Arquivos sensíveis: {fileName} (acesso proibido mesmo dentro do projeto)",
+  "ut_e275b00675": "Arquivo sensível: {fileName} (Acesso proibido mesmo dentro do projeto)",
   "@ut_e275b00675": {
     "placeholders": {
       "fileName": {
@@ -2149,7 +2149,7 @@
       }
     }
   },
-  "ut_3ae63b10aa": "Diretório sensível: {segment} (acesso proibido)",
+  "ut_3ae63b10aa": "Diretório sensível: {segment} (Acesso proibido)",
   "@ut_3ae63b10aa": {
     "placeholders": {
       "segment": {
@@ -2157,7 +2157,7 @@
       }
     }
   },
-  "ut_5b6668af25": "Acesso ao diretório do sistema {prefix} proibido",
+  "ut_5b6668af25": "Diretório do sistema {prefix} Acesso proibido",
   "@ut_5b6668af25": {
     "placeholders": {
       "prefix": {
@@ -2165,7 +2165,7 @@
       }
     }
   },
-  "ut_337b92f903": "Diretório sensível ~/{suffix} tem acesso proibido",
+  "ut_337b92f903": "Diretório sensível ~/{suffix} Acesso proibido",
   "@ut_337b92f903": {
     "placeholders": {
       "suffix": {
@@ -2173,7 +2173,7 @@
       }
     }
   },
-  "ut_0c25c4bff1": "Arquivos sensíveis: {fileName}",
+  "ut_0c25c4bff1": "Arquivos confidenciais: {fileName}",
   "@ut_0c25c4bff1": {
     "placeholders": {
       "fileName": {
@@ -2181,7 +2181,7 @@
       }
     }
   },
-  "ut_fffc2d39d8": "Diretório sensível: acesso {segment} proibido",
+  "ut_fffc2d39d8": "Diretório sensível: {segment} Acesso proibido",
   "@ut_fffc2d39d8": {
     "placeholders": {
       "segment": {
@@ -2189,7 +2189,7 @@
       }
     }
   },
-  "ut_61f32e7e81": "O caminho não está no diretório autorizado do projeto: {normalized}",
+  "ut_61f32e7e81": "O caminho não está dentro do diretório autorizado do projeto: {normalized}",
   "@ut_61f32e7e81": {
     "placeholders": {
       "normalized": {
@@ -2227,7 +2227,7 @@
       }
     }
   },
-  "ut_664f79491a": "Número ilimitado de etapas · Tempo limite {timeout}s",
+  "ut_664f79491a": "Sem limite para o número de etapas · Tempo limite {timeout}s",
   "@ut_664f79491a": {
     "placeholders": {
       "timeout": {
@@ -2235,7 +2235,7 @@
       }
     }
   },
-  "ut_a303a7b799": "Máximo de passos {steps} · Tempo limite {timeout}s",
+  "ut_a303a7b799": "Máximo de etapas {steps} · Tempo limite {timeout}s",
   "@ut_a303a7b799": {
     "placeholders": {
       "steps": {
@@ -2246,7 +2246,7 @@
       }
     }
   },
-  "ut_9947165032": "Ativado · Backends {enabledCount} disponíveis",
+  "ut_9947165032": "está ativado · Backends {enabledCount} disponíveis",
   "@ut_9947165032": {
     "placeholders": {
       "enabledCount": {
@@ -2254,7 +2254,7 @@
       }
     }
   },
-  "ut_94c3718c07": "Período de segurança {startHour}:00–{endHour}:00",
+  "ut_94c3718c07": "período seguro {startHour}:00–{endHour}:00",
   "@ut_94c3718c07": {
     "placeholders": {
       "startHour": {
@@ -2265,7 +2265,7 @@
       }
     }
   },
-  "ut_cbd8c9bc33": "Tiras {length} exportadas para {path}",
+  "ut_cbd8c9bc33": "Regras {length} exportadas para {path}",
   "@ut_cbd8c9bc33": {
     "placeholders": {
       "length": {
@@ -2292,7 +2292,7 @@
       }
     }
   },
-  "ut_f59978a9af": "A especificação {imported} {skippedHint} foi importada",
+  "ut_f59978a9af": "{imported} importado Especificação do artigo {skippedHint}",
   "@ut_f59978a9af": {
     "placeholders": {
       "imported": {
@@ -2311,7 +2311,7 @@
       }
     }
   },
-  "ut_ec13b5dac5": "Falha ao trocar a chave mestre MCP: {e}",
+  "ut_ec13b5dac5": "Falha ao alternar chave mestre MCP: {e}",
   "@ut_ec13b5dac5": {
     "placeholders": {
       "e": {
@@ -2319,7 +2319,7 @@
       }
     }
   },
-  "ut_1e9e2bf1a0": "Ferramentas ({length}) · {exposure}",
+  "ut_1e9e2bf1a0": "Ferramenta ({length})· {exposure}",
   "@ut_1e9e2bf1a0": {
     "placeholders": {
       "length": {
@@ -2330,7 +2330,7 @@
       }
     }
   },
-  "ut_fb221962b1": "Falha ao salvar a troca de ferramenta: {e}",
+  "ut_fb221962b1": "Salvar chave de ferramenta falhou: {e}",
   "@ut_fb221962b1": {
     "placeholders": {
       "e": {
@@ -2338,7 +2338,7 @@
       }
     }
   },
-  "ut_62adaafe0d": "Recursos ({length})",
+  "ut_62adaafe0d": "Recurso ({length})",
   "@ut_62adaafe0d": {
     "placeholders": {
       "length": {
@@ -2346,7 +2346,7 @@
       }
     }
   },
-  "ut_70da821187": "Palavra de alerta ({length})",
+  "ut_70da821187": "Prompt word ({length})",
   "@ut_70da821187": {
     "placeholders": {
       "length": {
@@ -2354,7 +2354,7 @@
       }
     }
   },
-  "ut_169bc8e674": "Falha ao abrir o seletor de diretório: {e}",
+  "ut_169bc8e674": "Abrir seletor de diretório Falha: {e}",
   "@ut_169bc8e674": {
     "placeholders": {
       "e": {
@@ -2362,7 +2362,7 @@
       }
     }
   },
-  "ut_02f4d31e55": "Falha ao salvar o switch: {e}",
+  "ut_02f4d31e55": "Salvar chave falhou: {e}",
   "@ut_02f4d31e55": {
     "placeholders": {
       "e": {
@@ -2370,7 +2370,7 @@
       }
     }
   },
-  "ut_c87274304e": "Falha ao salvar: {e}",
+  "ut_c87274304e": "Salvar falhou: {e}",
   "@ut_c87274304e": {
     "placeholders": {
       "e": {
@@ -2386,7 +2386,7 @@
       }
     }
   },
-  "ut_ab07d88b41": "Máximo de telas {maxPanes} por aba (uma sessão real por tela)",
+  "ut_ab07d88b41": "Uma tag no máximo telas {maxPanes} (uma sessão real por tela)",
   "@ut_ab07d88b41": {
     "placeholders": {
       "maxPanes": {
@@ -2394,7 +2394,7 @@
       }
     }
   },
-  "ut_2596a43876": "Postagens {auditToday} de hoje",
+  "ut_2596a43876": "Hoje barras {auditToday}",
   "@ut_2596a43876": {
     "placeholders": {
       "auditToday": {
@@ -2402,7 +2402,7 @@
       }
     }
   },
-  "ut_acb620e2fa": "O host {targetHost} não está conectado e não pode executar a reversão",
+  "ut_acb620e2fa": "Host {targetHost} não está conectado e não pode realizar rollback",
   "@ut_acb620e2fa": {
     "placeholders": {
       "targetHost": {
@@ -2410,7 +2410,7 @@
       }
     }
   },
-  "ut_2f00778de2": "Anfitrião: {hostLabel}",
+  "ut_2f00778de2": "Host: {hostLabel}",
   "@ut_2f00778de2": {
     "placeholders": {
       "hostLabel": {
@@ -2474,7 +2474,7 @@
       }
     }
   },
-  "ut_7fb66c7378": "Conversa copiada para a área de transferência (palavras {chars})",
+  "ut_7fb66c7378": "Sessão copiada para a área de transferência (palavras {chars})",
   "@ut_7fb66c7378": {
     "placeholders": {
       "chars": {
@@ -2482,7 +2482,7 @@
       }
     }
   },
-  "ut_a1c44d88d9": "Conversa copiada para a área de transferência (palavras {chars})\nLog de execução: {path}",
+  "ut_a1c44d88d9": "Sessão copiada para a área de transferência (palavras {chars})\nLog de execução: {path}",
   "@ut_a1c44d88d9": {
     "placeholders": {
       "chars": {
@@ -2493,7 +2493,7 @@
       }
     }
   },
-  "ut_5cf729e87e": "Conversa copiada para a área de transferência (palavras {chars})\nFalha ao ler o caminho do log: {e}",
+  "ut_5cf729e87e": "Sessão copiada para a área de transferência (palavras {chars})\nFalha ao ler o caminho do log: {e}",
   "@ut_5cf729e87e": {
     "placeholders": {
       "chars": {
@@ -2512,7 +2512,7 @@
       }
     }
   },
-  "ut_32148ad774": "Falha ao ler o status da chave: {e}",
+  "ut_32148ad774": "Falha ao ler Status da chave: {e}",
   "@ut_32148ad774": {
     "placeholders": {
       "e": {
@@ -2528,7 +2528,7 @@
       }
     }
   },
-  "ut_6934446d27": "Falha ao salvar configuração: {e}",
+  "ut_6934446d27": "Falha no salvamento da configuração: {e}",
   "@ut_6934446d27": {
     "placeholders": {
       "e": {
@@ -2544,7 +2544,7 @@
       }
     }
   },
-  "ut_61476f7ee8": "A resposta da IA não foi salva: {e}",
+  "ut_61476f7ee8": "AI Falha no salvamento da resposta: {e}",
   "@ut_61476f7ee8": {
     "placeholders": {
       "e": {
@@ -2568,7 +2568,7 @@
       }
     }
   },
-  "ut_0968807bf1": "💬 Usuário adicionado: {steering}",
+  "ut_0968807bf1": "💬 Suplemento do usuário: {steering}",
   "@ut_0968807bf1": {
     "placeholders": {
       "steering": {
@@ -2576,7 +2576,7 @@
       }
     }
   },
-  "ut_c547224534": "⚠️ Ainda existem itens {length} inacabados no plano e devem ser verificados um a um antes de finalizar ({planFinishRetryCount}/{maxPlanFinishRetries})",
+  "ut_c547224534": "⚠️ Existem itens {length} inacabados no plano, que devem ser verificados um por um antes de terminar ({planFinishRetryCount}/{maxPlanFinishRetries})",
   "@ut_c547224534": {
     "placeholders": {
       "length": {
@@ -2598,7 +2598,7 @@
       }
     }
   },
-  "ut_fa2224f3f9": "⚠️ O modelo principal {modelName} não está disponível e foi trocado para o modelo backup {modelName}",
+  "ut_fa2224f3f9": "⚠️ O modelo principal {modelName} não está disponível e foi alterado para o modelo de backup {modelName}",
   "@ut_fa2224f3f9": {
     "placeholders": {
       "modelName": {
@@ -2609,7 +2609,7 @@
       }
     }
   },
-  "ut_971883a7fe": "⚠️ Ignore chamadas de ferramenta redundantes nesta rodada: {name} (realize apenas uma ação em cada rodada)",
+  "ut_971883a7fe": "⚠️ Ignore chamadas de ferramenta redundantes nesta rodada: {name} (realize apenas uma ação por rodada)",
   "@ut_971883a7fe": {
     "placeholders": {
       "name": {
@@ -2617,7 +2617,7 @@
       }
     }
   },
-  "ut_cb255683ce": "Nota: {safetyLevel}",
+  "ut_cb255683ce": "Nível: {safetyLevel}",
   "@ut_cb255683ce": {
     "placeholders": {
       "safetyLevel": {
@@ -2653,7 +2653,7 @@
       }
     }
   },
-  "ut_a61b05ce9b": "👉 Você escolheu: {choice}",
+  "ut_a61b05ce9b": "👉 Você selecionou: {choice}",
   "@ut_a61b05ce9b": {
     "placeholders": {
       "choice": {
@@ -2661,7 +2661,7 @@
       }
     }
   },
-  "ut_386b3634c1": "⚠️ AI chama {alias} mas nenhum parâmetro de comando é fornecido",
+  "ut_386b3634c1": "⚠️ Chamada de IA {alias} Mas o parâmetro de comando não é fornecido",
   "@ut_386b3634c1": {
     "placeholders": {
       "alias": {
@@ -2669,7 +2669,7 @@
       }
     }
   },
-  "ut_0eed0d18c7": "⚠️Ferramenta desconhecida: {toolName}",
+  "ut_0eed0d18c7": "⚠️ Ferramenta desconhecida: {toolName}",
   "@ut_0eed0d18c7": {
     "placeholders": {
       "toolName": {
@@ -2677,7 +2677,7 @@
       }
     }
   },
-  "ut_21239ba62c": "🔒 O modo somente leitura está habilitado, esta ferramenta teve sua execução recusada: `{toolName}`",
+  "ut_21239ba62c": "🔒 O modo somente leitura está ativado, esta ferramenta foi recusada em execução: `{toolName}`",
   "@ut_21239ba62c": {
     "placeholders": {
       "toolName": {
@@ -2693,7 +2693,7 @@
       }
     }
   },
-  "ut_2bd0b4985d": "❌ Exceção de execução da ferramenta {toolName}: {e}",
+  "ut_2bd0b4985d": "❌ Ferramenta {toolName} exceção de execução: {e}",
   "@ut_2bd0b4985d": {
     "placeholders": {
       "toolName": {
@@ -2704,7 +2704,7 @@
       }
     }
   },
-  "ut_e36f09192f": "{prefix} Aguardando a última rodada de upload para sair...",
+  "ut_e36f09192f": "{prefix} está aguardando a última rodada de upload para sair...",
   "@ut_e36f09192f": {
     "placeholders": {
       "prefix": {
@@ -2712,7 +2712,7 @@
       }
     }
   },
-  "ut_dc39c308a2": "Progresso do upload do {prefix}: arquivos {uploaded}/{total}",
+  "ut_dc39c308a2": "{prefix} Progresso do upload: Arquivo {uploaded}/{total}",
   "@ut_dc39c308a2": {
     "placeholders": {
       "prefix": {
@@ -2734,7 +2734,7 @@
       }
     }
   },
-  "ut_ded2242c8f": "Arquivo enviado com sucesso: {local} → {remote} ({size})",
+  "ut_ded2242c8f": "Carregamento de arquivo bem-sucedido: {local} → {remote} ({size})",
   "@ut_ded2242c8f": {
     "placeholders": {
       "local": {
@@ -2795,7 +2795,7 @@
       }
     }
   },
-  "ut_52a01019d8": "Progresso do download: arquivos {downloaded}/{total}",
+  "ut_52a01019d8": "Progresso do download: arquivo {downloaded}/{total}",
   "@ut_52a01019d8": {
     "placeholders": {
       "downloaded": {
@@ -2817,7 +2817,7 @@
       }
     }
   },
-  "ut_2d44fe0c64": "[{hostId}] Enviando arquivo: {local}",
+  "ut_2d44fe0c64": "[{hostId}] Carregando arquivo: {local}",
   "@ut_2d44fe0c64": {
     "placeholders": {
       "hostId": {
@@ -2836,7 +2836,7 @@
       }
     }
   },
-  "ut_a465e8a3ee": "[{hostId}] Arquivo enviado com sucesso: {local} → {remote} ({size})",
+  "ut_a465e8a3ee": "[{hostId}] Arquivo carregado com sucesso: {local} → {remote} ({size})",
   "@ut_a465e8a3ee": {
     "placeholders": {
       "hostId": {
@@ -2853,7 +2853,7 @@
       }
     }
   },
-  "ut_699c3fa8dc": "[{hostId}] Diretório de upload recursivo: {local} → {effectiveRemote}",
+  "ut_699c3fa8dc": "[{hostId}] Fazendo upload recursivamente do diretório: {local} → {effectiveRemote}",
   "@ut_699c3fa8dc": {
     "placeholders": {
       "hostId": {
@@ -2875,7 +2875,7 @@
       }
     }
   },
-  "ut_0f735fba75": "[{hid}] ✗ Cancelado, ignorado",
+  "ut_0f735fba75": "[{hid}] ✗ Cancelado, ignorando",
   "@ut_0f735fba75": {
     "placeholders": {
       "hid": {
@@ -2883,7 +2883,7 @@
       }
     }
   },
-  "ut_5c021ae6b9": "[{hid}] Coletando {remote}...",
+  "ut_5c021ae6b9": "[{hid}] Coletando {remote} ...",
   "@ut_5c021ae6b9": {
     "placeholders": {
       "hid": {
@@ -2902,7 +2902,7 @@
       }
     }
   },
-  "ut_2e01615eec": "=== [{hid}] Cancelado, ignorado ===",
+  "ut_2e01615eec": "=== [{hid}] Cancelado, pulando ===",
   "@ut_2e01615eec": {
     "placeholders": {
       "hid": {
@@ -2918,7 +2918,7 @@
       }
     }
   },
-  "ut_38bc3dac85": "=== [{hid}] O host não está conectado ===",
+  "ut_38bc3dac85": "=== [{hid}] Host não conectado ===",
   "@ut_38bc3dac85": {
     "placeholders": {
       "hid": {
@@ -2926,7 +2926,7 @@
       }
     }
   },
-  "ut_8dc55e0134": "[{hid}] Lendo {remote}...",
+  "ut_8dc55e0134": "[{hid}] Lendo {remote} ...",
   "@ut_8dc55e0134": {
     "placeholders": {
       "hid": {
@@ -2956,7 +2956,7 @@
       }
     }
   },
-  "ut_b733c697fb": "{write} {path} ({length} bytes)...",
+  "ut_b733c697fb": "{write} {path} ({length} Bytes)...",
   "@ut_b733c697fb": {
     "placeholders": {
       "write": {
@@ -2992,7 +2992,7 @@
       }
     }
   },
-  "ut_f8d0ae7c3c": "\n  Nota: O processo SFTP fez backup do arquivo original em {backupPath}. O backup pode ser excluído manualmente depois que o PTY for gravado com sucesso.",
+  "ut_f8d0ae7c3c": "Nota: O processo SFTP fez backup do arquivo original em {backupPath}. Depois que o PTY for gravado com sucesso, o backup poderá ser excluído manualmente",
   "@ut_f8d0ae7c3c": {
     "placeholders": {
       "backupPath": {
@@ -3000,7 +3000,7 @@
       }
     }
   },
-  "ut_6820e10527": "Gravação de arquivo bem-sucedida (modo PTY stdin cat): {path} ({length} bytes){backupInfo}",
+  "ut_6820e10527": "Gravação de arquivo bem-sucedida (modo PTY stdin cat): {path} ({length} bytes) {backupInfo}",
   "@ut_6820e10527": {
     "placeholders": {
       "path": {
@@ -3014,7 +3014,7 @@
       }
     }
   },
-  "ut_caa84ab310": "falha na gravação do gato: {failureReason}, tente sudo tee ...",
+  "ut_caa84ab310": "gravação de gato falhou: {failureReason}, tente sudo tee ...",
   "@ut_caa84ab310": {
     "placeholders": {
       "failureReason": {
@@ -3022,7 +3022,7 @@
       }
     }
   },
-  "ut_b0ea4177b4": "Gravação de arquivo bem-sucedida (PTY stdin + sudo tee): {path} ({length} bytes){backupInfo}",
+  "ut_b0ea4177b4": "Arquivo gravado com sucesso (PTY stdin + sudo tee): {path} ({length} bytes){backupInfo}",
   "@ut_b0ea4177b4": {
     "placeholders": {
       "path": {
@@ -3053,7 +3053,7 @@
       }
     }
   },
-  "ut_5c0b2e0370": "\n…({label}, o texto original contém caracteres {length})",
+  "ut_5c0b2e0370": "…({label}, total de caracteres {length} no texto original)",
   "@ut_5c0b2e0370": {
     "placeholders": {
       "label": {
@@ -3075,7 +3075,7 @@
       }
     }
   },
-  "ut_cf4b2fdeb1": "O diretório de trabalho local foi criado: {resolvedCwd}",
+  "ut_cf4b2fdeb1": "Diretório de trabalho local criado: {resolvedCwd}",
   "@ut_cf4b2fdeb1": {
     "placeholders": {
       "resolvedCwd": {
@@ -3105,7 +3105,7 @@
       }
     }
   },
-  "ut_b5e97db76b": "Arquivos {scanned} verificados...",
+  "ut_b5e97db76b": "{scanned} arquivos verificados...",
   "@ut_b5e97db76b": {
     "placeholders": {
       "scanned": {
@@ -3121,7 +3121,7 @@
       }
     }
   },
-  "ut_3b4b10f1b2": "Terminal local falhou ao iniciar: {e}",
+  "ut_3b4b10f1b2": "Falha de inicialização do terminal local: {e}",
   "@ut_3b4b10f1b2": {
     "placeholders": {
       "e": {
@@ -3140,7 +3140,7 @@
       }
     }
   },
-  "ut_3901620d02": "Chame a ferramenta MCP {serverName}/{name}",
+  "ut_3901620d02": "Chamar ferramenta MCP {serverName}/{name}",
   "@ut_3901620d02": {
     "placeholders": {
       "serverName": {
@@ -3151,7 +3151,7 @@
       }
     }
   },
-  "ut_405448830f": "Leia o recurso MCP {uri}",
+  "ut_405448830f": "Ler recurso MCP {uri}",
   "@ut_405448830f": {
     "placeholders": {
       "uri": {
@@ -3159,7 +3159,7 @@
       }
     }
   },
-  "ut_090d7978c2": "Obtenha a palavra de alerta do MCP {name}",
+  "ut_090d7978c2": "Obter palavra de prompt MCP {name}",
   "@ut_090d7978c2": {
     "placeholders": {
       "name": {
@@ -3167,7 +3167,7 @@
       }
     }
   },
-  "ut_b01822a097": "O diretório do projeto não existe: {path}",
+  "ut_b01822a097": "Diretório do projeto não existe: {path}",
   "@ut_b01822a097": {
     "placeholders": {
       "path": {
@@ -3183,7 +3183,7 @@
       }
     }
   },
-  "ut_8a884e053e": "Reconhecer automaticamente o comando de construção: {buildCmd}",
+  "ut_8a884e053e": "Reconhecimento automático do comando de construção: {buildCmd}",
   "@ut_8a884e053e": {
     "placeholders": {
       "buildCmd": {
@@ -3191,7 +3191,7 @@
       }
     }
   },
-  "ut_5ab7922da3": "O comando build foi bloqueado pela política de segurança: {buildCmd}",
+  "ut_5ab7922da3": "Comando de construção bloqueado pela política de segurança: {buildCmd}",
   "@ut_5ab7922da3": {
     "placeholders": {
       "buildCmd": {
@@ -3199,7 +3199,7 @@
       }
     }
   },
-  "ut_323ecc4b40": "Comece a construir: {buildCmd}",
+  "ut_323ecc4b40": "Iniciar construção: {buildCmd}",
   "@ut_323ecc4b40": {
     "placeholders": {
       "buildCmd": {
@@ -3207,7 +3207,7 @@
       }
     }
   },
-  "ut_dd547aa71c": "✓ Construção bem-sucedida ({inSeconds}s)\n\nSaída:\n{output}",
+  "ut_dd547aa71c": "✓ Construído com sucesso ({inSeconds}s)\n\nSaída:\n{output}",
   "@ut_dd547aa71c": {
     "placeholders": {
       "inSeconds": {
@@ -3218,7 +3218,7 @@
       }
     }
   },
-  "ut_fe98a458a9": "✗ Falha na compilação (código de saída: {exitCode}, tempo gasto: {inSeconds}s)",
+  "ut_fe98a458a9": "✗ Falha na compilação (Código de saída: {exitCode}, tempo gasto: {inSeconds}s)",
   "@ut_fe98a458a9": {
     "placeholders": {
       "exitCode": {
@@ -3237,7 +3237,7 @@
       }
     }
   },
-  "ut_5e9fa40ae2": "Iniciar embalagem: {artifactDir} → {outputFile}",
+  "ut_5e9fa40ae2": "Iniciar empacotamento: {artifactDir} → {outputFile}",
   "@ut_5e9fa40ae2": {
     "placeholders": {
       "artifactDir": {
@@ -3281,7 +3281,7 @@
       }
     }
   },
-  "ut_62e6c24a03": "Falha na leitura: {message}",
+  "ut_62e6c24a03": "Leitura falhou: {message}",
   "@ut_62e6c24a03": {
     "placeholders": {
       "message": {
@@ -3300,7 +3300,7 @@
       }
     }
   },
-  "ut_2574cd27d5": "Conecte através do relé trampolim {host}...",
+  "ut_2574cd27d5": "Através da máquina de mola {host} Relé conexão...",
   "@ut_2574cd27d5": {
     "placeholders": {
       "host": {
@@ -3308,7 +3308,7 @@
       }
     }
   },
-  "ut_939fbbbde2": "Verificação de conexão ignorada: {e}\n",
+  "ut_939fbbbde2": "Verificação de conexão ignorada: {e}",
   "@ut_939fbbbde2": {
     "placeholders": {
       "e": {
@@ -3316,7 +3316,7 @@
       }
     }
   },
-  "ut_5c09d2ebc3": "Falha ao gravar em stdin: {e}",
+  "ut_5c09d2ebc3": "Falha na gravação em stdin: {e}",
   "@ut_5c09d2ebc3": {
     "placeholders": {
       "e": {
@@ -3324,7 +3324,7 @@
       }
     }
   },
-  "ut_160a20b4b9": "Falha ao enviar EOF: {e}",
+  "ut_160a20b4b9": "Falha no envio de EOF: {e}",
   "@ut_160a20b4b9": {
     "placeholders": {
       "e": {
@@ -3340,7 +3340,7 @@
       }
     }
   },
-  "ut_8bc3df095a": "Buscando: {url}",
+  "ut_8bc3df095a": "Rastreamento: {url}",
   "@ut_8bc3df095a": {
     "placeholders": {
       "url": {
@@ -3356,7 +3356,7 @@
       }
     }
   },
-  "ut_eb988194e9": "Alvo: {trim}",
+  "ut_eb988194e9": "Destino: {trim}",
   "@ut_eb988194e9": {
     "placeholders": {
       "trim": {
@@ -3372,7 +3372,7 @@
       }
     }
   },
-  "ut_080de8536f": "{service} está em execução",
+  "ut_080de8536f": "{service} Em execução",
   "@ut_080de8536f": {
     "placeholders": {
       "service": {
@@ -3380,7 +3380,7 @@
       }
     }
   },
-  "ut_8f24f3ec45": "{service} não está em execução",
+  "ut_8f24f3ec45": "{service} Não está em execução",
   "@ut_8f24f3ec45": {
     "placeholders": {
       "service": {
@@ -3388,7 +3388,7 @@
       }
     }
   },
-  "ut_622000e27f": "{service} inicia automaticamente na inicialização",
+  "ut_622000e27f": "{service} Inicialização automática na inicialização",
   "@ut_622000e27f": {
     "placeholders": {
       "service": {
@@ -3396,7 +3396,7 @@
       }
     }
   },
-  "ut_371d1b3d69": "{service} Início automático não definido",
+  "ut_371d1b3d69": "{service} Inicialização automática não definida",
   "@ut_371d1b3d69": {
     "placeholders": {
       "service": {
@@ -3404,7 +3404,7 @@
       }
     }
   },
-  "ut_e7e9d06df9": " Aguarde as portas {length}",
+  "ut_e7e9d06df9": "Aguarde Portas {length}",
   "@ut_e7e9d06df9": {
     "placeholders": {
       "length": {
@@ -3412,7 +3412,7 @@
       }
     }
   },
-  "ut_9def515d87": "Porta {shown}{suffix} escutando",
+  "ut_9def515d87": "Porta {shown}{suffix} Monitor",
   "@ut_9def515d87": {
     "placeholders": {
       "shown": {
@@ -3431,7 +3431,7 @@
       }
     }
   },
-  "ut_e7d26cf57d": "Cauda de saída original · Caracteres {totalChars} no total",
+  "ut_e7d26cf57d": "Cauda de saída original · Total de caracteres {totalChars}",
   "@ut_e7d26cf57d": {
     "placeholders": {
       "totalChars": {
@@ -3439,7 +3439,7 @@
       }
     }
   },
-  "ut_7234d250c6": "Total de itens {length} · Mostrando itens {length}",
+  "ut_7234d250c6": "Total de entradas {length} · Mostrando entradas {length}",
   "@ut_7234d250c6": {
     "placeholders": {
       "length": {
@@ -3450,7 +3450,7 @@
       }
     }
   },
-  "ut_0b13faa29b": "Registros {length} copiados",
+  "ut_0b13faa29b": "Entradas {length} copiadas",
   "@ut_0b13faa29b": {
     "placeholders": {
       "length": {
@@ -3501,7 +3501,7 @@
       }
     }
   },
-  "ut_c153205f28": "Puxado para modelos {length}",
+  "ut_c153205f28": "Puxar para modelos {length}",
   "@ut_c153205f28": {
     "placeholders": {
       "length": {
@@ -3509,7 +3509,7 @@
       }
     }
   },
-  "ut_9c3ca30909": "Adicionar {length}",
+  "ut_9c3ca30909": "Adicionar modelos {length}",
   "@ut_9c3ca30909": {
     "placeholders": {
       "length": {
@@ -3525,7 +3525,7 @@
       }
     }
   },
-  "ut_508cac93a2": "Anfitriões {length} · {success} bem-sucedido'\n                    '{failed}",
+  "ut_508cac93a2": "{length} hosts · {success} bem-sucedido'\n '{failed}",
   "@ut_508cac93a2": {
     "placeholders": {
       "length": {
@@ -3547,7 +3547,7 @@
       }
     }
   },
-  "ut_7c37c17c72": "Abra {name}",
+  "ut_7c37c17c72": "Abrir {name}",
   "@ut_7c37c17c72": {
     "placeholders": {
       "name": {
@@ -3555,7 +3555,7 @@
       }
     }
   },
-  "ut_393e236ec2": "Executado vezes {runCount}",
+  "ut_393e236ec2": "Executar {runCount} vezes",
   "@ut_393e236ec2": {
     "placeholders": {
       "runCount": {
@@ -3563,7 +3563,7 @@
       }
     }
   },
-  "ut_4dbb782799": "Copie esta barra {length} (com saída)",
+  "ut_4dbb782799": "Copiar esta barra {length} (incluindo saída)",
   "@ut_4dbb782799": {
     "placeholders": {
       "length": {
@@ -3571,7 +3571,7 @@
       }
     }
   },
-  "ut_afa890cf1c": "Itens {length} copiados",
+  "ut_afa890cf1c": "Copiar barra {length}",
   "@ut_afa890cf1c": {
     "placeholders": {
       "length": {
@@ -3587,7 +3587,7 @@
       }
     }
   },
-  "ut_2565b39f32": "Total de unidades {total}",
+  "ut_2565b39f32": "Total da estação {total}",
   "@ut_2565b39f32": {
     "placeholders": {
       "total": {
@@ -3595,7 +3595,7 @@
       }
     }
   },
-  "ut_e36a5ac905": "Reversão: {rollbackCommand}",
+  "ut_e36a5ac905": "Reverter: {rollbackCommand}",
   "@ut_e36a5ac905": {
     "placeholders": {
       "rollbackCommand": {
@@ -3603,7 +3603,7 @@
       }
     }
   },
-  "ut_261ec8093d": "Reconectando {hostLabel} · A conexão está sendo restaurada",
+  "ut_261ec8093d": "Reconectar {hostLabel} · A conexão está sendo restaurado",
   "@ut_261ec8093d": {
     "placeholders": {
       "hostLabel": {
@@ -3611,7 +3611,7 @@
       }
     }
   },
-  "ut_1568d540be": "Caracteres {length} copiados",
+  "ut_1568d540be": "Os caracteres {length} foram copiados",
   "@ut_1568d540be": {
     "placeholders": {
       "length": {
@@ -3619,7 +3619,7 @@
       }
     }
   },
-  "ut_c14c3f2424": "Esta sessão travou vezes {count}",
+  "ut_c14c3f2424": "Esta sessão travou {count} vezes",
   "@ut_c14c3f2424": {
     "placeholders": {
       "count": {
@@ -3627,7 +3627,7 @@
       }
     }
   },
-  "ut_1f5bbded76": "Nova versão encontrada {version}, clique para visualizar",
+  "ut_1f5bbded76": "Uma nova versão do {version} foi encontrada, clique para visualizar",
   "@ut_1f5bbded76": {
     "placeholders": {
       "version": {
@@ -3646,7 +3646,7 @@
       }
     }
   },
-  "ut_01f2ee338e": "Palavras {length}",
+  "ut_01f2ee338e": "{length} palavras",
   "@ut_01f2ee338e": {
     "placeholders": {
       "length": {
@@ -3654,7 +3654,7 @@
       }
     }
   },
-  "ut_92bbd40515": "Ativado · Verifique {biometricLabel} na inicialização",
+  "ut_92bbd40515": "ativadas · Verifique na inicialização se {biometricLabel}",
   "@ut_92bbd40515": {
     "placeholders": {
       "biometricLabel": {
@@ -3662,7 +3662,7 @@
       }
     }
   },
-  "ut_8ecd2c14b5": "Conectado · Ferramentas {value}",
+  "ut_8ecd2c14b5": "está conectado · Ferramentas {value}",
   "@ut_8ecd2c14b5": {
     "placeholders": {
       "value": {
@@ -3678,7 +3678,7 @@
       }
     }
   },
-  "ut_3d787403e1": "Grupo anfitrião · {group}",
+  "ut_3d787403e1": "hosts · {group}",
   "@ut_3d787403e1": {
     "placeholders": {
       "group": {
@@ -3686,7 +3686,7 @@
       }
     }
   },
-  "ut_def0dd4b20": "Anfitrião · {hostId}",
+  "ut_def0dd4b20": "hosts · {hostId}",
   "@ut_def0dd4b20": {
     "placeholders": {
       "hostId": {
@@ -3694,7 +3694,7 @@
       }
     }
   },
-  "ut_fddba05801": "Chave de API {displayName}",
+  "ut_fddba05801": "{displayName} Chave API",
   "@ut_fddba05801": {
     "placeholders": {
       "displayName": {
@@ -3702,7 +3702,7 @@
       }
     }
   },
-  "ut_e42173cc90": "Baixado em: {localPath}",
+  "ut_e42173cc90": "Downloaded para: {localPath}",
   "@ut_e42173cc90": {
     "placeholders": {
       "localPath": {
@@ -3726,7 +3726,7 @@
       }
     }
   },
-  "ut_6f2c34a667": "Falha ao renomear: {e}",
+  "ut_6f2c34a667": "Falha na renomeação: {e}",
   "@ut_6f2c34a667": {
     "placeholders": {
       "e": {
@@ -3742,7 +3742,7 @@
       }
     }
   },
-  "ut_c3b890cd74": "Falha ao abrir o seletor de arquivos: {e}",
+  "ut_c3b890cd74": "Falha ao abrir o seletor de arquivo: {e}",
   "@ut_c3b890cd74": {
     "placeholders": {
       "e": {
@@ -3750,7 +3750,7 @@
       }
     }
   },
-  "ut_3f446bd9fe": "Enviado: {fileName}",
+  "ut_3f446bd9fe": "Uploaded: {fileName}",
   "@ut_3f446bd9fe": {
     "placeholders": {
       "fileName": {
@@ -3758,7 +3758,7 @@
       }
     }
   },
-  "ut_9e12df0a1f": "Falha ao carregar {fileName}: {e}",
+  "ut_9e12df0a1f": "Uploaded {fileName} Falha: {e}",
   "@ut_9e12df0a1f": {
     "placeholders": {
       "fileName": {
@@ -3777,7 +3777,7 @@
       }
     }
   },
-  "ut_6c61736431": "Falha ao carregar {name}: {e}",
+  "ut_6c61736431": "Uploaded {name} Falha: {e}",
   "@ut_6c61736431": {
     "placeholders": {
       "name": {
@@ -3788,7 +3788,7 @@
       }
     }
   },
-  "ut_3cc564d9ac": "Os hosts {ok} foram importados (as credenciais precisam ser preenchidas na página de edição do host)",
+  "ut_3cc564d9ac": "Já importado {ok} Host (as credenciais precisam ser preenchidas na edição do host página)",
   "@ut_3cc564d9ac": {
     "placeholders": {
       "ok": {
@@ -3796,7 +3796,7 @@
       }
     }
   },
-  "ut_218046bbfd": "Colar a linha {length}?",
+  "ut_218046bbfd": "Colar o conteúdo da linha {length}?",
   "@ut_218046bbfd": {
     "placeholders": {
       "length": {
@@ -3804,7 +3804,7 @@
       }
     }
   },
-  "ut_c40c983842": "{preview}\n…e linhas {more}",
+  "ut_c40c983842": "{preview}\n…e linha {more}",
   "@ut_c40c983842": {
     "placeholders": {
       "preview": {
@@ -3815,7 +3815,7 @@
       }
     }
   },
-  "ut_3482231651": "Salvo em {path}",
+  "ut_3482231651": "salvas em {path}",
   "@ut_3482231651": {
     "placeholders": {
       "path": {
@@ -3823,15 +3823,15 @@
       }
     }
   },
-  "ut_aa865c9773": "artigo",
-  "ut_75282877a3": "Artigo · Injetando contexto de IA",
-  "ut_35f3bcac7a": "A estação foi salva",
+  "ut_aa865c9773": "itens",
+  "ut_75282877a3": "itens · Injetar contexto de IA",
+  "ut_35f3bcac7a": "estação salva",
   "ut_c32994dbf5": "Taiwan",
   "ut_2cdff50b37": "grupo",
   "ut_f7826628c0": "minutos atrás",
   "ut_bfa2c2000f": "horas atrás",
   "ut_15e2558649": "dias atrás",
-  "ut_e7b73487d7": "personagem",
+  "ut_e7b73487d7": "caracteres",
   "ut_babe4e8237": "{connected}/{total} servidores",
   "@ut_babe4e8237": {
     "placeholders": {
@@ -3954,7 +3954,7 @@
   "agentUiLocalFileTrashClear": "Existem caminhos que não estão na área de reciclagem e foram ignorados e não excluídos",
   "agentUiLocalFileTrashClearRefused": "Permitir acesso ao diretório local?",
   "agentUiLocalFileAddDirFailed": "Não foi possível adicionar a pasta: {error}",
-  "@agentUiLocalFileAddDirFailed" : {
+  "@agentUiLocalFileAddDirFailed": {
     "placeholders": {
       "error": {
         "type": "String"
@@ -4421,22 +4421,22 @@
       }
     }
   },
-  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
+  "ut_fdb87a921f": "SearXNG Ainda falta o endereço da instância: clique na cápsula para preenchê-la, caso contrário ela será ignorada toda vez que você pesquisar.",
   "ut_ce0b4d5dcc": "Token (opcional)",
-  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
-  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
+  "ut_341402f7e9": "Suporta apenas http://host:porta, a senha da conta SOCKS5/agente não é suportada",
+  "ut_dd676a16c3": "Primeiro ligue o switch principal e habilite pelo menos um back-end.",
   "ut_adb6e13bd8": "Public instances (including searx.be) usually disable format=json and only return HTML, so host your own: docker run -d -p 8080:8080 searxng/searxng, then enable search.formats: [html, json] in settings.yml.",
-  "ut_9efbbcb09d": "Tempo limite por backend",
-  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
-  "ut_73d855601e": "Copy the URL to get a key →",
-  "ut_c73975e022": "Copy the deployment guide URL →",
-  "ut_a698fef8df": "Backends simultâneos",
-  "ut_4a24bb1f5c": "Ocultar avançado",
+  "ut_9efbbcb09d": "Tempo limite de backend único",
+  "ut_efaae1eeee": "O endereço deve ser http(s)://host:porta, como http://127.0.0.1:8888",
+  "ut_73d855601e": "Copie o endereço para obter a chave →",
+  "ut_c73975e022": "Copie o endereço do documento de implantação →",
+  "ut_a698fef8df": "Número de backends simultâneos",
+  "ut_4a24bb1f5c": "Recolher Avançado",
   "ut_26b5af11a5": "Teste",
-  "ut_e4ecd4b6a5": "Consulta de teste",
-  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
-  "ut_53648e3fea": "Remover este backend",
-  "ut_b8b2d87880": "Avançado · proxy / resultados / concorrência / tempo limite",
+  "ut_e4ecd4b6a5": "Palavra-chave de teste",
+  "ut_e0355c78e9": "Remover backend SearXNG? O endereço e o token serão retidos.",
+  "ut_53648e3fea": "Remova este back-end.",
+  "ut_b8b2d87880": "Avançado · Agente/Número/Simultaneidade/Tempo limite",
   "compactNotice": "{absorbed} mensagens comprimidas: {pinnedLines} linhas somente leitura, resumo do progresso {progressKb} kB ({mode}). O texto original permanece no histórico.",
   "@compactNotice": {
     "placeholders": {
@@ -4464,167 +4464,284 @@
   },
   "monitorCpuScopeProcess": "Somente este app",
   "aiBaseUrlReplacedByPreset": "Base URL substituído pelo endereço predefinido. Anterior: {url}",
-  "ut_71894cd635": "Host profiles",
-  "ut_f3bf0272eb": "Managed jobs",
-  "ut_df58feb710": "Scheduled runbooks",
-  "ut_f1f92af8d5": "Reload",
-  "ut_884a375253": "services",
-  "ut_33f20843ef": "Host is not connected: open its terminal first",
-  "ut_78a0d3a24e": "New schedule",
-  "ut_9f881921f9": "hosts",
-  "ut_1698ffade9": "SSH host trust",
-  "ut_93c9f56b25": "Revoke",
-  "ut_7fb0a253e3": "OS/services/ports/cron baseline",
-  "ut_5e4d438ef3": "Status and logs of long-running jobs",
-  "ut_64ac809ab1": "Scheduled inspections and backups",
-  "ut_2d488b187f": "Command pre-check",
-  "ut_1c175d2f4a": "Task",
-  "ut_b46cab599a": "No host profiles yet",
-  "ut_134973ebfd": "Stale",
-  "ut_563cd7ec20": "ports",
-  "ut_074b0931a5": "listening",
-  "ut_ebda8c9900": "Collected",
-  "ut_47cc9a8705": "Details",
-  "ut_a9f7a5149e": "Change history",
-  "ut_9245848a82": "No change records yet",
-  "ut_661edfd81c": "Job status refreshed",
-  "ut_0a64bf2d38": "Job logs",
-  "ut_87becba0af": "(no output yet)",
-  "ut_8562ef3a1e": "Cancel job",
-  "ut_c2e5670156": "Terminate",
-  "ut_390df88cee": "Host is not connected: cannot cancel",
-  "ut_2a31fb16a8": "Job cancelled",
-  "ut_9a40928475": "No managed jobs yet",
-  "ut_965708927c": "Logs",
-  "ut_fc6d2f3a29": "Delete schedule",
-  "ut_f4c19e9815": "Runbook was deleted; cannot run",
-  "ut_1bd346b26b": "Confirm write operation",
-  "ut_1c249f4c9a": "Run history",
-  "ut_ff16b4c33b": "No runs yet",
-  "ut_d78131edbd": "Notified",
-  "ut_cb1f75f59a": "Not notified",
-  "ut_d0034f4258": "New",
-  "ut_838ef59d56": "No schedules yet",
-  "ut_26040b5c96": "Schedule inspection/backup/certificate runbooks; results are stored and can be pushed via webhook.",
-  "ut_ba0956d20c": "(runbook deleted)",
-  "ut_ab2711367a": "mode",
-  "ut_fd0988901c": "notify",
-  "ut_3312043df3": "catch-up",
-  "ut_36f88774b3": "next",
-  "ut_3a3a4d592f": "last",
-  "ut_f40b2430ab": "Run now",
-  "ut_cbd826d163": "History",
-  "ut_6952f6e5a4": "Select a runbook",
-  "ut_9ab42e2529": "Select at least one host",
-  "ut_b2fe6f7a9e": "Invalid cron",
-  "ut_3f5a93607f": "Interval must be a positive number of minutes",
-  "ut_9d4f6fdfb0": "Missing variables",
-  "ut_a148becb70": "Edit schedule",
+  "ut_71894cd635": "Retrato do host",
+  "ut_f3bf0272eb": "Trabalho hospedado",
+  "ut_df58feb710": "Runbook agendado",
+  "ut_f1f92af8d5": "Recarregar",
+  "ut_884a375253": "Serviço",
+  "ut_33f20843ef": "O host não está conectado: abra o terminal do host primeiro",
+  "ut_78a0d3a24e": "Crie uma nova tarefa agendada",
+  "ut_9f881921f9": "Host",
+  "ut_1698ffade9": "Confiança de host SSH",
+  "ut_93c9f56b25": "Revogar",
+  "ut_7fb0a253e3": "Linha de base de sistema/serviço/porta/tarefa agendada",
+  "ut_5e4d438ef3": "Status e registro de tarefas longas em segundo plano",
+  "ut_64ac809ab1": "Executar inspeção/backup automaticamente conforme programado",
+  "ut_2d488b187f": "Pré-verificação de execução de comando",
+  "ut_1c175d2f4a": "Tarefas",
+  "ut_b46cab599a": "Ainda não há imagem do host",
+  "ut_134973ebfd": "Expirou",
+  "ut_563cd7ec20": "Porta",
+  "ut_074b0931a5": "Escutando",
+  "ut_ebda8c9900": "Coletado em",
+  "ut_47cc9a8705": "Ver detalhes",
+  "ut_a9f7a5149e": "Histórico de alterações",
+  "ut_9245848a82": "Sem registro de alterações",
+  "ut_661edfd81c": "Status do trabalho atualizado",
+  "ut_0a64bf2d38": "Registro do trabalho",
+  "ut_87becba0af": "(Sem registro saída ainda)",
+  "ut_8562ef3a1e": "Cancelar trabalho",
+  "ut_c2e5670156": "Finalizar trabalho",
+  "ut_390df88cee": "Host não está conectado: Não é possível cancelar trabalho",
+  "ut_2a31fb16a8": "Trabalho cancelado",
+  "ut_9a40928475": "Nenhum trabalho hospedado ainda",
+  "ut_965708927c": "Log",
+  "ut_fc6d2f3a29": "Excluir tarefa agendada",
+  "ut_f4c19e9815": "Runbook Foi excluído e não pode ser executado",
+  "ut_1bd346b26b": "Confirmar execução da operação de gravação",
+  "ut_1c249f4c9a": "Histórico de execução",
+  "ut_ff16b4c33b": "Nenhum registro de execução ainda",
+  "ut_d78131edbd": "Notificado",
+  "ut_cb1f75f59a": "Não notificado",
+  "ut_d0034f4258": "Criado",
+  "ut_838ef59d56": "Nenhuma tarefa agendada ainda",
+  "ut_26040b5c96": "Configure o runbook para inspeção/backup/verificação de certificado como uma tarefa agendada, os resultados serão gravados no histórico e poderão ser enviados de acordo com a configuração da notificação.",
+  "ut_ba0956d20c": "(Runbook excluído)",
+  "ut_ab2711367a": "Permissões",
+  "ut_fd0988901c": "Notificações",
+  "ut_3312043df3": "Execução de compensação",
+  "ut_36f88774b3": "Próxima vez",
+  "ut_3a3a4d592f": "Última vez",
+  "ut_f40b2430ab": "Executar agora",
+  "ut_cbd826d163": "Histórico",
+  "ut_6952f6e5a4": "Selecione um runbook",
+  "ut_9ab42e2529": "Selecione pelo menos um host",
+  "ut_b2fe6f7a9e": "cron inválido",
+  "ut_3f5a93607f": "O intervalo deve ser um número inteiro positivo de minutos",
+  "ut_9d4f6fdfb0": "Variável não preenchida",
+  "ut_a148becb70": "Editar tarefa agendada",
   "ut_97bcb5edc7": "Runbook",
-  "ut_f9e827c6cf": "Target hosts",
-  "ut_19d7abda14": "Local",
-  "ut_ae6381f294": "Frequency",
-  "ut_dfadef72f0": "Interval",
-  "ut_43645681ca": "Cron",
-  "ut_1042ea181c": "cron (min hour dom mon dow)",
-  "ut_2f948fbda4": "e.g. 0 3 * * * daily 03:00; */30 * * * * every 30 min",
-  "ut_4b165846be": "Interval (minutes)",
-  "ut_3d4898c619": "Permission mode",
-  "ut_3d3a22c534": "Ask before writes",
-  "ut_c69a19cc73": "Auto",
-  "ut_d588018ed9": "Full auto (risky)",
-  "ut_d51782befd": "Notify result",
-  "ut_48c0c25c00": "Push results through the configured webhook",
-  "ut_a49a050621": "Catch up missed runs",
-  "ut_5e965d151e": "Run once after startup if a slot was missed; otherwise skip and record",
-  "ut_d3ec9b4490": "Variables",
-  "ut_6a39e026e9": "No connection open",
-  "ut_3d5864d6e9": "Connect to a server to get started",
-  "ut_309cdb5e14": "Task checkpoint expired or missing",
-  "ut_1c278d9899": "This task was already rolled back",
-  "ut_92a2898894": "This task has no rollback entries",
-  "ut_9f6f46a4a2": "Confirm task rollback",
-  "ut_238d33b8d5": "Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.",
-  "ut_a3428ae447": "Task fully rolled back",
-  "ut_a8aa4581df": "Rollback finished with unresolved items",
-  "ut_c2e28d77b0": "Unresolved items require manual handling and are not marked as rolled back.",
-  "ut_803cafa663": "Full rebuild",
-  "ut_af4b5666da": "Incremental",
-  "ut_0a87e4824a": "⚠️ This task changed the target environment but has no passing verify evidence",
-  "ut_8e3172209a": "Not independently verified (declared)",
-  "ut_bf0e8189e4": "Unverified: changes without evidence",
-  "ut_bfee486cf0": "content or content_b64 must not be empty: write truncates the file. Write multi-line content on a single line using \\n for newlines.",
-  "ut_430546dc76": "Confirmation timed out (no response for 10 minutes); auto-rejected",
-  "ut_75d3f1f281": "User declined to run this operation",
-  "ut_a6fe70cb89": "Dry-run unavailable",
-  "ut_f628f3c4cc": "Dry-run passed",
-  "ut_c731f07501": "Dry-run failed",
-  "ut_5738af3f81": "Change plan",
-  "ut_52cadc88a0": "Impact",
-  "ut_6d7e40afc6": "files",
-  "ut_dd0a242773": "Impact inferred from paths; not verified against host profile",
-  "ut_6128b8d4d7": "Diff",
-  "ut_b97b0029ad": "(no content difference)",
-  "ut_a5590b09d7": "Verify",
-  "ut_d9a3c5a4be": "Validator",
-  "ut_eb12d8ec49": "Health gate",
-  "ut_2e8704d117": "batch",
-  "ut_7964448cce": "Skipped",
-  "ut_066bbc55a3": "Health check failed",
-  "ut_751812a81e": "Health check unsupported",
-  "ut_8be04c0abc": "healthy",
-  "ut_99bfd40654": "unhealthy",
-  "ut_73c4d4048a": "health unsupported",
-  "ut_e18ca6b847": "rolled back",
-  "ut_0ff7a4d008": "rollback failed",
-  "ut_3410e4dc5a": "rollback skipped",
-  "ut_372675b35c": "read",
-  "ut_7df4b4478f": "write",
-  "ut_6f21f82cb2": "execute commands",
-  "ut_e02a1e3922": "Not run",
-  "ut_a1de1eee0e": "Verification",
-  "ut_34654dc2a6": "expected",
-  "ut_856f5ce828": "actual",
-  "ut_a922d1d4b3": "Task checkpoint",
-  "ut_d6fce34b07": "All changes in this task were rolled back in reverse order",
-  "ut_ad70045376": "Roll back task",
-  "ut_ffb1ba630f": "Copy on select",
-  "ut_198e76c5fd": "Verify SSH host identity",
-  "ut_d2aa650bdc": "Connection",
-  "ut_5ee845a336": "Address",
-  "ut_de79d82cab": "Jump host",
-  "ut_cdee6843e5": "Key type",
-  "ut_b1ed9d59e4": "New fingerprint",
-  "ut_d936761284": "Trusted fingerprint",
-  "ut_c0d9026d9c": "Last successful verification",
-  "ut_178f3ded5b": "Verified, replace key",
-  "ut_64bce25031": "Verified, trust host",
-  "ut_1192b52124": "Load failed",
-  "ut_caa8f8bdb0": "Preview failed",
-  "ut_c9f446bd3b": "Revoke host trust",
-  "ut_fbc5984f25": "Revoke",
-  "ut_3620af9875": "Revoke failed",
-  "ut_1d2137745e": "Select hosts to export",
-  "ut_e69c202b2c": "known_hosts generated; copy or save it",
-  "ut_7245054dcc": "Export known_hosts",
-  "ut_91f9ab2cce": "Import OpenSSH known_hosts",
-  "ut_9b9e4ff808": "Route (direct or jump[...])",
-  "ut_6bf445379e": "Preview",
-  "ut_59e1b300c6": "Import selected",
-  "ut_3f678a7009": "Saved trust",
-  "ut_0f30422e35": "Export selected",
-  "ut_2d8e0277c5": "No records",
-  "ut_c9ad63b58a": "Revoked",
-  "ut_8927b84e08": "Trusted",
-  "ut_3762d24015": "Add",
-  "ut_626db8cd02": "Existing",
-  "ut_debda28b94": "Conflict, skipped",
-  "ut_00cd1c4300": "Pesquisando na base de conhecimento: {query}",
+  "ut_f9e827c6cf": "Host de destino",
+  "ut_19d7abda14": "Máquina local",
+  "ut_ae6381f294": "Tipo de frequência",
+  "ut_dfadef72f0": "Intervalo fixo",
+  "ut_43645681ca": "Expressão cron",
+  "ut_1042ea181c": "cron (hora dia mês semana)",
+  "ut_2f948fbda4": "Exemplo: 0 3 * * * 03:00 todos os dias; */30 * * * * a cada 30 minutos",
+  "ut_4b165846be": "Intervalo (minutos)",
+  "ut_3d4898c619": "Permissão de execução",
+  "ut_3d3a22c534": "Perguntar antes de escrever (recomendado)",
+  "ut_c69a19cc73": "Execução automática",
+  "ut_d588018ed9": "Totalmente automático (alto risco)",
+  "ut_d51782befd": "Notificação de resultados",
+  "ut_48c0c25c00": "Resultados de execução push via webhook configurado",
+  "ut_a49a050621": "Atualização perdida",
+  "ut_5e965d151e": "Aplicativo Quando não está em execução e perde a execução, ele será executado uma vez após a inicialização; quando for fechado, será ignorado e deixado para trás",
+  "ut_d3ec9b4490": "Variáveis",
+  "ut_6a39e026e9": "Conexões que não foram abertas",
+  "ut_3d5864d6e9": "Conecte-se a um servidor e comece a usar",
+  "ut_309cdb5e14": "O instantâneo da tarefa expirou ou não existe",
+  "ut_1c278d9899": "A tarefa foi revertida",
+  "ut_92a2898894": "A tarefa não tem alterações que possam ser revertidas",
+  "ut_9f6f46a4a2": "Confirme para reverter a tarefa inteira",
+  "ut_238d33b8d5": "A reversão modificará o ambiente alvo e escrever registros de auditoria; os itens marcados em amarelo não têm base para reversão automática.",
+  "ut_a3428ae447": "A tarefa foi completamente revertida",
+  "ut_a8aa4581df": "Reversão concluída (há itens não recuperados)",
+  "ut_c2e28d77b0": "Itens não recuperados requerem processamento manual e o sistema não os marcará como revertidos.",
+  "ut_803cafa663": "Reconstrução completa",
+  "ut_af4b5666da": "Incremento",
+  "ut_0a87e4824a": "⚠️ Esta tarefa modificou o ambiente de destino, mas ainda não passou na evidência de verificação independente de verificação",
+  "ut_8e3172209a": "Não verificado independentemente (o modelo foi declarado)",
+  "ut_bf0e8189e4": "Não verificado: há alterações, mas nenhuma evidência de verificação",
+  "ut_bfee486cf0": "content ou content_b64 não pode estar vazio: o modo de gravação irá limpe o arquivo. Escreva várias linhas de conteúdo na mesma linha e use \\n para indicar uma quebra de linha.",
+  "ut_430546dc76": "Tempo limite de confirmação (10 minutos sem resposta), foi rejeitado automaticamente",
+  "ut_75d3f1f281": "O usuário se recusou a executar a operação",
+  "ut_a6fe70cb89": "Pré-verificação indisponível",
+  "ut_f628f3c4cc": "Pré-verificação aprovada",
+  "ut_c731f07501": "Pré-verificação falhou",
+  "ut_5738af3f81": "Alterar plano",
+  "ut_52cadc88a0": "Superfície de impacto",
+  "ut_6d7e40afc6": "Arquivo",
+  "ut_dd0a242773": "A superfície de impacto é inferência de caminho, não verificada com a imagem do host",
+  "ut_6128b8d4d7": "Alterar",
+  "ut_b97b0029ad": "(sem diferença de conteúdo)",
+  "ut_a5590b09d7": "Verificar",
+  "ut_d9a3c5a4be": "Comando de pré-verificação",
+  "ut_eb12d8ec49": "Portão de saúde",
+  "ut_2e8704d117": "Lote",
+  "ut_7964448cce": "Não executado",
+  "ut_066bbc55a3": "Verificação de integridade falhou",
+  "ut_751812a81e": "A verificação de integridade não pode ser verificada",
+  "ut_8be04c0abc": "Integridade aprovada",
+  "ut_99bfd40654": "Integridade falhou",
+  "ut_73c4d4048a": "Integridade não pode ser verificado",
+  "ut_e18ca6b847": "Revertido",
+  "ut_0ff7a4d008": "Falha na reversão",
+  "ut_3410e4dc5a": "Reversão ignorada",
+  "ut_372675b35c": "Ler",
+  "ut_7df4b4478f": "Gravar",
+  "ut_6f21f82cb2": "Executar comando",
+  "ut_e02a1e3922": "Não executado",
+  "ut_a1de1eee0e": "Verificar resultado",
+  "ut_34654dc2a6": "Esperado",
+  "ut_856f5ce828": "Real",
+  "ut_a922d1d4b3": "Instantâneo em nível de tarefa",
+  "ut_d6fce34b07": "Todas as alterações desta tarefa foram revertidas na ordem inversa",
+  "ut_ad70045376": "Reverter tarefa",
+  "ut_ffb1ba630f": "Selecione e copie",
+  "ut_198e76c5fd": "Confirmar a identidade do host SSH",
+  "ut_d2aa650bdc": "Conectar",
+  "ut_5ee845a336": "Endereço",
+  "ut_de79d82cab": "Springboard",
+  "ut_cdee6843e5": "Algoritmo",
+  "ut_b1ed9d59e4": "Nova impressão digital",
+  "ut_d936761284": "Impressão digital confiável",
+  "ut_c0d9026d9c": "Verificação recente bem-sucedida",
+  "ut_178f3ded5b": "Verifiquei, substitua a chave",
+  "ut_64bce25031": "Verifiquei, confie no host",
+  "ut_1192b52124": "Falha na leitura",
+  "ut_caa8f8bdb0": "Falha na visualização",
+  "ut_c9f446bd3b": "Revogar confiança do host",
+  "ut_fbc5984f25": "Confirmar revogar",
+  "ut_3620af9875": "Revogar falhou",
+  "ut_1d2137745e": "Por favor, selecione o host para exportar primeiro",
+  "ut_e69c202b2c": "Known_hosts gerados, podem ser copiados ou salvos",
+  "ut_7245054dcc": "exportar host_conhecidos",
+  "ut_91f9ab2cce": "importar OpenSSH conhecidos_hosts",
+  "ut_9b9e4ff808": "roteamento (direto ou salto [...])",
+  "ut_6bf445379e": "visualização",
+  "ut_59e1b300c6": "importação selecionada",
+  "ut_3f678a7009": "confianças salvas",
+  "ut_0f30422e35": "exportação selecionada",
+  "ut_2d8e0277c5": "nenhum registro ainda",
+  "ut_c9ad63b58a": "revogado",
+  "ut_8927b84e08": "confiável",
+  "ut_3762d24015": "novo",
+  "ut_626db8cd02": "já existe",
+  "ut_debda28b94": "conflito, pule",
+  "ut_00cd1c4300": "Recuperando a base de conhecimento: {query}",
   "@ut_00cd1c4300": {
     "placeholders": {
       "query": {
         "type": "Object"
       }
     }
-  }
+  },
+  "ut_0243f81aba": "A reversibilidade desta alteração não pode ser determinada e é tratada como incerta",
+  "ut_03357e9bb5": "Autenticação de chave privada",
+  "ut_03c61fc670": "(Inferir por comando, consulte os resultados reais)",
+  "ut_0ac0ccdd18": "Restaurar arquivos nativos",
+  "ut_0c0d4fc09c": "Todos os hosts",
+  "ut_0ca8a040ea": "Pesquisar comando, objeto, host, tipo",
+  "ut_0e8d43de96": "Limpar pesquisa",
+  "ut_0fbf84c06c": "Revertendo todas as alterações desta tarefa?",
+  "ut_1028803b5a": "Resumo de saída",
+  "ut_11e5b3d876": "Retornar à lista de hosts",
+  "ut_1445d92c8c": "Restauração parcial",
+  "ut_149702de53": "Springboard",
+  "ut_15708b6f88": "Esta máquina",
+  "ut_1784edda4b": "Auto-relatório",
+  "ut_1d480d2dc0": "Sair da pesquisa",
+  "ut_1eea433042": "Excluir esta memória?",
+  "ut_206bbb3c50": "Propor memória automaticamente ao final da tarefa",
+  "ut_2368886f45": "Informações",
+  "ut_24e9762911": "Descartar",
+  "ut_2549e82405": "Pode ser restaurado para um estado equivalente, mas não é garantido que seja exatamente igual ao original",
+  "ut_2609b83341": "AI Baseado em",
+  "ut_2ad57e2392": "Expirada",
+  "ut_2b6903bc42": "Inferir por comando",
+  "ut_316373b696": "Ignorado · Irreversível",
+  "ut_31dafe1b7d": "Entendi",
+  "ut_37988082a2": "Nenhum rascunho de fluxo de trabalho a ser confirmado",
+  "ut_383c7d5a53": "Salvar como fluxo de trabalho",
+  "ut_3af7a559ab": "Ferramenta MCP",
+  "ut_3fda595cd7": "Todas as",
+  "ut_43f50ba16a": "Anotação de ferramenta para confiar neste servidor",
+  "ut_465683735c": "Revisão pendente",
+  "ut_4752644764": "Localize o comando",
+  "ut_47b5212dc5": "Atual",
+  "ut_49f5131ffa": "Nenhum método de reversão automática",
+  "ut_4bdc1de53e": "Todos os tipos",
+  "ut_4e6a9b37e0": "Restauração completa",
+  "ut_4e7d4cc2c7": "Edição completa",
+  "ut_50f04c3153": "Filtrar",
+  "ut_5392c4df98": "Reverter as alterações desta tarefa na ordem inversa...",
+  "ut_54e8e5bf09": "Tente limpar o filtro ou alterar uma palavra-chave",
+  "ut_5d7b74b755": "Comando",
+  "ut_606c7ab0f3": "Limpar filtro",
+  "ut_62fb8cac19": "Memória",
+  "ut_67731b1a5a": "Registro AI",
+  "ut_691f369f14": "Apenas falha na reversão",
+  "ut_6ae8d8bf98": "Pode ser totalmente revertido",
+  "ut_701e4d4016": "Chaves são ilegais: apenas letras/números/sublinhados podem ser usados e não mais que 64 caracteres",
+  "ut_72c5dc0486": "Quer se lembrar deles?",
+  "ut_7576f6740b": "Recolher detalhes",
+  "ut_793bc91441": "Escrever após modificação",
+  "ut_7c2e7c8a01": "Concluir e salvar",
+  "ut_7e25abe54a": "Registros",
+  "ut_804ed77153": "O que este comando faz",
+  "ut_80e4761bd0": "Versão",
+  "ut_8219cc6866": "Irrecuperável",
+  "ut_83a8199dbd": "Incapaz de confirmar Sim Pode ser restaurado",
+  "ut_8700a71a5d": "Ignorar",
+  "ut_872a5c3523": "Ignorado · Modificado manualmente",
+  "ut_87e93775f7": "Pressione a instrução da ferramenta",
+  "ut_8bce764604": "Precipitação de tarefa",
+  "ut_8bd0c25635": "Expandir detalhes",
+  "ut_8c5e9ee574": "Importação",
+  "ut_967b59b3c4": "Adição manual",
+  "ut_98814f1e1a": "Nenhum rascunho de conexão pendente",
+  "ut_9bcf7d59fb": "Rascunho de conexão",
+  "ut_9c743590e8": "Este modelo pode enfraquecer a proteção de segurança",
+  "ut_9df9757a12": "A ferramenta irá gerar um backup antes da alteração, que pode ser restaurado a partir do registro de alteração",
+  "ut_9fe60d7ddd": "Grupo",
+  "ut_a251bd3baf": "Global",
+  "ut_a3c02e3f7f": "A ferramenta não gera um backup e a alteração não pode ser desfeita após a execução",
+  "ut_a6bd3d6ebd": "Aguardando o tempo limite de confirmação (10 minutos), cancelado automaticamente - pode ser reiniciado",
+  "ut_a8f379540c": "Incapaz de determinar",
+  "ut_adbd0da792": "Pode ser desfeito diretamente",
+  "ut_afbbf17292": "Aguarde sua confirmação",
+  "ut_b142eb32f7": "O host foi excluído, mas a limpeza da memória falhou, vá para \"Memória do host\" para excluir manualmente",
+  "ut_b21d7e9f2e": "Defina o nível de confiança para 1,0 após salvar e marque-o como marcado",
+  "ut_b2b917a32e": "Evidência de execução",
+  "ut_b37a04fae6": "Cancelar apenas",
+  "ut_b3e8faa268": "Ferramenta",
+  "ut_b519da1bc5": "Ainda salvar",
+  "ut_b61d15c06e": "Promovida de acordo com a especificação",
+  "ut_b6745a003e": "Incapaz de determinar",
+  "ut_b8dfb5bd12": "Rascunho do fluxo de trabalho",
+  "ut_b95822c1de": "Falha ao carregar o razão",
+  "ut_b9a7e28b89": "Falha na reversão",
+  "ut_bca8d72ae2": "Injetar orçamento (caracteres)",
+  "ut_bf12edfc5f": "Execução de IA",
+  "ut_c055c2d249": "Filtrar por tipo",
+  "ut_c25902fe17": "Não as condições são atendidas Registro",
+  "ut_c50163f584": "Não pode ser revertido",
+  "ut_c7c423bc2c": "Pode ser parcialmente restaurado",
+  "ut_c7e0758168": "Carregar mais",
+  "ut_cb4f09636d": "Editar memória",
+  "ut_cc62c5e304": "Autenticação de senha",
+  "ut_cd53fd6c84": "Não pode ser desfeito automaticamente",
+  "ut_d0bbca8f5a": "AI Não me lembrei de nada sobre esta máquina",
+  "ut_d1ede82cd0": "Objeto",
+  "ut_d34da3da0e": "Foi substituída",
+  "ut_de249e4378": "Memória do host",
+  "ut_e047c0e114": "Nativa",
+  "ut_e12fbcb33f": "Método de reversão",
+  "ut_e52642b2e7": "Expirada",
+  "ut_e6325112cb": "Reversibilidade",
+  "ut_e6cb13a94a": "Escopo do impacto",
+  "ut_e90e519444": "categorias",
+  "ut_e989a039b5": "Adicionar memória",
+  "ut_ecef62af01": "Função",
+  "ut_f09dc89264": "Não processado",
+  "ut_f1484207dd": "Por tipo",
+  "ut_f1dd46e0b6": "chaves (como método_deploy_metodo)",
+  "ut_f2a1614776": "Sessão de terminal local",
+  "ut_f386a24a8d": "Revisar",
+  "ut_f71fda5c31": "Restaurar",
+  "ut_f866bdce65": "Conteúdo",
+  "ut_f9e4b3286a": "Verifique o banco de dados local e tente novamente",
+  "ut_fbf3fd540b": "Nenhuma alteração que possa ser revertida",
+  "ut_ff573c4cdc": "Reverter na ordem inversa"
 }

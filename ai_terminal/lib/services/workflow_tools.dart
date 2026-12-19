@@ -1,8 +1,10 @@
 import 'dart:math';
 
+import '../core/command_profile.dart';
 import '../core/safety_guard.dart';
 import '../core/secret_redactor.dart';
 import '../models/agent_permission_mode.dart';
+import '../models/change_record.dart';
 import '../models/runbook.dart';
 import '../models/runbook_draft.dart';
 import '../models/runbook_schedule.dart';
@@ -691,6 +693,14 @@ class RunbookRunTool extends AgentTool {
           command: command,
           success: result.success,
           taskId: taskId,
+          // WP3/WP4 证据字段：来源固定为 runbook，目标是整条模板命令剖析出的
+          // 受影响路径；CommandResult 的 stdout/stderr/exitCode/duration 原样透传
+          source: ChangeRecordSource.runbook,
+          targets: CommandAnalyzer.analyze(command).targetPaths,
+          exitCode: result.exitCode,
+          durationMs: result.duration.inMilliseconds,
+          stdout: result.stdout,
+          stderr: result.stderr,
         );
       } catch (e) {
         agentLogger.warn('ChangeRecord',
@@ -1159,7 +1169,7 @@ class AuditQueryTool extends AgentTool {
 
     if (wantChange) {
       final records =
-          ChangeRecordsDao.getCachedByHost(hostId, limit: _kTimelineSourceLimit);
+          await ChangeRecordsDao.getByHost(hostId, limit: _kTimelineSourceLimit);
       for (final r in records) {
         if (r.timestamp.isBefore(cutoff)) continue;
         if (!matchesCommand(r.command)) continue;

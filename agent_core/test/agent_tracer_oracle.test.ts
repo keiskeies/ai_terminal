@@ -110,12 +110,23 @@ describe("r136: AgentTracer oracle", () => {
     tracer.reset();
   });
 
-  it("Dart source lines are non-empty (run-time pin)", () => {
-    // TraceEventType enum (Dart 8-21)
-    expect(DART[7].trim()).toContain("enum TraceEventType");
-    // TaskMetrics.toJson (Dart 91-110)
-    expect(DART[90].trim()).toContain("toJson");
-    // AgentTracer.startTask (Dart 269-282)
-    expect(DART[268].trim()).toContain("startTask");
+  it("Dart source declares what the port mirrors (run-time pin)", () => {
+    // Same as the logger oracle: look symbols up by name, not by line number
+    // (startTask moved 269 -> 278 on main). What the port depends on is that
+    // these three declarations still exist, in this relative order.
+    const find = (needle: string, from = 0) => {
+      const i = DART.findIndex((l, k) => k >= from && l.indexOf(needle) >= 0);
+      if (i < 0) throw new Error("Dart decl not found: " + needle);
+      return i;
+    };
+    const enumAt = find("enum TraceEventType");
+    // TaskMetrics.toJson must come after the enum and before startTask: that
+    // order is how the port file is organised, so a reordering Dart-side shows
+    // up here instead of as a silently repinned index.
+    const toJsonAt = find("Map<String, dynamic> toJson()", enumAt);
+    const startTaskAt = find("void startTask(String taskId", toJsonAt);
+    expect(DART[enumAt]).toContain("TraceEventType");
+    expect(DART[toJsonAt]).toContain("toJson");
+    expect(DART[startTaskAt]).toContain("startTask");
   });
 });

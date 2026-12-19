@@ -140,66 +140,113 @@ export class LocalFilePolicy {
     if (rawPath.trim().length === 0) {
       return new LocalPathDecision(LocalPathVerdict.notInAllowlist, "", "路径为空");
     }
+    const lexical = nodePath.normalize(this.expand(rawPath));
+    // The literal path is judged first: a blacklist or trash hit must not be
+    // escapable by renaming through a symlink (Dart 148-150).
+    const lexicalDenied = this.hardDenial(lexical);
+    if (lexicalDenied !== null) return lexicalDenied;
+
+    // Resolution failure is a refusal, never a fallback to the literal path:
+    // "I could not find out where this really points" is exactly the state in
+    // which a work -> /home/user/.ssh symlink would otherwise slip through.
+    const resolved = this.resolveNoFollow(lexical);
+    if (resolved === null) {
+      return new LocalPathDecision(LocalPathVerdict.escape, lexical,
+        "符号链接解析失败，无法验证真实路径，已拒绝访问。");
+    }
+    const canonical = nodePath.normalize(resolved);
+    // And the resolved path is judged too, so the symlink cannot stand for a
+    // sensitive target the literal path did not name (Dart 160-162).
+    const resolvedDenied = this.hardDenial(canonical);
+    if (resolvedDenied !== null) return resolvedDenied;
+
     // trustedHost implies the master switch is on: an embedder that turns it on
     // has chosen the trusted posture, so the not-enabled refusal must not fire.
     // It only skips the allowlist roots further down, never the blacklist.
     if (!this.enabled && !this.trustedHost) {
       return new LocalPathDecision(
-        LocalPathVerdict.notInAllowlist, rawPath,
-        "本地文件访问未开启。请在 设置 → Agent → 本地文件 中添加允许访问的目录。",
+        LocalPathVerdict.notInAllowlist, canonical,
+        "本地文件访问总开关已关闭，请在设置中开启并授权目录。",
       );
-    }
-
-    const absolute = this.resolveNoFollow(this.expand(rawPath));
-    const lexical = nodePath.normalize(absolute);
-
-    // 0. reserved 回收区先拒 (Dart 136-144): the delete tool writes it itself, so
-    // direct AI access would break the "deleted, but still recoverable" premise.
-    if (lexical.split(/[\\/]/).includes(LocalFilePolicy.trashDirName)) {
-      return new LocalPathDecision(
-        LocalPathVerdict.reserved, lexical,
-        LocalFilePolicy.trashDirName + " 是回收区，只能由删除工具自身写入，不能直接访问。",
-      );
-    }
-
-    // 1. blacklist outranks the allowlist - this is local_file_policy.dart:147.
-    const safety = checkPath(lexical);
-    if (safety.level === "blocked") {
-      return new LocalPathDecision(
-        LocalPathVerdict.sensitive, lexical, safety.reason ?? "敏感路径");
     }
 
     // trustedHost (Node-only) skips the allowlist step but is reached only after
-    // trash-reserved and the checkPath blacklist above, so sensitive paths never
-    // arrive here. This is the honest shape of the historical "host trusted" posture:
-    // every path is authorised except the ones the blacklist refuses.
+    // both hardDenial calls above, so sensitive paths never arrive here. This is
+    // the honest shape of the historical "host trusted" posture: every path is
+    // authorised except the ones the blacklist refuses.
     if (this.trustedHost) {
-      return new LocalPathDecision(LocalPathVerdict.allowed, lexical);
+      return new LocalPathDecision(LocalPathVerdict.allowed, canonical);
     }
 
-    // 2. allowlist roots (Dart 153-175)
-    const roots = [...this.allowedDirs, ...extraRoots]
-      .filter((r) => r.trim().length > 0)
-      .map((r) => this.normalizeForCompare(this.resolveNoFollow(this.expand(r))));
-    if (roots.length === 0) {
-      return new LocalPathDecision(
-        LocalPathVerdict.notInAllowlist, lexical, "尚未配置任何允许访问的目录。");
+    // allowlist roots (Dart 172-197)
+    const roots: string[] = [];
+    for (const root of [...this.allowedDirs, ...extraRoots]) {
+      if (root.trim().length === 0) continue;
+      const normalizedRoot = this.resolveNoFollow(this.expand(root));
+      if (normalizedRoot === null) {
+        return new LocalPathDecision(LocalPathVerdict.escape, canonical,
+          "授权目录符号链接解析失败，已拒绝访问。");
+      }
+      roots.push(this.normalizeForCompare(normalizedRoot));
     }
-    const probe = this.normalizeForCompare(lexical);
+    if (roots.length === 0) {
+      return new LocalPathDecision(LocalPathVerdict.notInAllowlist, canonical,
+        "尚未配置任何允许访问的目录，请先在设置中添加授权目录。");
+    }
+    const probe = this.normalizeForCompare(canonical);
     for (const root of roots) {
       if (this.isWithin(probe, root)) {
-        return new LocalPathDecision(LocalPathVerdict.allowed, lexical);
+        return new LocalPathDecision(LocalPathVerdict.allowed, canonical);
       }
     }
     return new LocalPathDecision(
-      LocalPathVerdict.notInAllowlist, lexical,
+      LocalPathVerdict.notInAllowlist, canonical,
       "路径不在授权目录内。当前授权: " + this.allowedDirs.join(", "),
     );
+  }
+
+  // Re-resolves the raw path immediately before I/O and confirms it still points
+  // at the object this decision authorised, catching a link-swap performed
+  // after the check. A platform-level TOCTOU window remains between this last
+  // check and the open, so callers should still prefer writing through an
+  // already-open handle (Dart 205-227).
+  verify(rawPath: string, expectedResolved: string, extraRoots: string[] = []): LocalPathDecision {
+    const current = this.decide(rawPath, extraRoots);
+    // A sensitive or reserved hard denial outranks "the path changed": reporting
+    // the change would mask the more important signal.
+    if (current.verdict === LocalPathVerdict.sensitive ||
+        current.verdict === LocalPathVerdict.reserved) {
+      return current;
+    }
+    // A swapped-away target must read as escape, not notInAllowlist: the latter
+    // loses the "the authorised object itself was replaced" signal.
+    if (this.normalizeForCompare(current.resolved) !== this.normalizeForCompare(expectedResolved)) {
+      return new LocalPathDecision(LocalPathVerdict.escape, current.resolved,
+        "路径在校验后发生变化，已拒绝访问。");
+    }
+    return current;
   }
 
   get roots(): string[] { return this.allowedDirs; }
 
   // ---- internals, mirroring the Dart private helpers 1:1 ----
+
+  // The two checks no mode may skip: the reserved trash directory and the
+  // sensitive-path blacklist. Runs against the lexical AND the resolved path.
+  private hardDenial(path: string): LocalPathDecision | null {
+    if (path.split(/[\\/]/).includes(LocalFilePolicy.trashDirName)) {
+      return new LocalPathDecision(
+        LocalPathVerdict.reserved, path,
+        LocalFilePolicy.trashDirName + " 是回收区，只能由删除工具自身写入，不能直接访问。",
+      );
+    }
+    const safety = checkPath(path);
+    if (safety.level === "blocked") {
+      return new LocalPathDecision(
+        LocalPathVerdict.sensitive, path, safety.reason ?? "敏感路径");
+    }
+    return null;
+  }
 
   private expand(path: string): string {
     let s = path.trim();
@@ -232,40 +279,57 @@ export class LocalFilePolicy {
   }
 
   // Resolve symlinks against the deepest EXISTING ancestor, then re-attach the
-  // missing tail (Dart 214-247). A dangling link counts as existing, otherwise the
-  // walk runs to the root and the guard stops working. Resolution failures fall back
-  // to the literal path, never to "allow" - the literal still faces both gates.
-  private resolveNoFollow(absolute: string): string {
-    const normalized = nodePath.normalize(absolute);
-    const missing: string[] = [];
-    let cursor = normalized;
-
-    while (!LocalFilePolicy.exists(cursor)) {
-      const parent = nodePath.dirname(cursor);
-      if (parent === cursor) break;
-      missing.unshift(nodePath.basename(cursor));
-      cursor = parent;
-    }
-
-    let real = cursor;
+  // missing tail (Dart 286-331). A dangling link counts as existing for the walk,
+  // but resolving it throws, and ANY resolution failure returns null so the caller
+  // refuses: falling back to the literal path is what a `work -> /etc` symlink
+  // would be judged against, and the guard would stop working.
+  // Returns null for "cannot tell where this points", never a guess.
+  private resolveNoFollow(absolute: string): string | null {
     try {
-      real = realpathSync(cursor);
-    } catch {
-      // keep the literal cursor as the real path
-    }
+      let normalized = nodePath.normalize(absolute);
+      // POSIX treats a leading // as implementation-defined and it can slip past
+      // the string-prefix compare, so collapse it. A Windows UNC root must stay.
+      if (process.platform !== "win32") {
+        normalized = normalized.replace(new RegExp("^/+"), "/");
+      }
+      if (normalized.length === 0) return null;
 
-    if (missing.length === 0) return nodePath.normalize(real);
-    return nodePath.normalize(nodePath.join(real, ...missing));
+      const missing: string[] = [];
+      let cursor = normalized;
+      let kind = LocalFilePolicy.entityType(cursor);
+      while (kind === "missing") {
+        const parent = nodePath.dirname(cursor);
+        if (parent === cursor) return null;
+        missing.unshift(nodePath.basename(cursor));
+        cursor = parent;
+        kind = LocalFilePolicy.entityType(cursor);
+      }
+
+      // link / file / directory all resolve through realpathSync; a dangling link
+      // throws here, which the catch turns into a refusal, exactly as Dart does.
+      if (kind !== "link" && kind !== "file" && kind !== "directory") return null;
+      const real = realpathSync(cursor);
+      if (missing.length === 0) return nodePath.normalize(real);
+      return nodePath.normalize(nodePath.join(real, ...missing));
+    } catch {
+      // permission, dangling link, unsupported platform: fail closed.
+      return null;
+    }
   }
 
-  private static exists(path: string): boolean {
+  // Dart FileSystemEntity.typeSync(path, followLinks: false), reduced to what the
+  // walk branches on. lstat does not follow the final link, so a dangling link
+  // reports as "link" and is refused when it is resolved. "other" (fifo, socket)
+  // is Dart's default arm: the walk stops, the switch returns null.
+  private static entityType(path: string): "link" | "file" | "directory" | "other" | "missing" {
     try {
-      // lstatSync does not follow the final link, so a dangling link still counts
-      // (Dart checks File/Directory/Link separately for exactly this reason).
-      lstatSync(path);
-      return true;
+      const st = lstatSync(path);
+      if (st.isSymbolicLink()) return "link";
+      if (st.isFile()) return "file";
+      if (st.isDirectory()) return "directory";
+      return "other";
     } catch {
-      return false;
+      return "missing";
     }
   }
 }

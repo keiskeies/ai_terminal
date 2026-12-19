@@ -36,4 +36,13 @@ export class ExitMarkerScanner {
     if (found) agentLogger.debug("ExitMarkerScanner", "marker seen");
     return found;
   }
+
+  // The buffer tail stops exactly on marker+digits (nothing arrived after it).
+  // Dart's static matchesAtEnd, used by the onDone / disconnect fallback: when
+  // the channel closes right after the marker printed, donePattern never gets
+  // its boundary character, and treating that as "not finished" would report a
+  // cleanly finished command as a dropped connection.
+  static matchesAtEnd(bufferTail: string, marker: string): boolean {
+    return new RegExp(escapeRegExp(marker) + "\\d+$").test(bufferTail);
+  }
 }

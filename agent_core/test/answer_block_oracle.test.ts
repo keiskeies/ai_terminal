@@ -1,8 +1,11 @@
 // Round 130: oracle replay of src/utils/answer_block.ts - the 1:1 port of the two
-// extractor helpers of ai_terminal/lib/services/agent_engine.dart - 2103-2124 (the
-// two RegExp constants, the clip helper and _firstColonIndex), 2126-2153
-// parseAnswerBlock and 2159-2198 parseReportSections - replayed against the six
-// E2E cases of ai_terminal/test/react_parse_e2e_test.dart (group 302-418).
+// extractor helpers, replayed against the six E2E cases of
+// ai_terminal/test/react_parse_e2e_test.dart.
+//
+// The pinned Dart home moved: main's architecture cleanup lifted these helpers out
+// of agent_engine.dart into the lib/services/react_parser.dart leaf, and the clip
+// marker became UiText.t(zh, en). This test reads the leaf, and the marker pin
+// takes the zh argument, which is what the port emits.
 //
 // No Dart SDK runs here: every INPUT and every EXPECTATION below is lifted out of
 // the Dart sources at run time, so a Dart-side edit surfaces as a changed needle or
@@ -10,9 +13,9 @@
 // for the same reason - the CJK stays in the oracle.
 //
 // No sanctioned skip any more: the OperationReport.extractConclusion expectation of
-// E2E-15 (oracle 403-406) is replayed against src/utils/operation_report.ts, the D3
-// model of docs/agent-core-migration-design.md, ported in round 131. All 22
-// expectations of the six cases are asserted now.
+// E2E-15 is replayed against src/utils/operation_report.ts, the D3 model of
+// docs/agent-core-migration-design.md, ported in round 131. All 22 expectations of
+// the six cases are asserted now.
 import {describe, it, expect} from "vitest";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
@@ -35,9 +38,12 @@ const dartLines = (rel: string): string[] =>
   readFileSync(HERE + rel, "utf-8").replace(/\r\n/g, NL).split(NL);
 
 const ORACLE = dartLines("../../ai_terminal/test/react_parse_e2e_test.dart");
-const ENGINE_DART = dartLines("../../ai_terminal/lib/services/agent_engine.dart");
+// The extractor helpers live in the react_parser.dart leaf since main's
+// architecture cleanup, which moved them out of the engine god-file.
+// agent_engine.dart only calls ReActParser.* now, so the leaf is the oracle.
+const ENGINE_DART = dartLines("../../ai_terminal/lib/services/react_parser.dart");
 
-// ---- the oracle group (react_parse_e2e_test.dart 302-418) -------------------
+// ---- the oracle group (react_parse_e2e_test.dart, the answer-block group) ---
 function groupRange(): {from: number; to: number} {
   const from = ORACLE.findIndex((l) => l.indexOf("test('E2E-8") >= 0) - 1;
   if (from < 1 || ORACLE[from].indexOf("group(") < 0) throw new Error("oracle group anchor missing");
@@ -121,18 +127,20 @@ function dartMaxAnswerChars(): number {
   return Number(m[1]);
 }
 
-// Dart 2112-2115: the clip keeps the HEAD and appends one marker literal.
+// The clip (react_parser.dart _clipAnswerText) keeps the HEAD and appends the zh
+// branch of a UiText.t pair - the port emits that zh literal directly, so the pin
+// extracts the pair's first argument instead of a bare tail literal.
 function dartClipMarker(): string {
   const i = ENGINE_DART.findIndex((l) => l.indexOf("String _clipAnswerText(") >= 0);
   if (i < 0) throw new Error("Dart _clipAnswerText not found");
   const seg = ENGINE_DART.slice(i, i + 6).join(NL);
-  const anchor = "text.substring(0, _maxAnswerChars)}";
+  const anchor = "text.substring(0, _maxAnswerChars)}" + BSN + BSN + "${UiText.t('";
   const at = seg.indexOf(anchor);
-  if (at < 0) throw new Error("Dart clip interpolation not found");
+  if (at < 0) throw new Error("Dart clip UiText.t head not found");
   const rest = seg.slice(at + anchor.length);
-  const end = rest.indexOf("';");
-  if (end < 0) throw new Error("Dart clip literal not closed");
-  return rest.slice(0, end).split(BSN).join(NL);
+  const end = rest.indexOf("', '"); // the zh/en separator of the UiText pair
+  if (end < 0) throw new Error("Dart clip marker is not a UiText pair");
+  return NL + NL + rest.slice(0, end);
 }
 
 // Dart 2127-2131: the two accepted forms of the answer label.
@@ -212,16 +220,23 @@ function replay(tag: string): void {
 }
 
 describe("answer-block extractors vs the Dart oracle", () => {
-  it("oracle group intact: 302-418, six cases, 22 expectations", () => {
-    expect(GROUP.from + 1).toBe(302);
-    expect(GROUP.to + 1).toBe(418);
+  it("oracle group intact: six replayed cases, 22 expectations", () => {
+    // Group bounds are found at run time (anchor: the group( line before
+    // test('E2E-8')); 302/418 are no longer pinned because main folded ten
+    // heredoc tool-action cases into this same group (it now ends at 628).
+    // The port replays only the six answer-block cases, so the counts are
+    // taken over exactly those six - 22 expects, one OperationReport and one
+    // ReActStreamParser call, unchanged from before the merge. A renamed or
+    // moved case makes caseLines throw, which is a hard parse error, not a skip.
+    const replayed = ["8", "9", "10", "11", "12", "15"];
     const ids = ORACLE.slice(GROUP.from, GROUP.to + 1)
       .filter((l) => l.indexOf("test('E2E-") >= 0)
       .map((l) => String(/E2E-(\d+)/.exec(l)?.[1]));
-    expect(ids).toEqual(["8", "9", "10", "11", "12", "15"]);
-    expect((GROUP_TEXT.match(/expect\(/g) || []).length).toBe(22);
-    expect((GROUP_TEXT.match(/OperationReport\./g) || []).length).toBe(1);
-    expect((GROUP_TEXT.match(/ReActStreamParser\./g) || []).length).toBe(1);
+    expect(ids.slice(0, 6)).toEqual(replayed);
+    const text = replayed.map((t) => caseLines(t).join(NL)).join(NL);
+    expect((text.match(/expect\(/g) || []).length).toBe(22);
+    expect((text.match(/OperationReport\./g) || []).length).toBe(1);
+    expect((text.match(/ReActStreamParser\./g) || []).length).toBe(1);
   });
 
   it("pattern sources are byte-identical to the Dart RegExp literals", () => {

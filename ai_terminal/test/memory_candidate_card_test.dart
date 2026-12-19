@@ -72,7 +72,6 @@ Future<Database> _useRealSchema() async {
   await HostsDao.loadCache();
   await HostMemoriesDao.loadCache();
   await HostDraftsDao.loadCache();
-  await ChangeRecordsDao.loadCache();
   await AuditLogsDao.loadCache();
   return db;
 }

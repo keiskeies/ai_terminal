@@ -10,6 +10,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:ai_terminal/core/db_init.dart';
+import 'package:ai_terminal/models/change_record.dart';
 import 'package:ai_terminal/services/agent_host_registry.dart';
 import 'package:ai_terminal/services/command_executor.dart';
 import 'package:ai_terminal/services/daos.dart';
@@ -78,11 +81,30 @@ class _Registry extends AgentHostRegistry {
   CommandExecutor? getExecutor(String hostId) => executors[hostId];
 }
 
-List<dynamic> _recordsFor(String prefix) =>
-    ChangeRecordsDao.cachedAll.where((r) => r.hostId.startsWith(prefix)).toList();
+/// 台账已不再有全量内存缓存，只能从库里读回（每条测试用唯一前缀隔离）。
+Future<List<ChangeRecord>> _recordsFor(String prefix) async {
+  final all = await ChangeRecordsDao.getAll();
+  return all.where((r) => r.hostId.startsWith(prefix)).toList();
+}
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
   const cmd = 'systemctl restart nginx';
+
+  // MultiHostExecutor 经 ChangeRecordService.record 直接落库（写失败会 warn 后
+  // 忽略），因此必须注入真实内存库 + 生产 schema，否则台账为空。
+  late Database db;
+  setUpAll(() async {
+    db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+        options: OpenDatabaseOptions(singleInstance: false));
+    await DbInit.createSchemaForTesting(db);
+    ChangeRecordsDao.databaseOverride = db;
+  });
+  tearDownAll(() async {
+    ChangeRecordsDao.databaseOverride = null;
+    await db.close();
+  });
 
   test('批量执行后每台产生一条台账', () async {
     const p = 'batchtest_1_';
@@ -93,7 +115,7 @@ void main() {
 
     await ex.executeBatch(['${p}h1', '${p}h2'], cmd);
 
-    final mine = _recordsFor(p);
+    final mine = await _recordsFor(p);
     expect(mine.length, 2, reason: '应在两台主机上各记一条');
     expect(mine.map((r) => r.hostId).toSet(), {'${p}h1', '${p}h2'});
     for (final r in mine) {
@@ -109,7 +131,7 @@ void main() {
 
     await ex.executeBatch(['${p}h1'], 'rm -rf /');
 
-    expect(_recordsFor(p), isEmpty, reason: '被拦截的命令不该进台账');
+    expect(await _recordsFor(p), isEmpty, reason: '被拦截的命令不该进台账');
   });
 
   test('只读命令不进台账', () async {
@@ -121,7 +143,7 @@ void main() {
 
     await ex.executeBatch(['${p}h1', '${p}h2'], 'ls -la');
 
-    expect(_recordsFor(p), isEmpty, reason: '只读命令走并行路径，不记账');
+    expect(await _recordsFor(p), isEmpty, reason: '只读命令走并行路径，不记账');
   });
 
   test('stopOnFailure 停止后的主机不记账', () async {
@@ -137,7 +159,7 @@ void main() {
       stopOnFailure: true,
     );
 
-    final mine = _recordsFor(p);
+    final mine = await _recordsFor(p);
     expect(mine.length, 1, reason: '只记真正执行过的 h1');
     expect(mine.first.hostId, '${p}h1');
   });
@@ -148,7 +170,7 @@ void main() {
 
     await ex.executeBatch(['${p}h1'], cmd);
 
-    expect(_recordsFor(p), isEmpty, reason: '未连接的主机没有产生任何变更');
+    expect(await _recordsFor(p), isEmpty, reason: '未连接的主机没有产生任何变更');
   });
 
   test('失败的执行也记账（用户需要知道哪台失败了）', () async {
@@ -159,7 +181,7 @@ void main() {
 
     await ex.executeBatch(['${p}h1'], cmd);
 
-    final mine = _recordsFor(p);
+    final mine = await _recordsFor(p);
     expect(mine.length, 1);
     expect(mine.first.success, isFalse);
   });
@@ -174,7 +196,7 @@ void main() {
 
     await ex.executeBatch(['${p}h1', '${p}h2'], cmd);
 
-    final mine = _recordsFor(p);
+    final mine = await _recordsFor(p);
     expect(mine.length, 2);
     for (final r in mine) {
       expect(r.conversationId, 'task-abc',
@@ -188,7 +210,7 @@ void main() {
 
     await ex.executeBatch(['${p}h1'], cmd);
 
-    final mine = _recordsFor(p);
+    final mine = await _recordsFor(p);
     expect(mine.length, 1);
     expect(mine.first.conversationId, isNull);
   });

@@ -11,6 +11,12 @@ const NL = String.fromCharCode(10);
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const srcOf = (rel: string): string => readFileSync(HERE + rel, "utf-8").replace(/\r\n/g, NL);
 const DART = srcOf("../../ai_terminal/lib/services/agent_engine.dart");
+// The switch notice is no longer a literal in agent_engine.dart: main wrapped it
+// behind L10n key ut_fa2224f3f9, so the zh bytes now live in the checked-in
+// app_zh.arb (the generated app_localizations*.dart are gitignored build output).
+// app_zh.arb is the source of truth the ARB->getter pipeline reads, so the
+// byte-faithfulness check points here and the engine keeps a call-site guard.
+const ARB_ZH = srcOf("../../ai_terminal/lib/l10n/app_zh.arb");
 const ENGINE = srcOf("../src/react/engine.ts");
 
 // The Node port stores CJK as \uXXXX escape SEQUENCES (two source bytes per
@@ -87,8 +93,13 @@ describe("r206 oracle: LLM retry + fallback (Dart agent_engine.dart 1605-1715)",
     orderedPresence(ENG, SWITCH_LOG);
   });
 
-  it("CJK byte-faithfulness: UI switch notice segments (Dart 1705-1706)", () => {
-    orderedPresence(DART, SWITCH_INFO);
+  it("CJK byte-faithfulness: UI switch notice segments (ARB ut_fa2224f3f9)", () => {
+    // The notice's Dart home moved out of agent_engine.dart into L10n: the
+    // engine now calls L10n.str.ut_fa2224f3f9(...) and the zh text lives in
+    // app_zh.arb. Byte-faithfulness reads the ARB; the engine keeps a
+    // call-site guard, so dropping the call still goes red.
+    orderedPresence(ARB_ZH, SWITCH_INFO);
+    expect(DART).toContain("ut_fa2224f3f9(");
     orderedPresence(ENG, SWITCH_INFO);
   });
 

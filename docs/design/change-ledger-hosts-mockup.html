@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>变更台账 · 主机总览样式稿</title>
+<style>
+  :root {
+    --bg: #090C0C;
+    --card: #131616;
+    --elevated: #1C2020;
+    --border: rgba(255,255,255,.12);
+    --hairline: rgba(255,255,255,.07);
+    --text-main: #F1F3F1;
+    --text-body: #B8BEBA;
+    --text-sub: #858D88;
+    --text-muted: #7A827C;
+    --brand: #45C8C3;
+    --ok: #6FD39A;
+    --warn: #F09A5C;
+    --error: #F07C86;
+    --gold: #E0AF63;
+    --r-card: 10px;
+    --r-small: 8px;
+    --r-xs: 5px;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 24px 64px;
+    background: #050707;
+    color: var(--text-body);
+    font: 13px/1.45 "Microsoft YaHei UI", "Segoe UI", "PingFang SC", sans-serif;
+  }
+  .doc-head { max-width: 980px; margin: 0 auto 28px; }
+  .doc-head h1 { margin: 0 0 6px; font-size: 20px; color: var(--text-main); font-weight: 600; }
+  .doc-head p { margin: 0; color: var(--text-sub); font-size: 12px; }
+  .tokens { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .token {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px;
+    border: 1px solid var(--hairline); border-radius: 999px;
+    font-size: 11px; color: var(--text-sub); font-family: var(--mono);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  .screen {
+    max-width: 980px; margin: 0 auto 44px;
+    border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    background: var(--bg);
+    box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  }
+  .screen-label {
+    max-width: 980px; margin: 0 auto 10px;
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  .screen-label b { color: var(--text-main); font-size: 14px; }
+  .screen-label span { color: var(--text-muted); font-size: 11px; }
+
+  .appbar {
+    height: 48px; padding: 0 12px 0 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border-bottom: 1px solid var(--hairline);
+  }
+  .appbar .title { color: var(--text-main); font-size: 16px; font-weight: 500; }
+  .appbar .title small {
+    display: block; font-size: 10px; color: var(--text-muted); font-weight: 400;
+    margin-top: 1px;
+  }
+  .appbar .actions { display: flex; align-items: center; gap: 12px; }
+  .iconbtn {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--text-sub);
+  }
+  .iconbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .body { padding: 0; }
+
+  /* 保留期导出提示条 */
+  .notice {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 16px; background: rgba(69,200,195,.06);
+    border-bottom: 1px solid var(--hairline);
+    color: var(--text-sub); font-size: 11px;
+  }
+  .notice svg { width: 14px; height: 14px; color: var(--brand); flex: 0 0 auto; }
+  .notice .grow { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .notice .path { font-family: var(--mono); color: var(--text-muted); }
+  .notice .close { color: var(--text-muted); display: inline-flex; padding: 2px; }
+  .notice .close svg { width: 14px; height: 14px; color: var(--text-muted); }
+
+  /* 筛选条件行 */
+  .filterbar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 6px 16px; border-bottom: 1px solid var(--hairline);
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 4px 2px 8px; border-radius: 999px;
+    background: rgba(69,200,195,.10); border: 1px solid rgba(69,200,195,.25);
+    color: var(--brand); font-size: 11px; font-weight: 500;
+  }
+  .chip .x { font-size: 10px; color: var(--brand); padding: 0 3px; }
+  .clear { margin-left: 2px; color: var(--text-sub); font-size: 11px; }
+
+  .content { padding: 16px; max-width: 960px; margin: 0 auto; }
+  .summary-row {
+    display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .summary-row b { color: var(--text-body); font-weight: 600; }
+  .summary-row span { color: var(--text-muted); }
+
+  /* 主机卡片 */
+  .host-card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px; margin-bottom: 8px;
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card);
+  }
+  .host-icon {
+    width: 40px; height: 40px; border-radius: var(--r-small); flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(69,200,195,.10); color: var(--brand);
+  }
+  .host-icon svg { width: 20px; height: 20px; }
+  .host-card.alert .host-icon { background: rgba(240,124,134,.10); color: var(--error); }
+  .host-main { flex: 1 1 auto; min-width: 0; }
+  .host-title { display: flex; align-items: baseline; gap: 6px; }
+  .host-name { color: var(--text-main); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .host-id { font-family: var(--mono); font-size: 11px; color: var(--text-muted); flex: 0 0 auto; }
+  .host-sub { margin-top: 2px; font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+  .host-meta { margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .host-last { font-size: 11px; color: var(--text-muted); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 1px 5px; border-radius: var(--r-xs);
+    font-size: 11px; font-weight: 500;
+  }
+  .badge svg { width: 10px; height: 10px; }
+  .badge.error { background: rgba(240,124,134,.10); color: var(--error); }
+  .badge.warn { background: rgba(240,154,92,.10); color: var(--warn); }
+  .badge.ok { background: rgba(111,211,154,.10); color: var(--ok); }
+  .badge.neutral { background: rgba(255,255,255,.06); color: var(--text-sub); }
+  .host-count { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
+  .host-count .num { font-family: var(--mono); font-size: 16px; font-weight: 600; color: var(--text-main); }
+  .host-count .chev { color: var(--text-muted); display: inline-flex; }
+  .host-count .chev svg { width: 16px; height: 16px; }
+  .host-count .unit { display: block; font-size: 11px; color: var(--text-muted); text-align: right; }
+  .host-right { display: flex; flex-direction: column; align-items: flex-end; }
+
+  /* 单主机明细 */
+  .crumb-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .crumb { display: inline-flex; align-items: center; gap: 4px; color: var(--brand); font-size: 12px; font-weight: 500; }
+  .crumb svg { width: 14px; height: 14px; }
+  .crumb-total { font-size: 11px; color: var(--text-muted); }
+
+  .task-head { display: flex; align-items: center; gap: 6px; padding: 6px 2px; }
+  .task-head .star { color: var(--brand); font-size: 11px; }
+  .task-head .label { color: var(--brand); font-size: 11px; font-weight: 600; font-family: var(--mono); }
+  .task-head .line { flex: 1 1 auto; height: 1px; background: var(--hairline); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card);
+    padding: 12px; margin-bottom: 8px;
+  }
+  .card-head { display: flex; align-items: center; gap: 6px; }
+  .type-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px; border-radius: var(--r-xs);
+    font-size: 11px; font-weight: 600;
+  }
+  .type-tag svg { width: 12px; height: 12px; }
+  .type-tag.warn { background: rgba(240,154,92,.10); border: 1px solid rgba(240,154,92,.20); color: var(--warn); }
+  .type-tag.ok { background: rgba(111,211,154,.10); border: 1px solid rgba(111,211,154,.20); color: var(--ok); }
+  .status-badge { padding: 1px 6px; border-radius: var(--r-xs); font-size: 11px; font-weight: 500; }
+  .status-badge.error { background: rgba(240,124,134,.10); color: var(--error); }
+  .status-badge.warn { background: rgba(240,154,92,.10); color: var(--warn); }
+  .head-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .time { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+  .result-tag { padding: 1px 6px; border-radius: var(--r-xs); font-size: 11px; font-weight: 500; }
+  .result-tag.ok { background: rgba(111,211,154,.10); color: var(--ok); }
+  .cmd {
+    margin-top: 6px; padding: 8px; border-radius: var(--r-xs);
+    background: var(--bg); color: var(--ok);
+    font-family: var(--mono); font-size: 12px; line-height: 1.4;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .toggle { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; color: var(--text-sub); font-size: 11px; font-weight: 500; }
+  .card-foot { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .card-foot .host { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: 11px; flex: 1 1 auto; }
+  .card-foot .host svg { width: 10px; height: 10px; }
+  .action { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 4px 8px; }
+  .action.warn { color: var(--warn); }
+  .action.danger { color: var(--error); }
+  .action svg { width: 13px; height: 13px; }
+
+  .fail-line {
+    margin-top: 4px; font-size: 11px; color: var(--error); line-height: 1.35;
+  }
+
+  .loadmore { padding: 4px 0 8px; text-align: center; }
+  .loadmore .count { font-size: 11px; color: var(--text-muted); }
+  .loadmore .btn {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
+    padding: 7px 16px; border-radius: var(--r-small);
+    border: 1px solid var(--border); color: var(--brand); font-size: 12px;
+  }
+  .loadmore .btn svg { width: 16px; height: 16px; }
+
+  .ann {
+    max-width: 980px; margin: -28px auto 44px; padding: 0 4px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  }
+  .ann div {
+    border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 12px;
+    font-size: 11px; color: var(--text-sub); background: rgba(255,255,255,.015);
+  }
+  .ann b { display: block; color: var(--text-body); margin-bottom: 3px; font-size: 11px; }
+  .ann code { font-family: var(--mono); color: var(--brand); font-size: 10.5px; }
+</style>
+</head>
+<body>
+
+<div class="doc-head">
+  <h1>变更台账 · 主机总览与明细 · 样式稿</h1>
+  <p>全主机进入时先按服务器聚合（主机目录），点主机卡片进入该主机时间线；搜索 / 类型 / 回滚筛选在整个两层视图里保持同一套条件。</p>
+  <div class="tokens">
+    <span class="token"><i class="dot" style="background:#45C8C3"></i>brand #45C8C3</span>
+    <span class="token"><i class="dot" style="background:#6FD39A"></i>ok #6FD39A</span>
+    <span class="token"><i class="dot" style="background:#F09A5C"></i>warn #F09A5C</span>
+    <span class="token"><i class="dot" style="background:#F07C86"></i>error #F07C86</span>
+    <span class="token"><i class="dot" style="background:#131616; border:1px solid rgba(255,255,255,.25)"></i>card #131616</span>
+    <span class="token"><i class="dot" style="background:#090C0C; border:1px solid rgba(255,255,255,.25)"></i>bg #090C0C</span>
+  </div>
+</div>
+
+<!-- ══════════════ 一、全主机总览 ══════════════ -->
+<div class="screen-label"><b>一、全主机总览（hostId == null）</b><span>主机聚合目录 · 按最近变更倒序</span></div>
+<div class="screen">
+  <div class="appbar">
+    <div class="title">全部变更记录</div>
+    <div class="actions">
+      <span class="iconbtn"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+      <span class="iconbtn"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span>
+    </div>
+  </div>
+  <div class="body">
+    <div class="notice">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16v4H4zM6 11v8h12v-8M10 15h4"/></svg>
+      <span class="grow">超出保留期（90 天）的旧台账已导出到 <span class="path">~/.ai_terminal/change-export</span></span>
+      <span class="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+    </div>
+    <div class="filterbar">
+      <span class="chip">仅可撤销 <span class="x">✕</span></span>
+      <span class="chip">类型：服务操作 <span class="x">✕</span></span>
+      <span class="clear">清除筛选</span>
+    </div>
+    <div class="content">
+      <div class="summary-row"><b>3 台主机</b><span> · 共 482 条记录</span></div>
+
+      <!-- 有回滚失败 -->
+      <div class="host-card alert">
+        <div class="host-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg></div>
+        <div class="host-main">
+          <div class="host-title"><span class="host-name">web-01 生产网关</span><span class="host-id">web-01</span></div>
+          <div class="host-sub">deploy@10.0.0.11</div>
+          <div class="host-meta">
+            <span class="host-last">最近变更 12/19 10:03</span>
+            <span class="badge error"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>回滚失败 1</span>
+            <span class="badge warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>可撤销 8</span>
+          </div>
+        </div>
+        <div class="host-right">
+          <div class="host-count"><span class="num">128</span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span></div>
+          <span class="unit">条记录</span>
+        </div>
+      </div>
+
+      <!-- 正常 -->
+      <div class="host-card">
+        <div class="host-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg></div>
+        <div class="host-main">
+          <div class="host-title"><span class="host-name">db-01 数据库主库</span><span class="host-id">db-01</span></div>
+          <div class="host-sub">dba@10.0.0.21</div>
+          <div class="host-meta">
+            <span class="host-last">最近变更 12/19 09:41</span>
+            <span class="badge warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>可撤销 3</span>
+          </div>
+        </div>
+        <div class="host-right">
+          <div class="host-count"><span class="num">276</span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span></div>
+          <span class="unit">条记录</span>
+        </div>
+      </div>
+
+      <!-- 无统计标签 / 仅 hostId（配置已删） -->
+      <div class="host-card">
+        <div class="host-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg></div>
+        <div class="host-main">
+          <div class="host-title"><span class="host-name">legacy-03</span></div>
+          <div class="host-sub">legacy-03</div>
+          <div class="host-meta">
+            <span class="host-last">最近变更 11/02 18:20</span>
+          </div>
+        </div>
+        <div class="host-right">
+          <div class="host-count"><span class="num">78</span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span></div>
+          <span class="unit">条记录</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ann">
+  <div><b>1. 先选服务器，不再混在一起</b>主机卡片展示显示名 + hostId、连接副行（user@host）、最近变更时间、记录数（千分位）。点击进入单主机明细，筛选条件随行。</div>
+  <div><b>2. 需要你注意的状态前置</b>有回滚失败的主机：左侧图标底色转 error，卡片上出现「回滚失败 N」徽标；有可撤销变更显示「可撤销 M」。无异常则只留品牌青底色。</div>
+  <div><b>3. 卡片态 / 空态</b>无记录或筛选后无主机：沿用「没有符合条件的记录」空态；查询失败给出错误态 + 重试。</div>
+</div>
+
+<!-- ══════════════ 二、单主机明细 ══════════════ -->
+<div class="screen-label"><b>二、单主机明细（hostId != null）</b><span>点击主机卡片进入 · 时间线卡片 + 任务分组 + 加载更多</span></div>
+<div class="screen">
+  <div class="appbar">
+    <div class="title">web-01 生产网关</div>
+    <div class="actions">
+      <span class="iconbtn"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+      <span class="iconbtn"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span>
+    </div>
+  </div>
+  <div class="body">
+    <div class="filterbar">
+      <span class="chip">主机：web-01 生产网关 <span class="x">✕</span></span>
+      <span class="chip">仅可撤销 <span class="x">✕</span></span>
+      <span class="clear">清除筛选</span>
+    </div>
+    <div class="content">
+      <div class="crumb-row">
+        <span class="crumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>全部主机</span>
+        <span class="crumb-total">共 128 条</span>
+      </div>
+
+      <div class="task-head">
+        <span class="star">✦</span><span class="label">任务 · 8f3c2a1b</span><span class="line"></span>
+      </div>
+
+      <!-- 回滚失败卡 -->
+      <div class="card">
+        <div class="card-head">
+          <span class="type-tag warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>启动服务</span>
+          <span class="status-badge error">回滚失败</span>
+          <span class="head-right">
+            <span class="time">12/19 10:03:12</span>
+            <span class="result-tag ok">成功</span>
+          </span>
+        </div>
+        <div class="cmd">sudo systemctl restart nginx</div>
+        <span class="toggle">▾ 展开详情</span>
+        <div class="card-foot">
+          <span class="host"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>web-01 生产网关</span>
+          <span class="action warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>撤销</span>
+        </div>
+        <div class="fail-line">上次回滚失败：sudo: a terminal is required to read the password</div>
+      </div>
+
+      <!-- 展开态卡片 -->
+      <div class="card">
+        <div class="card-head">
+          <span class="type-tag ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>安装软件</span>
+          <span class="status-badge warn">已跳过·被手工修改</span>
+          <span class="head-right">
+            <span class="time">12/19 10:02:44</span>
+            <span class="result-tag ok">成功</span>
+          </span>
+        </div>
+        <div class="cmd">sudo apt-get install -y nginx</div>
+        <span class="toggle">▴ 收起详情</span>
+        <div style="margin-top:4px; padding-top:8px; border-top:1px solid rgba(255,255,255,.07);">
+          <div style="font-size:11px; color:var(--text-sub); font-weight:600; margin-bottom:4px;">这条命令做什么</div>
+          <div style="font-size:12px; color:var(--text-body); line-height:1.4;">安装软件包 nginx</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">按命令推断</div>
+          <div style="height:1px; background:rgba(255,255,255,.07); margin:6px 0;"></div>
+          <div style="font-size:11px; color:var(--text-sub); font-weight:600; margin-bottom:4px;">影响范围</div>
+          <div style="font-size:12px; color:var(--text-sub);">主机：web-01 生产网关</div>
+          <div style="font-size:12px; color:var(--text-sub);">对象：<span style="font-family:var(--mono); color:var(--text-body);">nginx</span></div>
+          <div style="height:1px; background:rgba(255,255,255,.07); margin:6px 0;"></div>
+          <div style="font-size:11px; color:var(--text-sub); font-weight:600; margin-bottom:4px;">回滚方式</div>
+          <div style="font-size:12px; color:var(--text-sub);">可直接撤销：<span style="font-family:var(--mono); color:var(--ok);">sudo apt-get remove -y nginx</span></div>
+          <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">回滚记录：已于 12/19 10:03 已跳过（被手工修改）</div>
+          <div style="height:1px; background:rgba(255,255,255,.07); margin:6px 0;"></div>
+          <div style="font-size:11px; color:var(--text-sub); font-weight:600; margin-bottom:4px;">执行证据</div>
+          <div style="font-family:var(--mono); font-size:12px; color:var(--text-body);">退出码 0 · 耗时 2.1s</div>
+        </div>
+        <div class="card-foot">
+          <span class="host"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>web-01 生产网关</span>
+          <span class="action danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>回滚本任务 3 步</span>
+        </div>
+      </div>
+
+      <!-- 加载更多 -->
+      <div class="loadmore">
+        <div class="count">已显示 100 / 共 128</div>
+        <span class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>加载更多</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ann">
+  <div><b>4. 返回全部主机</b>单主机视图左上「‹ 全部主机」与筛选栏主机 Chip 均可退回主机总览；右上显示当前主机匹配总数。</div>
+  <div><b>5. 分页与防抖</b>首屏 100 条，SQL LIMIT 加载；搜索输入停顿 250ms 才查询；加载更多保留已显示条数不回顶。</div>
+  <div><b>6. 不改变既有语义</b>6 态回滚徽标、详情四段、unknown 不写「不可撤销」、旧记录不推断，全部沿用原口径。</div>
+</div>
+
+</body>
+</html>

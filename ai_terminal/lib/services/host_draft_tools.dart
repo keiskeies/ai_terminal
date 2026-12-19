@@ -525,7 +525,7 @@ class HostInventoryTool extends AgentTool {
 
     // ── 最近变更：取该主机最近 N 条台账
     if (want('changes')) {
-      final changes = ChangeRecordsDao.getCachedByHost(
+      final changes = await ChangeRecordsDao.getByHost(
         hostId,
         limit: _changeLineCap,
       );

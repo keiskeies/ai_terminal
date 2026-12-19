@@ -126,35 +126,41 @@ class _PermissionModeSelectorState extends State<PermissionModeSelector> {
               // 设计稿 .cap-wrap：30 高、10 内边距、**透明底 + 实色 1px 描边**。
               // 之前 24 高 + 10% 同色底，和旁边 34px 的发送圆钮站在一起
               // 像两个被压扁的小标签，底栏一排控件高低不一。
+              //
+              // 窄屏只留图标时按 30×30 的正圆渲染：之前只给水平 6 内边距，
+              // 图标 12 + 左右 6 只有 24 宽、高 30，左右两侧被挤扁。
+              width: widget.compact ? 30 : null,
               height: 30,
-              padding:
-                  EdgeInsets.symmetric(horizontal: widget.compact ? 6 : 10),
+              padding: widget.compact
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 10),
+              alignment: widget.compact ? Alignment.center : null,
               decoration: BoxDecoration(
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(rFull),
                 border: Border.all(color: color.withValues(alpha: 0.75)),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(_icon(widget.mode), size: 12, color: color),
-                  if (!widget.compact) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      ui.permissionModeLabel(widget.mode),
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: fMicro,
-                        color: color,
-                        height: 1.0,
-                        fontWeight: FontWeight.w600,
-                      ),
+              child: widget.compact
+                  ? Icon(_icon(widget.mode), size: 14, color: color)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(_icon(widget.mode), size: 12, color: color),
+                        const SizedBox(width: 4),
+                        Text(
+                          ui.permissionModeLabel(widget.mode),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: fMicro,
+                            color: color,
+                            height: 1.0,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Icon(Icons.unfold_more, size: 11, color: color),
+                      ],
                     ),
-                    const SizedBox(width: 3),
-                    Icon(Icons.unfold_more, size: 11, color: color),
-                  ],
-                ],
-              ),
             ),
           ),
         );

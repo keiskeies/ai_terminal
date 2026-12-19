@@ -25,7 +25,7 @@ import 'security/ssh_host_key_store.dart';
 /// 升级时通过 onUpgrade 回调做增量迁移。
 class DbInit {
   static Database? _db;
-  static const int _schemaVersion = 17;
+  static const int _schemaVersion = 19;
 
   /// 数据库文件名
   static const String dbFileName = 'app_data.db';
@@ -850,7 +850,17 @@ class DbInit {
         rolledBack INTEGER NOT NULL DEFAULT 0,
         taskId TEXT,
         checkpointId TEXT,
-        planId TEXT
+        planId TEXT,
+        source TEXT,
+        targets TEXT,
+        exitCode INTEGER,
+        durationMs INTEGER,
+        outputExcerpt TEXT,
+        diffAdditions INTEGER,
+        diffDeletions INTEGER,
+        rollbackStatus TEXT,
+        rollbackAt INTEGER,
+        rollbackError TEXT
       )
     ''');
     batch.execute(
@@ -859,6 +869,14 @@ class DbInit {
         'CREATE INDEX idx_change_records_timestamp ON change_records(timestamp)');
     batch.execute(
         'CREATE INDEX idx_change_records_taskId ON change_records(taskId)');
+    // v19: 单主机明细（WHERE hostId ORDER BY timestamp DESC）与任务步骤
+    // （WHERE conversationId ORDER BY timestamp）走复合索引，避免全表排序。
+    batch.execute(
+        'CREATE INDEX idx_change_records_host_timestamp '
+        'ON change_records(hostId, timestamp)');
+    batch.execute(
+        'CREATE INDEX idx_change_records_conv_timestamp '
+        'ON change_records(conversationId, timestamp)');
 
     // ===== runbooks =====
     batch.execute('''
@@ -1353,6 +1371,39 @@ class DbInit {
     if (oldVersion < 17 && newVersion >= 17) {
       await _ensureColumn(db, 'host_memories', 'forgottenAt', 'INTEGER');
     }
+    // v18: 变更台账可读化（来源 / 目标 / 执行证据 / 回滚状态）。
+    // 全部 additive：旧行新列留 null，读取层按"未知"降级；唯一回填是把旧
+    // rolledBack=1 的行映射成 rollbackStatus='success'，保证 effective 口径统一。
+    if (oldVersion < 18 && newVersion >= 18) {
+      if (await _tableExists(db, 'change_records')) {
+        await _ensureColumn(db, 'change_records', 'source', 'TEXT');
+        await _ensureColumn(db, 'change_records', 'targets', 'TEXT');
+        await _ensureColumn(db, 'change_records', 'exitCode', 'INTEGER');
+        await _ensureColumn(db, 'change_records', 'durationMs', 'INTEGER');
+        await _ensureColumn(db, 'change_records', 'outputExcerpt', 'TEXT');
+        await _ensureColumn(db, 'change_records', 'diffAdditions', 'INTEGER');
+        await _ensureColumn(db, 'change_records', 'diffDeletions', 'INTEGER');
+        await _ensureColumn(db, 'change_records', 'rollbackStatus', 'TEXT');
+        await _ensureColumn(db, 'change_records', 'rollbackAt', 'INTEGER');
+        await _ensureColumn(db, 'change_records', 'rollbackError', 'TEXT');
+        await db.rawUpdate(
+          "UPDATE change_records SET rollbackStatus = 'success' "
+          'WHERE rolledBack = 1 AND rollbackStatus IS NULL',
+        );
+      }
+    }
+    // v19: 台账查询下沉 SQL 的复合索引支撑（分页/主机聚合/任务步骤），
+    // 纯 additive、幂等：重复执行不会因索引已存在失败。
+    if (oldVersion < 19 && newVersion >= 19) {
+      if (await _tableExists(db, 'change_records')) {
+        await db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_change_records_host_timestamp '
+            'ON change_records(hostId, timestamp)');
+        await db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_change_records_conv_timestamp '
+            'ON change_records(conversationId, timestamp)');
+      }
+    }
   }
 
   /// 表是否存在（迁移兜底用）
@@ -1385,6 +1436,12 @@ class DbInit {
     }
   }
 
+  /// 启动时台账保留期裁剪是否已执行（每进程一次）。
+  /// `init() → _loadAllCaches() → reloadCaches()` 与 `main.dart` 初始化后的
+  /// 二次 `reloadCaches()` 都会走到裁剪；不设防同一轮启动会裁两遍
+  /// （最多 2×maxTrimPerRun 行、重复导出与提示）。缓存重载应当幂等。
+  static bool _ledgerPruned = false;
+
   static Future<void> close() async {
     // 先等延迟刷盘与目标写链落盘，再等 DAO 队列，最后关库：否则 detached
     // 时最后一批消息/目标/active 选择会对着已关闭的数据库执行，
@@ -1412,6 +1469,7 @@ class DbInit {
     }
     await _db?.close();
     _db = null;
+    _ledgerPruned = false;
   }
 
   /// 加载所有 DAO 内存缓存
@@ -1426,6 +1484,17 @@ class DbInit {
     // 顺序不能反 —— 否则内存缓存里仍是旧明文，审计 UI 与 /export 会继续
     // 把凭据吐出去（导出走的是缓存，不是数据库）。
     await AuditLogsDao.purgeLegacySecrets();
+    // 变更台账不再全量进内存（查询走 SQL 分页），改为启动时按保留期裁剪
+    // 超期行（先导出 NDJSON 再删）；失败只告警，不阻塞其他缓存加载。
+    // 先置位再执行：失败也不在同一进程的后续 reloadCaches 里反复重试。
+    if (!_ledgerPruned) {
+      _ledgerPruned = true;
+      try {
+        await ChangeRecordsDao.pruneExpired();
+      } catch (e) {
+        agentLogger.warn('DbInit', '台账保留期裁剪失败(忽略): $e');
+      }
+    }
     await Future.wait([
       HostsDao.loadCache(),
       AIModelsDao.loadCache(),
@@ -1433,7 +1502,6 @@ class DbInit {
       ChatSessionsDao.loadCache(),
       SnippetsDao.loadCache(),
       ConversationsDao.loadCache(),
-      ChangeRecordsDao.loadCache(),
       ChangePlansDao.loadCache(),
       HostProfilesDao.loadCache(),
       TaskCheckpointsDao.loadCache(),

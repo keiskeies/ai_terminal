@@ -82,27 +82,87 @@ describe("RiskExplainer", () => {
 // Re-extract every Dart rule and re-check the module against it at run time.
 
 type DartRow = [string, string, string | null];
-function dartTable(src: string): {rows: DartRow[]; readOnly: [string, string]} {
+
+// Dart grew the entry shape twice since this oracle was written:
+//   _ToolImpact(impact, [restoreHint])
+//     -> _ToolImpact(impact, impactEn, [restoreHint, restoreHintEn])
+// and the _impactFor strings plus the unknown-tool fallback moved inside
+// UiText.t(zh, en). The table itself is a const map, so its strings stay raw
+// literals (const cannot call a function). agent_core has no locale switch - it
+// always serves the zh side, the way terminal_text_actions.ts does - so the
+// zh half is what the port must match byte-for-byte. The EN half is still
+// EXTRACTED here and required to exist: a Dart edit that drops the English
+// argument fails this parser loudly instead of skipping silently.
+// Reads one positional argument of a Dart const constructor call: skips the
+// separator, then takes either a string literal or an identifier (the shared
+// *_En consts). Returns null for an identifier so the caller can tell "the
+// argument is there" from "what it says". Escapes are resolved the way both
+// runtimes resolve them, so the value compared below is the runtime value.
+function takeArg(src: string, at: number): [string | null, number] {
+  const m = /^\s*(?:,\s*)?(?:'((?:[^'\\]|\\.)*)'|([A-Za-z_][\w.]*))/.exec(src.slice(at));
+  if (!m) throw new Error("expected a Dart argument at offset " + at);
+  if (m[2] !== undefined) return [null, at + m[0].length];
+  return [m[1].replace(/\\(.)/g, "$1"), at + m[0].length];
+}
+
+// One _ToolImpact(impact, impactEn, [restoreHint, restoreHintEn]) call. The
+// fourth argument may be a literal or one of the three shared _*_En consts, so
+// all four are read and the shape is enforced - a Dart edit that drops the
+// English half fails here loudly instead of skipping silently.
+function dartEntry(src: string, at: number): {zh: string; en: string; hint: string | null} {
+  const [zh, a1] = takeArg(src, at);
+  const [en, a2] = takeArg(src, a1);
+  if (zh === null || en === null) throw new Error("dart _ToolImpact lost a literal impact pair at " + at);
+  if (!/^\s*,/.test(src.slice(a2))) return {zh, en, hint: null}; // 2-arg form
+  const [hint, a3] = takeArg(src, a2);
+  if (hint === null) throw new Error("dart restoreHint must be a literal at " + a2);
+  takeArg(src, a3); // restoreHintEn - must exist (literal or shared const)
+  return {zh, en, hint};
+}
+
+function dartTable(src: string): {rows: DartRow[]; readOnly: [string, string]; enCount: number} {
+  const bodyAt = src.indexOf("_toolImpacts = {");
+  if (bodyAt < 0) throw new Error("dart _toolImpacts map not found");
+  const body = src.slice(bodyAt, src.indexOf("\n};", bodyAt));
+  const roAt = src.indexOf("const _readOnly = _ToolImpact(");
+  if (roAt < 0) throw new Error("dart _readOnly const not found");
+  const ro = dartEntry(src, roAt + "const _readOnly = _ToolImpact(".length);
+  if (ro.hint === null) throw new Error("dart _readOnly lost its restoreHint");
+  // The pair the port must serve: zh impact + zh hint (the EN halves are
+  // shape-checked inside dartEntry, not compared - no locale switch in Node).
+  const readOnly: [string, string] = [ro.zh, ro.hint];
   const rows: DartRow[] = [];
-  const re = /'([a-z_]+)':\s*_ToolImpact\(\s*'([^']*?)'(?:,\s*'([^']*?)')?/g;
+  let enCount = 1;
+  const re = /'([a-z_]+)':\s*(_ToolImpact\(|_readOnly(?!\w))/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(src)) !== null) rows.push([m[1], m[2], m[3] ?? null]);
-  const ro = src.match(/const _readOnly = _ToolImpact\('([^']*)', '([^']*)'\)/);
-  if (!ro) throw new Error("dart _readOnly const not found");
-  return {rows, readOnly: [ro[1], ro[2]]};
+  while ((m = re.exec(body)) !== null) {
+    if (m[2] === "_readOnly") {
+      rows.push([m[1], ro.zh, ro.hint]);
+      continue;
+    }
+    const e = dartEntry(body, m.index + m[0].length);
+    enCount++;
+    rows.push([m[1], e.zh, e.hint]);
+  }
+  if (rows.length === 0) throw new Error("dart tool table extracted empty");
+  return {rows, readOnly, enCount};
 }
 
 describe("oracle: risk_explainer.dart tool table", () => {
-  const {rows, readOnly} = dartTable(DART_RE);
-  it("dart extraction is the expected size", () => {
-    expect(rows.length).toBe(21);
+  const {rows, readOnly, enCount} = dartTable(DART_RE);
+  // 35 explicit _ToolImpact(...) rows + 15 entries sharing the bare _readOnly
+  // const. Both forms are extracted now, so this pins the WHOLE Dart surface:
+  // a tool added on the Dart side with no ported entry fails the row loop below
+  // (explainTool falls through to the unknown-tool string), which is exactly the
+  // drift the 22 unported host/memory/job/runbook/rollout tools used to hide in.
+  it("dart extraction covers the whole map (35 rows + 15 shared read-only)", () => {
+    expect(rows.length).toBe(50);
+    expect(rows.filter(r => r[1] === readOnly[0]).length).toBe(15);
+    // every entry must carry an English counterpart in the Dart const table.
+    expect(enCount).toBe(36);
   });
   it("every tool row matches explainTool byte-for-byte", () => {
-    const readOnlyNames = new Set(["local_file_read", "local_dir_list", "local_file_search", 
-      "project_analyze", "cert_check", "multi_grep", "diff_files"]);
-    // the 7 shared entries use the bare _readOnly const in Dart, so they
-    // never appear as _ToolImpact(...) rows - explainTool must still serve them.
-    expect(rows.filter(r => readOnlyNames.has(r[0])).length).toBe(0);
+    expect(new Set(rows.map(r => r[0])).size).toBe(rows.length);
     for (const [name, impact, hint] of rows) {
       const e = RiskExplainer.explainTool(name);
       expect(e.impact, name).toBe(impact);
@@ -112,14 +172,15 @@ describe("oracle: risk_explainer.dart tool table", () => {
     }
   });
   it("shared READ_ONLY entry carries the Dart _readOnly strings", () => {
-    for (const n of ["local_file_read", "diff_files", "project_analyze"]) {
+    for (const n of ["local_file_read", "diff_files", "project_analyze", "audit_query", "sftp_file_read"]) {
       const e = RiskExplainer.explainTool(n);
       expect(e.impact, n).toBe(readOnly[0]);
       expect(e.restoreHint, n).toBe(readOnly[1]);
     }
   });
   it("unknown-tool fallback string is byte-identical", () => {
-    const m = DART_RE.match(/impact: '([^']*)',\s*\n\s*canRollback: false,/);
+    // The fallback moved inside UiText.t(zh, en); the port serves the zh side.
+    const m = DART_RE.match(/impact:\s*UiText\.t\(\s*'([^']*)',\s*\n?\s*'([^']*)'\s*\),\s*\n\s*canRollback: false,/);
     expect(m).not.toBeNull();
     expect(RiskExplainer.explainTool("zzz_unknown").impact).toBe(m![1]);
   });
@@ -138,14 +199,17 @@ describe("oracle: impact switch + change rules", () => {
   ];
   for (const [type, cmd] of probes) {
     it("impact string for " + type + " matches Dart _impactFor", () => {
-      const re = new RegExp("case ChangeType." + type + ":\\s*\\n\\s*return '([^']*)';");
+      // _impactFor now returns UiText.t(zh, en): take the zh side, and assert
+      // the en side exists so a one-sided Dart edit is caught.
+      const re = new RegExp(
+        "case ChangeType." + type + ":\\s*\\n\\s*return UiText\\.t\\(\\s*'([^']*)',\\s*\\n?\\s*'([^']*)'\\s*\\);");
       const m = DART_RE.match(re);
       expect(m, "dart case " + type).not.toBeNull();
       expect(RiskExplainer.explain(cmd).impact).toBe(m![1]);
     });
   }
   it("modifyConfig impact exists in BOTH sources (unreachable via inferType)", () => {
-    const m = DART_RE.match(/case ChangeType\.modifyConfig:\s*\n\s*return '([^']*)';/);
+    const m = DART_RE.match(/case ChangeType\.modifyConfig:\s*\n\s*return UiText\.t\(\s*'([^']*)',/);
     expect(m).not.toBeNull();
     const nodeSrc = read("../src/utils/risk_explainer.ts");
     expect(nodeSrc).toContain(m![1]);

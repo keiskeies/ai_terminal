@@ -4941,6 +4941,29 @@ class AgentToolRegistry {
 
   AgentTool? get(String name) => _entries[name]?.tool;
 
+  /// 懒加载的只读能力查询注册表。
+  ///
+  /// 台账详情只需要文件工具的能力矩阵（可逆性判定要读工具自己声明的
+  /// `capabilities`，例如 `file_patch` 覆写为 full）。不能手抄第二份能力
+  /// 矩阵（两处早晚漂移），也不想每次渲染都构造一个带 `FileSyncService`
+  /// 等实例的注册表 —— 进程内按需构造一次并复用，构造失败时静默降级为
+  /// null（展示层只是隐藏可逆性等级，不影响其他内容）。
+  static AgentToolRegistry? _capabilityRegistry;
+  static bool _capabilityRegistryFailed = false;
+
+  /// 按工具名查询能力矩阵（与引擎注册表同源）；取不到返回 null
+  static ToolCapabilities? capabilitiesFor(String? toolName) {
+    if (toolName == null || toolName.isEmpty) return null;
+    if (_capabilityRegistryFailed) return null;
+    try {
+      _capabilityRegistry ??= AgentToolRegistry();
+      return _capabilityRegistry!.get(toolName)?.capabilities;
+    } catch (_) {
+      _capabilityRegistryFailed = true;
+      return null;
+    }
+  }
+
   bool has(String name) => _entries.containsKey(name);
 
   /// 全部已注册工具（不做作用域过滤，仅用于诊断/日志）

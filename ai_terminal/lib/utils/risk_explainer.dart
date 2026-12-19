@@ -110,6 +110,30 @@ class RiskExplainer {
     );
   }
 
+  /// 台账记录的影响说明。
+  ///
+  /// 与 [explain] / [explainTool] 共用同一份文案与可逆性判定，展示层只渲染
+  /// 不复制文案。分支规则（design §4.4）：
+  /// - `source` 是文件工具名（非 shell / runbook / batch）→ [explainTool]，
+  ///   影响文案来自工具体系，可逆性由能力矩阵判定（[caps] 由调用方从注册表取；
+  ///   取不到传 null，只是隐藏可逆性等级，不影响其他内容）；
+  /// - 其余（shell / runbook / batch / 旧记录 source 为 null）→ [explain]，
+  ///   按命令文本推断。
+  ///
+  /// 旧记录中 `source == null && type == fileOperation` 的展示降级（不显示
+  /// "按命令推断"的增强解释）由页面依据 [ChangeRecord.isLegacyFileToolRecord]
+  /// 处理 —— 判定事实留在记录上，推理留在解释层，展示层只决定怎么降级。
+  static RiskExplanation explainRecord(
+    ChangeRecord record, {
+    ToolCapabilities? caps,
+  }) {
+    final source = record.source;
+    if (ChangeRecordSource.isToolSource(source)) {
+      return explainTool(source!, caps: caps, command: null);
+    }
+    return explain(record.command);
+  }
+
   static String _impactFor(ChangeType type) {
     switch (type) {
       case ChangeType.install:

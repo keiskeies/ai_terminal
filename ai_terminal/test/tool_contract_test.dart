@@ -62,7 +62,17 @@ const _changeRecordsTable = '''
     rolledBack INTEGER NOT NULL,
     taskId TEXT,
     checkpointId TEXT,
-    planId TEXT
+    planId TEXT,
+    source TEXT,
+    targets TEXT,
+    exitCode INTEGER,
+    durationMs INTEGER,
+    outputExcerpt TEXT,
+    diffAdditions INTEGER,
+    diffDeletions INTEGER,
+    rollbackStatus TEXT,
+    rollbackAt INTEGER,
+    rollbackError TEXT
   )
 ''';
 
@@ -885,7 +895,6 @@ void main() {
       ChangeRecordsDao.databaseOverride = db;
       addTearDown(() async {
         await db.delete('change_records');
-        await ChangeRecordsDao.loadCache();
         ChangeRecordsDao.databaseOverride = null;
         await db.close();
       });

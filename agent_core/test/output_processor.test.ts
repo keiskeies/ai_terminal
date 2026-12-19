@@ -21,9 +21,6 @@ import {truncateOutput, truncateQueryOutput, MAX_QUERY_OUTPUT_CHARS} from "../sr
 function dartTruncOracle(): string {
   return readFileSync(HERE + "../../ai_terminal/lib/utils/output_processor.dart", "utf-8").replace(/\r\n/g, NL);
 }
-function dartEngineOracle(): string {
-  return readFileSync(HERE + "../../ai_terminal/lib/services/agent_engine.dart", "utf-8").replace(/\r\n/g, NL);
-}
 
 describe("truncateOutput (output_processor.dart 1-21, 1:1)", () => {
   it("null, undefined and empty collapse to the zh no-output marker", () => {
@@ -87,10 +84,11 @@ describe("truncateQueryOutput (agent_engine.dart 2957-2965, 1:1)", () => {
     expect(r.length).toBe(PRE.length + String(1).length + SUF_CHARS.length + 1 + 20000);
   });
   it("notice sentence is byte-identical to the Dart interpolation", () => {
-    // Dart oracle holds: quote + notice prefix + count interpolation + suffix
-    // + escaped newline + quote. Rebuild it from our escaped constants so
-    // this file stays ASCII while comparing against real CJK bytes.
-    const needle = "'" + PRE + "${output.length - _maxQueryOutputChars}" + SUF_CHARS + "\\n'";
-    expect(dartEngineOracle().includes(needle)).toBe(true);
+    // The sentence's Dart home moved out of agent_engine.dart into this leaf's
+    // _tailTruncate, and the interpolation changed from the hardcoded
+    // _maxQueryOutputChars to the maxChars parameter. The sentinel follows:
+    // quote + notice prefix + count interpolation + suffix + escaped newline + quote.
+    const needle = "'" + PRE + "${output.length - maxChars}" + SUF_CHARS + "\\n'";
+    expect(dartTruncOracle().includes(needle)).toBe(true);
   });
 });

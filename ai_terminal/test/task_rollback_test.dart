@@ -5,6 +5,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:ai_terminal/core/db_init.dart';
 import 'package:ai_terminal/models/change_record.dart';
 import 'package:ai_terminal/services/command_executor.dart';
 import 'package:ai_terminal/services/task_rollback.dart';
@@ -42,6 +44,10 @@ CommandResult _fail(String stderr) => CommandResult(
     stdout: '', stderr: stderr, exitCode: 1, duration: Duration.zero);
 
 void main() {
+  // 任务步骤查询改走 SQL（getByConversationIds）；本文件仅该组需要真实内存库
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+
   group('D-1 逆序回滚全部步骤', () {
     test('三步按执行顺序的逆序回滚', () async {
       final order = <String>[];
@@ -264,17 +270,23 @@ void main() {
   // 打开"只看可回滚"或"只看某主机"时，按钮上的步数会偏小；按主机筛过之后
   // "回滚本任务"甚至只回滚了那一台 —— 用户以为整个任务都撤干净了。
   group('任务步骤必须来自未筛选的全量（跨主机、跨筛选）', () {
+    late Database db;
+
     setUp(() async {
-      // 写入缓存时 DB 可能未初始化：upsert 先更新 _cache 再落库，
-      // 这里只要缓存那一半（落库失败无妨）。
-      Future<void> seed(String id, String conv, String host, int minute) async {
-        try {
-          await ChangeRecordsDao.upsert(_rec(id,
-              hostId: host,
-              conversationId: conv,
-              ts: DateTime(2026, 12, 5, 10, minute),
-              command: 'echo $id > /tmp/$id'));
-        } catch (_) {}
+      // 台账查询已去全量内存缓存（getTaskSteps → getByConversationIds）：
+      // 必须注入建好生产 schema 的真实内存库，否则读不到任何步骤。
+      db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false));
+      await DbInit.createSchemaForTesting(db);
+      ChangeRecordsDao.databaseOverride = db;
+
+      Future<void> seed(
+          String id, String conv, String host, int minute) async {
+        await ChangeRecordsDao.upsert(_rec(id,
+            hostId: host,
+            conversationId: conv,
+            ts: DateTime(2026, 12, 5, 10, minute),
+            command: 'echo $id > /tmp/$id'));
       }
 
       await seed('t1', 'conv_review_A', 'web1', 0);
@@ -283,21 +295,473 @@ void main() {
       await seed('x1', 'conv_review_B', 'web1', 3);
     });
 
-    test('同一任务跨主机全部取回，且按执行顺序', () {
-      final steps = ChangeRecordService.getTaskSteps('conv_review_A');
+    tearDown(() async {
+      ChangeRecordsDao.databaseOverride = null;
+      await db.close();
+    });
+
+    test('同一任务跨主机全部取回，且按执行顺序', () async {
+      final steps = await ChangeRecordService.getTaskSteps('conv_review_A');
 
       expect(steps.map((r) => r.id).toList(), ['t1', 't2', 't3']);
       expect(steps.map((r) => r.hostId).toSet(), {'web1', 'db1'},
           reason: '不能只看某一台主机');
     });
 
-    test('不会把别的任务算进来', () {
-      final steps = ChangeRecordService.getTaskSteps('conv_review_A');
+    test('不会把别的任务算进来', () async {
+      final steps = await ChangeRecordService.getTaskSteps('conv_review_A');
       expect(steps.map((r) => r.id), isNot(contains('x1')));
     });
 
-    test('空会话 id 返回空（各条记录各自成组，不合并成假任务）', () {
-      expect(ChangeRecordService.getTaskSteps(''), isEmpty);
+    test('空会话 id 返回空（各条记录各自成组，不合并成假任务）', () async {
+      expect(await ChangeRecordService.getTaskSteps(''), isEmpty);
+      expect(await ChangeRecordService.getTaskSteps('   '), isEmpty,
+          reason: '纯空白会话 id 同样视为无任务，不能查出空白分组');
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // 记录级明细 RollbackOutcome：给台账逐条落账的唯一依据
+  // ─────────────────────────────────────────────────────────────
+  group('RollbackOutcome 明细', () {
+    test('不可逆跳过：outcome 为 skippedIrreversible 且无 error', () async {
+      final rb = TaskRollback(
+        taskId: 'o1',
+        changes: [_rec('svc', command: 'systemctl restart nginx', rollback: null)],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (_, __) async => _ok(),
+      );
+
+      final report = await rb.execute();
+
+      expect(report.outcomes, hasLength(1));
+      final o = report.outcomes.single;
+      expect(o.recordId, 'svc');
+      expect(o.status, ChangeRollbackStatus.skippedIrreversible);
+      expect(o.error, isNull, reason: '跳过不是失败，不能写成带错误的 failed');
+      expect(o.toString(), contains('skippedIrreversible'));
+    });
+
+    test('被用户改过：outcome 为 skippedUserModified 且无 error，不重复执行', () async {
+      var calls = 0;
+      final rb = TaskRollback(
+        taskId: 'o2',
+        changes: [_rec('m')],
+        stateProbe: (_) async => UserEditState.modified,
+        rollback: (_, __) async {
+          calls++;
+          return _ok();
+        },
+      );
+
+      final report = await rb.execute();
+
+      expect(calls, 0, reason: '用户手工改过的目标绝不能回滚覆盖');
+      final o = report.outcomes.single;
+      expect(o.recordId, 'm');
+      expect(o.status, ChangeRollbackStatus.skippedUserModified);
+      expect(o.error, isNull);
+      expect(report.skippedUserModified, 1);
+    });
+
+    test('成功：outcome 为 success 且无 error，按逆序逐条给出', () async {
+      final rb = TaskRollback(
+        taskId: 'o3',
+        changes: [_rec('ok-a'), _rec('ok-b')],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (_, __) async => _ok(),
+      );
+
+      final report = await rb.execute();
+
+      expect(report.outcomes.map((o) => o.recordId), ['ok-b', 'ok-a']);
+      for (final o in report.outcomes) {
+        expect(o.status, ChangeRollbackStatus.success);
+        expect(o.error, isNull);
+      }
+      expect(report.reverted, 2);
+    });
+
+    test('状态未知但执行成功：outcome 仍为 success，并计入 unverified', () async {
+      final rb = TaskRollback(
+        taskId: 'o4',
+        changes: [_rec('u')],
+        stateProbe: (_) async => UserEditState.unknown,
+        rollback: (_, __) async => _ok(),
+      );
+
+      final report = await rb.execute();
+
+      expect(report.unverified, 1);
+      expect(report.reverted, 1);
+      expect(report.outcomes.single.status, ChangeRollbackStatus.success);
+      expect(report.outcomes.single.error, isNull);
+    });
+
+    test('回滚命令失败：outcome 为 failed，error 为 stderr（去首尾空白）', () async {
+      final rb = TaskRollback(
+        taskId: 'o5',
+        changes: [_rec('bad')],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (_, __) async => _fail('  permission denied  '),
+      );
+
+      final report = await rb.execute();
+
+      final o = report.outcomes.single;
+      expect(o.recordId, 'bad');
+      expect(o.status, ChangeRollbackStatus.failed);
+      expect(o.error, 'permission denied');
+      expect(report.failures.single, contains('permission denied'));
+    });
+
+    test('回滚命令失败且 stderr 空白：error 回落为退出码描述', () async {
+      final rb = TaskRollback(
+        taskId: 'o6',
+        changes: [_rec('bad-exit')],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (_, __) async => _fail('   '),
+      );
+
+      final report = await rb.execute();
+
+      final o = report.outcomes.single;
+      expect(o.recordId, 'bad-exit');
+      expect(o.status, ChangeRollbackStatus.failed);
+      expect(o.error, '退出码 1');
+      expect(report.failures.single, contains('退出码 1'));
+    });
+
+    test('runner 返回 null：outcome 为 failed 且描述无法执行', () async {
+      final rb = TaskRollback(
+        taskId: 'o7',
+        changes: [_rec('no-result')],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (_, __) async => null,
+      );
+
+      final report = await rb.execute();
+
+      final o = report.outcomes.single;
+      expect(o.recordId, 'no-result');
+      expect(o.status, ChangeRollbackStatus.failed);
+      expect(o.error, contains('无法执行'));
+      expect(o.error, contains('主机不可用'));
+      expect(report.failures.single, contains('无法执行'));
+    });
+
+    test('失败后剩余步骤全部记 notProcessed，数量等于 report.remaining', () async {
+      final rb = TaskRollback(
+        taskId: 'o8',
+        changes: [_rec('a'), _rec('b'), _rec('c'), _rec('d')],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (r, _) async => r.id == 'c' ? _fail('boom') : _ok(),
+      );
+
+      final report = await rb.execute();
+
+      // 逆序：d(成功) → c(失败) → b、a 未处理
+      expect(report.outcomes.map((o) => o.recordId).toList(),
+          ['d', 'c', 'b', 'a']);
+      expect(
+        report.outcomes.map((o) => o.status).toList(),
+        [
+          ChangeRollbackStatus.success,
+          ChangeRollbackStatus.failed,
+          ChangeRollbackStatus.notProcessed,
+          ChangeRollbackStatus.notProcessed,
+        ],
+      );
+      final notProcessed = report.outcomes
+          .where((o) => o.status == ChangeRollbackStatus.notProcessed)
+          .toList();
+      expect(notProcessed, hasLength(report.remaining));
+      expect(report.remaining, 2);
+      for (final o in notProcessed) {
+        expect(o.error, isNull, reason: '未处理不是失败，不该带失败原因');
+      }
+      // 失败原因直接挂在对应记录的 outcome 上（台账页按此写回）
+      expect(report.outcomes.singleWhere((o) => o.recordId == 'c').error,
+          'boom');
+    });
+
+    test('此前已回滚成功的记录不产生 outcome，也不重复执行', () async {
+      var calls = 0;
+      final rb = TaskRollback(
+        taskId: 'o9',
+        changes: [_rec('done', rolledBack: true), _rec('todo')],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (_, __) async {
+          calls++;
+          return _ok();
+        },
+      );
+
+      final report = await rb.execute();
+
+      expect(calls, 1);
+      expect(report.skippedAlreadyRolledBack, 1);
+      expect(report.outcomes.map((o) => o.recordId), ['todo']);
+      expect(report.outcomes.single.status, ChangeRollbackStatus.success);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // 异常兜底：单步抛异常只影响该步，不能把整个 execute() 抛掉而丢掉
+  // 已完成步骤的结果（否则台账里一条结果也落不下）
+  // ─────────────────────────────────────────────────────────────
+  group('执行中异常兜底', () {
+    test('stateProbe 抛异常：该条记 failed（带异常信息）+ 停止，后续记 notProcessed',
+        () async {
+      var rollbackCalls = 0;
+      final rb = TaskRollback(
+        taskId: 'e1',
+        changes: [_rec('a'), _rec('b'), _rec('c')],
+        stateProbe: (r) async {
+          if (r.id == 'b') throw StateError('probe exploded');
+          return UserEditState.untouched;
+        },
+        rollback: (_, __) async {
+          rollbackCalls++;
+          return _ok();
+        },
+      );
+
+      // execute() 必须自己吞掉并转成 failed outcome；直接 await 若抛出则测试失败
+      final report = await rb.execute();
+
+      expect(report.outcomes.map((o) => o.recordId).toList(), ['c', 'b', 'a']);
+      expect(report.outcomes[0].status, ChangeRollbackStatus.success);
+      final failed = report.outcomes[1];
+      expect(failed.status, ChangeRollbackStatus.failed);
+      expect(failed.error, contains('状态探测异常'));
+      expect(failed.error, contains('probe exploded'));
+      expect(report.outcomes[2].status, ChangeRollbackStatus.notProcessed);
+      expect(report.reverted, 1, reason: '已完成的那一步结果不能丢');
+      expect(report.remaining, 1);
+      expect(report.complete, isFalse);
+      expect(report.failures.single, contains('probe exploded'));
+      expect(rollbackCalls, 1, reason: '异常步骤与后续步骤都不应再执行回滚');
+    });
+
+    test('stateProbe 在第一步就抛异常：首条 failed，其余全部 notProcessed', () async {
+      final rb = TaskRollback(
+        taskId: 'e1b',
+        changes: [_rec('a'), _rec('b'), _rec('c')],
+        stateProbe: (r) async {
+          if (r.id == 'c') throw StateError('first step probe down');
+          return UserEditState.untouched;
+        },
+        rollback: (_, __) async => _ok(),
+      );
+
+      final report = await rb.execute();
+
+      expect(report.outcomes.map((o) => o.status).toList(), [
+        ChangeRollbackStatus.failed,
+        ChangeRollbackStatus.notProcessed,
+        ChangeRollbackStatus.notProcessed,
+      ]);
+      expect(report.reverted, 0);
+      expect(report.remaining, 2);
+      expect(report.failures, hasLength(1));
+      expect(report.failures.single, contains('first step probe down'));
+    });
+
+    test('回滚 runner 抛异常：该条记 failed（带异常信息）+ 停止，不整体抛出',
+        () async {
+      var resolverCalls = 0;
+      final rb = TaskRollback(
+        taskId: 'e2',
+        changes: [_rec('a'), _rec('b'), _rec('c')],
+        executorResolver: (_) async {
+          resolverCalls++;
+          return null;
+        },
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (r, _) async {
+          if (r.id == 'b') throw Exception('runner boom');
+          return _ok();
+        },
+      );
+
+      final report = await rb.execute();
+
+      expect(report.outcomes.map((o) => o.recordId).toList(), ['c', 'b', 'a']);
+      expect(report.outcomes[0].status, ChangeRollbackStatus.success);
+      final failed = report.outcomes[1];
+      expect(failed.status, ChangeRollbackStatus.failed);
+      expect(failed.error, contains('回滚执行异常'));
+      expect(failed.error, contains('runner boom'));
+      expect(report.outcomes[2].status, ChangeRollbackStatus.notProcessed);
+      expect(report.reverted, 1);
+      expect(report.remaining, 1);
+      expect(report.complete, isFalse);
+      expect(report.failures.single, contains('runner boom'));
+      expect(resolverCalls, 2, reason: 'c 与 b 各取一次执行器；a 未处理不再取');
+    });
+
+    test('executorResolver 抛异常：该条记 failed（带异常信息）+ 停止，不整体抛出',
+        () async {
+      var rollbackCalls = 0;
+      final rb = TaskRollback(
+        taskId: 'e3',
+        changes: [_rec('a'), _rec('b')],
+        executorResolver: (host) async =>
+            throw StateError('resolver down: $host'),
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (_, __) async {
+          rollbackCalls++;
+          return _ok();
+        },
+      );
+
+      final report = await rb.execute();
+
+      // 逆序：先 b
+      expect(report.outcomes.map((o) => o.recordId).toList(), ['b', 'a']);
+      final failed = report.outcomes[0];
+      expect(failed.status, ChangeRollbackStatus.failed);
+      expect(failed.error, contains('回滚执行异常'));
+      expect(failed.error, contains('resolver down'));
+      expect(failed.error, contains('h1'));
+      expect(report.outcomes[1].status, ChangeRollbackStatus.notProcessed);
+      expect(report.reverted, 0);
+      expect(report.remaining, 1);
+      expect(report.complete, isFalse);
+      expect(rollbackCalls, 0, reason: '取不到执行器不应再调用回滚 runner');
+    });
+
+    test('本机还原记录不经过 executorResolver（resolver 抛错也不影响本机还原）',
+        () async {
+      var resolverCalls = 0;
+      final rb = TaskRollback(
+        taskId: 'e4',
+        changes: [
+          _rec('local-ok',
+              rollback: null, localFrom: '/backup/a', localTo: '/etc/a'),
+        ],
+        executorResolver: (_) async {
+          resolverCalls++;
+          throw StateError('resolver should not be called');
+        },
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (r, executor) async {
+          expect(executor, isNull);
+          return _ok();
+        },
+      );
+
+      final report = await rb.execute();
+
+      expect(resolverCalls, 0,
+          reason: '本机还原走 Dart 文件 I/O，绝不取远程执行器');
+      expect(report.reverted, 1);
+      expect(report.outcomes.single.status, ChangeRollbackStatus.success);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // 汇总（report 计数字段）与明细（outcomes）必须由同一次循环产出
+  // ─────────────────────────────────────────────────────────────
+  group('outcome 与报告计数一致', () {
+    int count(List<RollbackOutcome> os, ChangeRollbackStatus s) =>
+        os.where((o) => o.status == s).length;
+
+    test('全部有着落：各状态的数量与报告字段一一对应', () async {
+      final rb = TaskRollback(
+        taskId: 'c1',
+        changes: [
+          _rec('done', rolledBack: true),
+          _rec('mod'),
+          _rec('irr', command: 'systemctl restart nginx', rollback: null),
+          _rec('ok-1'),
+          _rec('ok-2'),
+        ],
+        stateProbe: (r) async =>
+            r.id == 'mod' ? UserEditState.modified : UserEditState.untouched,
+        rollback: (_, __) async => _ok(),
+      );
+
+      final report = await rb.execute();
+
+      expect(report.reverted, 2);
+      expect(report.skippedIrreversible, 1);
+      expect(report.skippedUserModified, 1);
+      expect(report.skippedAlreadyRolledBack, 1);
+      expect(report.remaining, 0);
+      expect(report.failures, isEmpty);
+      expect(report.complete, isTrue);
+
+      expect(count(report.outcomes, ChangeRollbackStatus.success),
+          report.reverted);
+      expect(count(report.outcomes, ChangeRollbackStatus.skippedIrreversible),
+          report.skippedIrreversible);
+      expect(count(report.outcomes, ChangeRollbackStatus.skippedUserModified),
+          report.skippedUserModified);
+      expect(count(report.outcomes, ChangeRollbackStatus.notProcessed),
+          report.remaining);
+      expect(count(report.outcomes, ChangeRollbackStatus.failed),
+          report.failures.length);
+      // 已回滚的记录本就是 success，不产生 outcome（否则会重复落账）：
+      // 明细总数 = 记录数 - skippedAlreadyRolledBack，没有多出来的条目
+      expect(report.outcomes,
+          hasLength(rb.changes.length - report.skippedAlreadyRolledBack));
+      expect(report.outcomes.map((o) => o.recordId).toSet(),
+          {'mod', 'irr', 'ok-1', 'ok-2'});
+    });
+
+    test('部分失败：outcome 总数仍等于记录数，failed 与 failures 对齐', () async {
+      final rb = TaskRollback(
+        taskId: 'c2',
+        changes: [_rec('a'), _rec('b'), _rec('c'), _rec('d')],
+        stateProbe: (_) async => UserEditState.untouched,
+        rollback: (r, _) async => r.id == 'c' ? _fail('disk full') : _ok(),
+      );
+
+      final report = await rb.execute();
+
+      expect(report.reverted, 1);
+      expect(report.remaining, 2);
+      expect(report.failures, hasLength(1));
+      expect(report.complete, isFalse);
+
+      expect(count(report.outcomes, ChangeRollbackStatus.success),
+          report.reverted);
+      expect(count(report.outcomes, ChangeRollbackStatus.failed),
+          report.failures.length);
+      expect(count(report.outcomes, ChangeRollbackStatus.notProcessed),
+          report.remaining);
+      expect(count(report.outcomes, ChangeRollbackStatus.skippedIrreversible),
+          report.skippedIrreversible);
+      expect(count(report.outcomes, ChangeRollbackStatus.skippedUserModified),
+          report.skippedUserModified);
+      expect(report.outcomes, hasLength(rb.changes.length));
+      expect(report.outcomes.map((o) => o.recordId).toSet(),
+          rb.changes.map((r) => r.id).toSet());
+    });
+
+    test('异常兜底场景同样满足一致性（每条记录都有且只有一个 outcome）', () async {
+      final rb = TaskRollback(
+        taskId: 'c3',
+        changes: [_rec('a'), _rec('b'), _rec('c')],
+        stateProbe: (r) async {
+          if (r.id == 'b') throw StateError('probe down');
+          return UserEditState.untouched;
+        },
+        rollback: (_, __) async => _ok(),
+      );
+
+      final report = await rb.execute();
+
+      expect(count(report.outcomes, ChangeRollbackStatus.success),
+          report.reverted);
+      expect(count(report.outcomes, ChangeRollbackStatus.failed),
+          report.failures.length);
+      expect(count(report.outcomes, ChangeRollbackStatus.notProcessed),
+          report.remaining);
+      expect(report.outcomes, hasLength(rb.changes.length));
+      expect(report.reverted + report.remaining + report.failures.length, 3);
     });
   });
 }

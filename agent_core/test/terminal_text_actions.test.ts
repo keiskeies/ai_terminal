@@ -135,7 +135,13 @@ describe("oracle: terminal_text_actions.dart", () => {
     expect(DART).toContain("A-Za-z0-9_./~");
   });
   it("multi-line detection includes LF, CR and U+2028", () => {
-    expect(DART).toContain("text.contains('\\n') || text.contains('\\r') || text.contains('\\u2028');");
+    // The receiver was renamed text -> body on main; that is a local variable,
+    // not the detection set. The port guards "all three chars, joined by ||",
+    // so only the receiver widens to \w+ - dropping any contains or swapping
+    // U+2028 still fails.
+    expect(DART).toMatch(
+      /\w+\.contains\('\\n'\) \|\| \w+\.contains\('\\r'\) \|\| \w+\.contains\('\\u2028'\)/,
+    );
   });
   it("directoryOfPath arithmetic matches the Dart source", () => {
     expect(DART).toContain("if (idx > 0) return normalized.substring(0, idx);");

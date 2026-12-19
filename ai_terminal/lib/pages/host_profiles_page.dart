@@ -300,9 +300,10 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
   }
 
   /// WP3：主机画像旁的“变更历史”入口，读本地变更台账（最近 50 条）。
-  void _showChangeHistory(HostProfile p) {
+  Future<void> _showChangeHistory(HostProfile p) async {
     final tc = ThemeColors.of(context);
-    final records = ChangeRecordsDao.getCachedByHost(p.hostId, limit: 50);
+    final records = await ChangeRecordsDao.getByHost(p.hostId, limit: 50);
+    if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(

@@ -41,6 +41,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('360px 窄屏权限按钮是 30×30 正圆，不再左右被挤扁', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: AIPromptInput(
+            enabled: true,
+            hintText: '输入目标',
+            onSend: (_) {},
+            accentColor: cBrand,
+            permissionMode: AgentPermissionMode.ask,
+            onPermissionModeChanged: (_) {},
+          ),
+        ),
+      ),
+    ));
+
+    final button = find
+        .descendant(
+          of: find.byType(PermissionModeSelector),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    final size = tester.getSize(button);
+    expect(size.width, 30.0);
+    expect(size.height, 30.0);
+    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+  });
+
   testWidgets('菜单列出四档，选择全自动会回调', (tester) async {
     AgentPermissionMode? picked;
     await tester.pumpWidget(MaterialApp(

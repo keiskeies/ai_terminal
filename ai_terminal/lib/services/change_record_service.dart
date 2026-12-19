@@ -3,15 +3,34 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import '../core/command_profile.dart';
 import '../core/safety_guard.dart';
+import '../core/secret_redactor.dart';
 import '../models/change_record.dart';
+import 'agent_logger.dart';
 import 'command_executor.dart';
 import 'daos.dart';
+import 'task_rollback.dart' show RollbackOutcome;
 import '../utils/audit_logger.dart' show AuditLogger;
 import '../utils/tool_args_parser.dart';
 
 /// 变更台账服务 — 记录每次修改性命令，支持查询和回滚
 class ChangeRecordService {
   static const _uuid = Uuid();
+
+  /// 输出摘要：脱敏前只取原始输出的尾部窗口。
+  ///
+  /// 依据（design §2.5 / §4.1）：超大输出（MB 级）不能整段进正则 —— 先截尾部
+  /// 2 KB 再做脱敏，既保留最有诊断价值的尾部错误，又把脱敏开销封在常数级。
+  static const int outputExcerptInputLimit = 2048;
+
+  /// 落库输出摘要的最大长度（含截断省略号）。
+  static const int outputExcerptMaxChars = 400;
+
+  /// `targets` 最大项数与单项最大长度（design §2.5）
+  static const int maxTargets = 10;
+  static const int maxTargetChars = 200;
+
+  /// `rollbackError` 最大长度（含截断省略号，design §2.5）
+  static const int maxRollbackErrorChars = 300;
 
   static final RegExp _sudoPrefixRegex =
       RegExp(r'^sudo\s+(?:-u\s+\S+\s+)?(?:-[A-Za-z]+\s+)*');
@@ -171,7 +190,104 @@ class ChangeRecordService {
     }
   }
 
-  /// 记录一条变更
+  /// 文件类工具的作用对象（展示用）：path / dst / remote / remoteDir 等
+  ///
+  /// 空值不加入；去重与长度上限交给 [sanitizeTargets] 统一收口。
+  static List<String> targetsForFileTool(String toolName, ToolArgs args) {
+    final raw = <String>[];
+    void add(String key) {
+      final v = args.getString(key).trim();
+      if (v.isNotEmpty) raw.add(v);
+    }
+
+    switch (toolName) {
+      case 'file_write':
+      case 'file_patch':
+      case 'local_file_write':
+      case 'local_file_patch':
+      case 'local_file_delete':
+        add('path');
+        break;
+      case 'local_file_move':
+        add('path');
+        add('dst');
+        break;
+      case 'sftp_upload':
+      case 'upload_to':
+      case 'sftp_download':
+      case 'file_sync':
+        // 传输 / 同步类：本机侧与远端侧都是受影响对象
+        add('local');
+        add('localDir');
+        add('remote');
+        add('remoteDir');
+        break;
+      default:
+        break;
+    }
+    return sanitizeTargets(raw) ?? const [];
+  }
+
+  /// 规范化目标列表：去空、去重、最多 [maxTargets] 项、每项 ≤ [maxTargetChars]
+  ///
+  /// 空结果返回 null（不落空数组）。顺序保持首次出现顺序，便于展示稳定。
+  static List<String>? sanitizeTargets(List<String>? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final seen = <String>{};
+    final out = <String>[];
+    for (final item in raw) {
+      var s = item.trim();
+      if (s.isEmpty) continue;
+      if (s.length > maxTargetChars) {
+        s = _tailChars(s, maxTargetChars - 1);
+        s = '…$s';
+      }
+      if (!seen.add(s)) continue;
+      out.add(s);
+      if (out.length >= maxTargets) break;
+    }
+    return out.isEmpty ? null : List.unmodifiable(out);
+  }
+
+  /// 构建脱敏后的输出摘要（尾部，≤ [outputExcerptMaxChars] 字符）
+  ///
+  /// 步骤（design §4.1）：
+  /// 1. 优先 `stderr`（失败诊断通常在这里），为空才取 `stdout`；
+  /// 2. 先截原始输出尾部 [outputExcerptInputLimit] 字符，避免对超大输出跑正则；
+  /// 3. 过 [SecretRedactor.redactOutput]（与审计日志同口径，敏感命令整段省略）；
+  /// 4. 再截尾部 [outputExcerptMaxChars] 字符；发生截断前置 `…`（计入上限）。
+  static String? buildOutputExcerpt(
+      String command, String? stdout, String? stderr) {
+    final preferred =
+        (stderr != null && stderr.trim().isNotEmpty) ? stderr : stdout;
+    if (preferred == null || preferred.trim().isEmpty) return null;
+
+    final boundedInput = _tailChars(preferred, outputExcerptInputLimit);
+    final redacted = SecretRedactor.redactOutput(command, boundedInput).trim();
+    if (redacted.isEmpty) return null;
+
+    if (redacted.length <= outputExcerptMaxChars) return redacted;
+    return '…${_tailChars(redacted, outputExcerptMaxChars - 1)}';
+  }
+
+  /// 取字符串尾部 [maxChars] 个 UTF-16 单元；不从代理对中间切开
+  static String _tailChars(String s, int maxChars) {
+    if (maxChars <= 0) return '';
+    if (s.length <= maxChars) return s;
+    var start = s.length - maxChars;
+    final unit = s.codeUnitAt(start);
+    // 低位代理（0xDC00–0xDFFF）不能作为子串开头，后移一位丢掉半个字符
+    if (unit >= 0xDC00 && unit <= 0xDFFF) start++;
+    return s.substring(start);
+  }
+
+  /// 记录一条变更。
+  ///
+  /// 新增参数全部可选（旧调用点不传行为不变）：[source] 标明来源，[targets]
+  /// 是作用对象，[exitCode]/[durationMs]/[stdout]/[stderr] 是执行证据，
+  /// [diffAdditions]/[diffDeletions] 是文件补丁行级统计。
+  /// 输出摘要在本方法内统一走 [buildOutputExcerpt] 脱敏截断，调用点不得自行
+  /// 拼装摘要（防止漏脱敏）；targets 经 [sanitizeTargets] 统一限量去重。
   static Future<ChangeRecord> record({
     required String hostId,
     required String command,
@@ -184,12 +300,21 @@ class ChangeRecordService {
     String? taskId,
     String? checkpointId,
     String? planId,
+    String? source,
+    List<String>? targets,
+    int? exitCode,
+    int? durationMs,
+    String? stdout,
+    String? stderr,
+    int? diffAdditions,
+    int? diffDeletions,
   }) async {
     final type = forceType ?? inferType(command);
     final rollbackCmd =
         forceType != null ? null : buildRollbackCommand(command, type);
     final hasLocalRestore =
         localRestoreFrom != null && localRestoreFrom.isNotEmpty;
+    final trimmedSource = source?.trim();
     final record = ChangeRecord(
       id: _uuid.v4(),
       hostId: hostId,
@@ -200,9 +325,19 @@ class ChangeRecordService {
           hasLocalRestore ? '本机文件还原' : (rollbackCmd != null ? '可自动回滚' : null),
       localRestoreFrom: localRestoreFrom,
       localRestoreTo: localRestoreTo,
+      source: (trimmedSource == null || trimmedSource.isEmpty)
+          ? null
+          : trimmedSource,
+      targets: sanitizeTargets(targets),
+      exitCode: exitCode,
+      durationMs: durationMs,
+      // 失败时优先 stderr 诊断，成功时取 stdout 主输出（stderr 常是无关告警）
+      outputExcerpt: buildOutputExcerpt(command, stdout, success ? null : stderr),
+      diffAdditions: diffAdditions,
+      diffDeletions: diffDeletions,
       timestamp: DateTime.now(),
       success: success,
-      username: username,
+      username: username ?? _cachedHostUsername(hostId),
       conversationId: conversationId,
       taskId: taskId,
       checkpointId: checkpointId,
@@ -212,38 +347,215 @@ class ChangeRecordService {
     return record;
   }
 
-  /// 标记某条记录已回滚
-  static Future<void> markRolledBack(String recordId) async {
-    final record = ChangeRecordsDao.getCachedById(recordId);
-    if (record != null) {
-      record.rolledBack = true;
-      await ChangeRecordsDao.upsert(record);
+  /// 从已加载的主机缓存补 username（可选字段，取不到就留 null）
+  static String? _cachedHostUsername(String hostId) {
+    try {
+      final name = HostsDao.getCachedById(hostId)?.username.trim();
+      return (name == null || name.isEmpty) ? null : name;
+    } catch (_) {
+      return null;
     }
   }
 
-  /// 查询某主机的变更历史（按时间倒序）
-  static List<ChangeRecord> getHistory(String hostId, {int limit = 100}) {
-    return ChangeRecordsDao.getCachedByHost(hostId, limit: limit);
+  /// 回滚结果落账（单条回滚与任务级回滚共用唯一写入口）
+  ///
+  /// 同时维护 `rolledBack` 兼容镜像（仅 success 为 true）。写库异常向上抛，
+  /// 由调用方决定 warn 后继续 —— 已成功的回滚不能因为台账写失败被报成失败。
+  static Future<void> applyRollbackOutcome(
+    String recordId,
+    ChangeRollbackStatus status, {
+    String? error,
+  }) async {
+    if (status == ChangeRollbackStatus.none) return;
+    final record = await ChangeRecordsDao.getById(recordId);
+    if (record == null) {
+      agentLogger.warn('ChangeRecord',
+          '回滚结果写账跳过(记录不存在): recordId=$recordId, status=${status.name}');
+      return;
+    }
+
+    final prevStatus = record.rollbackStatus;
+    final prevAt = record.rollbackAt;
+    final prevError = record.rollbackError;
+    final prevRolledBack = record.rolledBack;
+
+    record.rollbackStatus = status;
+    record.rollbackAt = DateTime.now();
+    record.rollbackError = status == ChangeRollbackStatus.failed
+        ? _sanitizeRollbackError(record, error)
+        : null;
+    record.rolledBack = status == ChangeRollbackStatus.success;
+    try {
+      await ChangeRecordsDao.upsert(record);
+    } catch (e) {
+      // 写库失败回滚内存态：否则缓存显示已撤销、重启后却变回未回滚
+      record.rollbackStatus = prevStatus;
+      record.rollbackAt = prevAt;
+      record.rollbackError = prevError;
+      record.rolledBack = prevRolledBack;
+      rethrow;
+    }
   }
 
-  /// 查询所有主机的变更历史（按时间倒序）
-  static List<ChangeRecord> getAllHistory({int limit = 200}) {
-    final all = ChangeRecordsDao.cachedAll;
-    return all.take(limit).toList();
+  /// 批量落账（任务级回滚报告写回）：逐条隔离失败，单条写失败不影响其余记录
+  static Future<void> applyOutcomes(List<RollbackOutcome> outcomes) async {
+    for (final outcome in outcomes) {
+      if (outcome.status == ChangeRollbackStatus.none) continue;
+      try {
+        if (outcome.status == ChangeRollbackStatus.success) {
+          final existing = await ChangeRecordsDao.getById(outcome.recordId);
+          if (existing != null &&
+              existing.rolledBack &&
+              existing.effectiveRollbackStatus == ChangeRollbackStatus.success) {
+            // executeRollback 内已落过 success，跳过重复写；
+            // 若那次写账失败（记录仍未 success），这里会自然重试。
+            continue;
+          }
+        }
+        await applyRollbackOutcome(outcome.recordId, outcome.status,
+            error: outcome.error);
+      } catch (e) {
+        agentLogger.warn('ChangeRecord',
+            '任务回滚结果写账失败(忽略): recordId=${outcome.recordId}, '
+            'status=${outcome.status.name}, err=$e');
+      }
+    }
   }
 
-  /// 取"一次任务"的全部变更，按**执行顺序**返回。
+  /// 对错误原因脱敏并截断（仅 failed 使用）
+  static String? _sanitizeRollbackError(ChangeRecord record, String? error) {
+    if (error == null) return null;
+    final trimmed = error.trim();
+    if (trimmed.isEmpty) return null;
+    final redacted = SecretRedactor.redactOutput(
+      record.rollbackCommand ?? record.command,
+      trimmed,
+    );
+    if (redacted.length <= maxRollbackErrorChars) return redacted;
+    return '…${_tailChars(redacted, maxRollbackErrorChars - 1)}';
+  }
+
+  /// executeRollback 内的安全落账：写账失败只告警，不把成功回滚报成失败
+  static Future<void> _landRollbackOutcome(
+    ChangeRecord record,
+    ChangeRollbackStatus status, {
+    String? error,
+  }) async {
+    try {
+      await applyRollbackOutcome(record.id, status, error: error);
+    } catch (e) {
+      agentLogger.warn('ChangeRecord',
+          '回滚结果写账失败(忽略): recordId=${record.id}, status=${status.name}, err=$e');
+    }
+  }
+
+  /// 标记某条记录已回滚（兼容入口：等价于落 success 结果）
+  static Future<void> markRolledBack(String recordId) =>
+      applyRollbackOutcome(recordId, ChangeRollbackStatus.success);
+
+  /// 查询某主机的变更历史（按时间倒序，SQL 查询）
+  static Future<List<ChangeRecord>> getHistory(String hostId,
+      {int limit = 100}) {
+    return ChangeRecordsDao.getByHost(hostId, limit: limit);
+  }
+
+  /// 查询所有主机的变更历史（按时间倒序，SQL 查询）
+  static Future<List<ChangeRecord>> getAllHistory({int limit = 200}) async {
+    final page = await ChangeRecordsDao.queryPage(limit: limit);
+    return page.records;
+  }
+
+  /// 把关键字里"库里没有的匹配维度"（主机显示名、类型文案）换算成集合。
+  ///
+  /// 命令 / targets / hostId / type.name 由 DAO 在 SQL 里匹配；hostName 与
+  /// 本地化类型文案不在表里，只能先在 Dart 侧算成 hostId / ChangeType 集合。
+  static ({Set<String> hostIds, Set<ChangeType> types}) _keywordTargets(
+    String keyword, {
+    Map<String, String> hostNames = const {},
+    String? Function(ChangeType)? typeLabelOf,
+  }) {
+    final kw = keyword.trim().toLowerCase();
+    if (kw.isEmpty) return (hostIds: const {}, types: const {});
+    final hostIds = hostNames.entries
+        .where((e) => e.value.toLowerCase().contains(kw))
+        .map((e) => e.key)
+        .toSet();
+    final types = ChangeType.values.where((t) {
+      if (t.name.toLowerCase().contains(kw)) return true;
+      final label = typeLabelOf?.call(t);
+      return label != null && label.toLowerCase().contains(kw);
+    }).toSet();
+    return (hostIds: hostIds, types: types);
+  }
+
+  /// 台账分页查询（SQL 过滤/排序/LIMIT；大表下不再全量读进内存）
+  ///
+  /// 关键字大小写不敏感（SQLite LIKE 对 ASCII 不敏感），匹配 command、
+  /// targets、hostId、调用方提供的 hostName 与类型文案（含类型枚举名）。
+  /// [limit] / [offset] 控制分页，返回的 `total` 是满足条件的总条数。
+  static Future<ChangeRecordPage> query({
+    String? hostId,
+    ChangeType? type,
+    bool onlyRollbackable = false,
+    bool onlyRollbackFailed = false,
+    String keyword = '',
+    Map<String, String> hostNames = const {},
+    String? Function(ChangeType)? typeLabelOf,
+    int limit = 100,
+    int offset = 0,
+  }) {
+    final kw =
+        _keywordTargets(keyword, hostNames: hostNames, typeLabelOf: typeLabelOf);
+    return ChangeRecordsDao.queryPage(
+      hostId: hostId,
+      type: type,
+      onlyRollbackable: onlyRollbackable,
+      onlyRollbackFailed: onlyRollbackFailed,
+      keyword: keyword,
+      keywordHostIds: kw.hostIds,
+      keywordTypes: kw.types,
+      limit: limit,
+      offset: offset,
+    );
+  }
+
+  /// 全主机总览：按主机聚合（与 [query] 同一套筛选口径），按最近变更倒序
+  static Future<List<HostChangeSummary>> hostSummaries({
+    ChangeType? type,
+    bool onlyRollbackable = false,
+    bool onlyRollbackFailed = false,
+    String keyword = '',
+    Map<String, String> hostNames = const {},
+    String? Function(ChangeType)? typeLabelOf,
+  }) {
+    final kw =
+        _keywordTargets(keyword, hostNames: hostNames, typeLabelOf: typeLabelOf);
+    return ChangeRecordsDao.hostSummaries(
+      type: type,
+      onlyRollbackable: onlyRollbackable,
+      onlyRollbackFailed: onlyRollbackFailed,
+      keyword: keyword,
+      keywordHostIds: kw.hostIds,
+      keywordTypes: kw.types,
+    );
+  }
+
+  /// 取"一次任务"的全部变更，按**执行顺序**（旧→新）返回。
   ///
   /// 必须绕过界面的筛选条件：台账页可能正开着"只看可回滚"或"只看某主机"，
   /// 用那张过滤后的列表分组会出两种错 —— 按钮上的步数偏小；按主机筛过之后
   /// "回滚本任务"只回滚了那一台，用户却以为整个任务都撤干净了。
-  static List<ChangeRecord> getTaskSteps(String conversationId) {
+  static Future<List<ChangeRecord>> getTaskSteps(String conversationId) async {
     if (conversationId.isEmpty) return const [];
-    final all = ChangeRecordsDao.cachedAll
-        .where((r) => r.conversationId == conversationId)
-        .toList();
-    // cachedAll 是时间倒序（新→旧），翻成执行顺序（旧→新）
-    return all.reversed.toList(growable: false);
+    final map = await ChangeRecordsDao.getByConversationIds([conversationId]);
+    return map[conversationId] ?? const [];
+  }
+
+  /// 批量取多个任务的全部步骤（台账页预取任务头 / 任务级回滚用）：
+  /// conversationId → 执行顺序（旧→新）记录列表。
+  static Future<Map<String, List<ChangeRecord>>> getTaskStepsBatch(
+      Iterable<String> conversationIds) {
+    return ChangeRecordsDao.getByConversationIds(conversationIds);
   }
 
   /// 执行回滚
@@ -269,20 +581,33 @@ class ChangeRecordService {
       return null;
     }
     if (executor == null || !executor.isConnected) {
+      // 未真正尝试：不改状态（UI 在调用前已拦截并提示）
       return null;
     }
     // 安全检查：回滚命令本身不能是 blocked 级（如 rm -rf /）
     final rollbackSafety = SafetyGuard.check(record.rollbackCommand!);
     if (rollbackSafety == SafetyLevel.blocked) {
+      final message = '回滚命令被安全系统拦截: ${record.rollbackCommand}';
+      await _landRollbackOutcome(record, ChangeRollbackStatus.failed,
+          error: message);
       return CommandResult(
         stdout: '',
-        stderr: '回滚命令被安全系统拦截: ${record.rollbackCommand}',
+        stderr: message,
         exitCode: -1,
         duration: Duration.zero,
       );
     }
-    final result = await executor.executeAndWait(record.rollbackCommand!,
-        timeout: timeout);
+    CommandResult result;
+    try {
+      result = await executor.executeAndWait(record.rollbackCommand!,
+          timeout: timeout);
+    } catch (e) {
+      // 执行器异常（例如等待期间连接断开）：这是一次失败的尝试，先落账再
+      // 向上抛原始错误；写账自身失败已在 [_landRollbackOutcome] 内消化。
+      await _landRollbackOutcome(record, ChangeRollbackStatus.failed,
+          error: e.toString());
+      rethrow;
+    }
     // 审计日志：记录回滚命令的执行（无论成败）
     try {
       await AuditLogger.log(
@@ -298,7 +623,13 @@ class ChangeRecordService {
       );
     } catch (_) {}
     if (result.success) {
-      await markRolledBack(record.id);
+      await _landRollbackOutcome(record, ChangeRollbackStatus.success);
+    } else {
+      final reason = result.stderr.trim().isNotEmpty
+          ? result.stderr
+          : '退出码 ${result.exitCode}';
+      await _landRollbackOutcome(record, ChangeRollbackStatus.failed,
+          error: reason);
     }
     return result;
   }
@@ -319,7 +650,11 @@ class ChangeRecordService {
       final srcIsDir = Directory(from).existsSync();
       final srcIsFile = !srcIsDir && File(from).existsSync();
       if (!srcIsDir && !srcIsFile) {
-        return _restoreFailure('$stage失败：副本已不存在（$from），无法还原');
+        final msg = '$stage失败：副本已不存在（$from），无法还原';
+        await _landRollbackOutcome(record, ChangeRollbackStatus.failed,
+            error: msg);
+        await _auditRestore(record, msg, ok: false);
+        return _restoreFailure(msg);
       }
 
       final parent = p.dirname(to);
@@ -348,7 +683,7 @@ class ChangeRecordService {
       final message = displaced == null
           ? '$stage完成：$from → $to'
           : '$stage完成：$from → $to（还原前的现有文件已另存为 $displaced）';
-      await markRolledBack(record.id);
+      await _landRollbackOutcome(record, ChangeRollbackStatus.success);
       await _auditRestore(record, message, ok: true);
       return CommandResult(
         stdout: message,
@@ -358,6 +693,8 @@ class ChangeRecordService {
       );
     } catch (e) {
       final msg = '$stage失败：$e';
+      await _landRollbackOutcome(record, ChangeRollbackStatus.failed,
+          error: msg);
       await _auditRestore(record, msg, ok: false);
       return _restoreFailure(msg);
     }

@@ -16,6 +16,27 @@ enum UserEditState {
   unknown,
 }
 
+/// 单条记录的落账结果（记录级，供页面写回台账）
+///
+/// 与 [TaskRollbackReport] 的计数是"汇总 vs 明细"关系：计数给 snackbar 分账，
+/// outcomes 给每条记录落下真实状态（`failed` 带 error，`notProcessed` 让用户
+/// 知道还能重试）。两者必须由同一次循环产生，不能各算一份。
+class RollbackOutcome {
+  final String recordId;
+  final ChangeRollbackStatus status;
+  final String? error;
+
+  const RollbackOutcome({
+    required this.recordId,
+    required this.status,
+    this.error,
+  });
+
+  @override
+  String toString() =>
+      'RollbackOutcome($recordId, ${status.name}${error == null ? '' : ', error=$error'})';
+}
+
 /// 一次任务级回滚的结果（§7.2）
 ///
 /// 语义要点：**报告不是"成功/失败"二元，而是分账** —— 回滚了几步、跳过了
@@ -46,6 +67,9 @@ class TaskRollbackReport {
 
   final List<String> failures;
 
+  /// 记录级结果明细（不含"此前已回滚"的记录 —— 它们已是 success）
+  final List<RollbackOutcome> outcomes;
+
   const TaskRollbackReport({
     this.reverted = 0,
     this.skippedIrreversible = 0,
@@ -54,6 +78,7 @@ class TaskRollbackReport {
     this.unverified = 0,
     this.remaining = 0,
     this.failures = const [],
+    this.outcomes = const [],
   });
 
   bool get didAnything => reverted > 0;
@@ -123,62 +148,105 @@ class TaskRollback {
     var skippedUserModified = 0;
     var skippedAlreadyRolledBack = 0;
     var unverified = 0;
+    var remaining = 0;
     var stopped = false;
     final failures = <String>[];
+    final outcomes = <RollbackOutcome>[];
 
     for (final record in ordered) {
-      if (stopped) continue; // 剩余步数在循环后统一计数
+      if (stopped) {
+        // 因前序失败 / 异常未再处理：逐条记 notProcessed，用户可单独重试
+        remaining++;
+        outcomes.add(RollbackOutcome(
+          recordId: record.id,
+          status: ChangeRollbackStatus.notProcessed,
+        ));
+        continue;
+      }
 
       if (!record.isRollbackable) {
         // 无回滚命令、也无本机还原对：认了，不编一个"已回滚"
         skippedIrreversible++;
+        outcomes.add(RollbackOutcome(
+          recordId: record.id,
+          status: ChangeRollbackStatus.skippedIrreversible,
+        ));
         continue;
       }
-      if (record.rolledBack) {
+      if (record.rolledBack ||
+          record.effectiveRollbackStatus == ChangeRollbackStatus.success) {
+        // 之前已回滚成功：不再重复，也不产生 outcome（记录本就是 success）
         skippedAlreadyRolledBack++;
         continue;
       }
 
-      final state = await (stateProbe ?? defaultProbe)(record);
+      // 循环内每个异步步骤都要有失败落点（AGENTS.md R1）：探测 / 取执行器 /
+      // 执行回滚抛出异常时，兜底成 failed outcome + 停止，而不是让 execute()
+      // 整体抛出、把已完成步骤的结果全部丢掉。
+      UserEditState state;
+      try {
+        state = await (stateProbe ?? defaultProbe)(record);
+      } catch (e) {
+        final reason = '状态探测异常：$e';
+        failures.add(_describe(record, reason));
+        outcomes.add(RollbackOutcome(
+          recordId: record.id,
+          status: ChangeRollbackStatus.failed,
+          error: reason,
+        ));
+        stopped = true;
+        continue;
+      }
       if (state == UserEditState.modified) {
         skippedUserModified++;
+        outcomes.add(RollbackOutcome(
+          recordId: record.id,
+          status: ChangeRollbackStatus.skippedUserModified,
+        ));
         continue;
       }
-      if (state == UserEditState.unknown) unverified++;
+      final isUnverified = state == UserEditState.unknown;
 
-      CommandExecutor? executor;
-      if (!record.isLocalFileRestore) {
-        executor = await executorResolver?.call(record.hostId);
+      CommandResult? result;
+      String? failureReason;
+      try {
+        CommandExecutor? executor;
+        if (!record.isLocalFileRestore) {
+          executor = await executorResolver?.call(record.hostId);
+        }
+        result =
+            await (rollback ?? ChangeRecordService.executeRollback)(record, executor);
+      } catch (e) {
+        failureReason = '回滚执行异常：$e';
       }
-      final result =
-          await (rollback ?? ChangeRecordService.executeRollback)(record, executor);
 
-      if (result == null) {
-        failures.add(_describe(record, '无法执行：主机不可用或该记录没有可用的回滚方式'));
+      if (failureReason == null) {
+        if (result == null) {
+          failureReason = '无法执行：主机不可用或该记录没有可用的回滚方式';
+        } else if (!result.success) {
+          failureReason = result.stderr.trim().isNotEmpty
+              ? result.stderr.trim()
+              : '退出码 ${result.exitCode}';
+        }
+      }
+
+      if (failureReason != null) {
+        failures.add(_describe(record, failureReason));
+        outcomes.add(RollbackOutcome(
+          recordId: record.id,
+          status: ChangeRollbackStatus.failed,
+          error: failureReason,
+        ));
         stopped = true;
         continue;
       }
-      if (!result.success) {
-        final reason = result.stderr.trim().isNotEmpty
-            ? result.stderr.trim()
-            : '退出码 ${result.exitCode}';
-        failures.add(_describe(record, reason));
-        stopped = true;
-        continue;
-      }
+
+      if (isUnverified) unverified++;
       reverted++;
-    }
-
-    // 失败后未处理的步数：把已处理的部分扣掉
-    var remaining = 0;
-    if (stopped) {
-      final handled = reverted +
-          skippedIrreversible +
-          skippedUserModified +
-          skippedAlreadyRolledBack +
-          failures.length;
-      remaining = ordered.length - handled;
-      if (remaining < 0) remaining = 0;
+      outcomes.add(RollbackOutcome(
+        recordId: record.id,
+        status: ChangeRollbackStatus.success,
+      ));
     }
 
     return TaskRollbackReport(
@@ -189,6 +257,7 @@ class TaskRollback {
       unverified: unverified,
       remaining: remaining,
       failures: List.unmodifiable(failures),
+      outcomes: List.unmodifiable(outcomes),
     );
   }
 

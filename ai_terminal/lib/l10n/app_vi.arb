@@ -1416,63 +1416,63 @@
   "ut_bf6e849886": "Các hoạt động có rủi ro cao đã bị chặn bởi chính sách bảo mật",
   "ut_873cf0baa9": "Đường dẫn trống",
   "ut_4370f90a2c": "Đường dẫn trống sau khi chuẩn hóa",
-  "ut_0abbb47931": "Phiên đăng nhập",
+  "ut_0abbb47931": "Đăng nhập phiên",
   "ut_79ab7ea24e": "Đăng xuất phiên",
-  "ut_dc687b5190": "10.000 dòng",
+  "ut_dc687b5190": "10.000 hàng",
   "ut_b80d4fdf1b": "Chưa có mô hình nào được định cấu hình",
-  "ut_62197ba790": "Đã đóng · AI chỉ dựa vào bối cảnh địa phương",
-  "ut_88b11effff": "Khóa ứng dụng đang bật",
-  "ut_aae6a1b7f8": "Khóa ứng dụng chưa được bật",
-  "ut_7355cf069a": "Giờ an toàn chưa được bật",
+  "ut_62197ba790": "Đã đóng · AI chỉ dựa vào ngữ cảnh cục bộ",
+  "ut_88b11effff": "Khóa ứng dụng được bật",
+  "ut_aae6a1b7f8": "Khóa ứng dụng không bật",
+  "ut_7355cf069a": "Thời gian bảo mật chưa được bật",
   "ut_22b7a960c1": "Chưa có máy chủ",
-  "ut_bf73a41ef9": "chưa có quy tắc nào",
+  "ut_bf73a41ef9": "Chưa có quy tắc nào",
   "ut_a86e6d7ade": "Chưa bật",
-  "ut_c61e7e68e8": "Đã bật · Địa chỉ webhook bị thiếu và không thể gửi được.",
-  "ut_6839af3e8f": "Đã bật · Nhắc nhở cho từng nhiệm vụ",
-  "ut_f9ab3c28bf": "Đã bật · Chỉ cảnh báo khi thất bại",
+  "ut_c61e7e68e8": "Đã bật · Địa chỉ webhook bị thiếu và không thể gửi đi",
+  "ut_6839af3e8f": "Đã bật · Mọi tác vụ sẽ được nhắc nhở rằng",
+  "ut_f9ab3c28bf": "Đã bật · Chỉ được nhắc khi thất bại",
   "ut_f500e9fc9a": "Mẫu lệnh có biến",
-  "ut_2d8f504c07": "Danh sách kiểm tra nhiều bước",
+  "ut_2d8f504c07": "Danh sách thao tác nhiều bước",
   "ut_f53531d72c": "Nguồn và kết quả của mỗi lệnh",
-  "ut_5aa2535411": "Ai đã thay đổi cái gì khi nào?",
-  "ut_49efe264bb": "Nhiều thời gian chờ lệnh",
-  "ut_b1eedc7da7": "Tăng tốc độ cho các mạng chậm và giảm tốc độ để khắc phục sự cố kết nối bị kẹt.",
+  "ut_5aa2535411": "Ai đã thay đổi cái gì khi",
+  "ut_49efe264bb": "Hệ số thời gian chờ lệnh",
+  "ut_b1eedc7da7": "Tăng khi mạng chậm và giảm để khắc phục sự cố bị mắc kẹt.",
   "ut_0ef39843c1": "Dán nội dung",
-  "ut_cfae7855b2": "Chọn từ tập tin",
+  "ut_cfae7855b2": "Chọn từ tệp",
   "ut_f77e687e7f": "Đã bật · Địa chỉ cần điền",
-  "ut_bb68aeb526": "Đã định cấu hình · Tiêm tự động AI",
+  "ut_bb68aeb526": "Đã định cấu hình · Tự động chèn AI ​​",
   "ut_1f46b82540": "Hết thời gian kết nối",
   "ut_beac562f56": "Đã tải khóa riêng đã lưu",
-  "ut_8b9d8a0293": "Không có mục chính tắc nào để xuất",
+  "ut_8b9d8a0293": "Không có mục nhập thông số kỹ thuật nào có thể xuất",
   "ut_9e0a441f63": "Xuất thông số kỹ thuật nội bộ",
-  "ut_393f76846d": "Nhập thông số kỹ thuật nội bộ",
+  "ut_393f76846d": "Nhập thông số nội bộ",
   "ut_c1358ed65a": "Xóa thông số kỹ thuật",
-  "ut_2d0ac889f0": "quy định nội bộ",
+  "ut_2d0ac889f0": "Thông số nội bộ",
   "ut_b8ff31b60e": "Nhập JSON",
   "ut_70148cd17d": "Xuất JSON",
-  "ut_a25e5f2908": "Chưa có thông số kỹ thuật nội bộ",
-  "ut_0a354147d1": "nghiêm khắc",
+  "ut_a25e5f2908": "Không có thông số kỹ thuật nội bộ",
+  "ut_0a354147d1": "Nghiêm ngặt",
   "ut_e35e26caf1": "Đề xuất",
   "ut_321c7d5cbd": "Ví dụ: nginx chỉ thay đổi conf.d",
-  "ut_c841026fad": "Viết các ràng buộc rõ ràng bằng ngôn ngữ tự nhiên và AI sẽ tuân theo chúng một cách chính xác.\nVí dụ: mạng nội bộ sử dụng mirror.corp.internal và không sử dụng nguồn apt của mạng công cộng.",
-  "ut_cbf092e19a": "máy chủ MCP",
-  "ut_3ee244446d": "Bổ sung nhanh:",
+  "ut_c841026fad": "Viết các ràng buộc rõ ràng bằng ngôn ngữ tự nhiên và AI sẽ tuân theo nguyên trạng của chúng.\nVí dụ: mạng nội bộ sử dụng mirror.corp.internal và không sử dụng nguồn apt của mạng công cộng.",
+  "ut_cbf092e19a": "Máy chủ MCP",
+  "ut_3ee244446d": "Thêm nhanh:",
   "ut_76aba21781": "Chưa có máy chủ MCP",
   "ut_23784ffbb8": "Thêm",
   "ut_bf9a7280ff": "Kết nối lại",
-  "ut_b3ea1460b7": "(điểm cuối không được định cấu hình)",
+  "ut_b3ea1460b7": "(Điểm cuối không được định cấu hình)",
   "ut_c6f94e5dc4": "Ngắt kết nối",
-  "ut_a037d357eb": "kết nối",
+  "ut_a037d357eb": "Kết nối",
   "ut_d58e58c337": "Công cụ và khả năng",
   "ut_ac3cdbdaa3": "Yêu cầu ủy quyền OAuth",
   "ut_6d628c3737": "Ủy quyền đăng nhập",
   "ut_55b9a7e0c0": "Sao chép liên kết ủy quyền",
-  "ut_8173ace3f3": "công cụ chỉ đọc",
-  "ut_936b003fe8": "phá hoại",
-  "ut_bc386dcd56": "bên ngoài",
+  "ut_8173ace3f3": "Công cụ chỉ đọc",
+  "ut_936b003fe8": "Phá hủy",
+  "ut_bc386dcd56": "Bên ngoài",
   "ut_eb15558933": "Đại lý có sẵn",
   "ut_4fc8541fe1": "Không mở",
-  "ut_fcabd36585": "không có tham số",
-  "ut_7889ed8608": "Thông số:",
+  "ut_fcabd36585": "Không có tham số",
+  "ut_7889ed8608": "Tham số:",
   "ut_69440da7fa": "Nhật ký gần đây",
   "ut_0dbb5c7bd4": "Đã tắt",
   "ut_f50cfe7b3a": "Không được kết nối",
@@ -1630,88 +1630,88 @@
   "ut_c259d39a21": "Đã khôi phục trạng thái được lưu lần cuối",
   "ut_1595af9c76": "thiết lập lại trạng thái",
   "ut_5046a76cef": "Đang chờ xác nhận",
-  "ut_3a760ee340": "Đang thực hiện",
-  "ut_9b47257520": "Bị đình chỉ",
-  "ut_6bafadcb9f": "⏸️ Nhiệm vụ đã bị tạm dừng, bạn có thể nhấp vào tiếp tục để tiếp tục",
-  "ut_5384a63ffb": "♥️ Nhiệm vụ đã được tiếp tục, tiếp tục thực hiện...",
-  "ut_48eb86eca2": "⚠️ AI tuyên bố hoàn thành mà không thực sự thực hiện lệnh, yêu cầu xác minh thực tế",
-  "ut_c975d9cfca": "…(Câu trả lời quá dài và đã bị cắt ngắn)",
-  "ut_c0bd0404a4": "Đối với các lệnh gốc, vui lòng sử dụng công cụ local_exec để thay thế.",
-  "ut_a3621ea638": "Đánh chặn khi phong tỏa mạng",
-  "ut_6c86646cba": "Chế độ chỉ đọc được bật và việc thực thi lệnh này bị từ chối.",
+  "ut_3a760ee340": "Thực thi",
+  "ut_9b47257520": "Tạm dừng",
+  "ut_6bafadcb9f": "⏸️ Tác vụ đã bị tạm dừng, bạn có thể nhấp vào Tiếp tục để tiếp tục",
+  "ut_5384a63ffb": "▶ Tác vụ đã được tiếp tục, tiếp tục thực hiện...",
+  "ut_48eb86eca2": "⚠️ AI tuyên bố đã hoàn thành mà không thực sự thực hiện lệnh, yêu cầu xác minh thực tế",
+  "ut_c975d9cfca": "... (Câu trả lời quá dài, bị cắt ngắn)",
+  "ut_c0bd0404a4": "Vui lòng sử dụng local_exec thay cho các lệnh gốc Công cụ",
+  "ut_a3621ea638": "Chặn trong mạng phong tỏa",
+  "ut_6c86646cba": "Chế độ chỉ đọc được bật, lệnh này bị từ chối thực thi",
   "ut_6140f3dac8": "Chế độ cấp phép hiện tại, lệnh này bị từ chối thực thi",
-  "ut_b14923e57e": "Hỏi",
-  "ut_287a6d5c24": "tự động",
-  "ut_64b5e22817": "✅ Người dùng đã xác nhận, bắt đầu thực hiện...",
-  "ut_748164be56": "⚠️ AI gọi tool nhưng không nói rõ tên tool",
-  "ut_ee157cb455": "⏳ Tiếp tục...",
-  "ut_7d89802fc1": "Tổ chức kết luận",
-  "ut_42d195aa5d": "Đang mở hệ thống con SFTP...",
-  "ut_a70224cf55": "Tải lên đã hoàn tất",
+  "ut_b14923e57e": "Câu hỏi",
+  "ut_287a6d5c24": "Tự động",
+  "ut_64b5e22817": "✅ Người dùng đã được xác nhận, bắt đầu thực thi...",
+  "ut_748164be56": "⚠️ AI gọi công cụ nhưng không chỉ định tên công cụ",
+  "ut_ee157cb455": "⏳ Tiếp tục thực thi...",
+  "ut_7d89802fc1": "Sắp xếp kết luận",
+  "ut_42d195aa5d": "Mở hệ thống con SFTP...",
+  "ut_a70224cf55": "Tải lên hoàn tất",
   "ut_3ce3c27270": "Tải xuống hoàn tất",
   "ut_90b80824a2": "Đã dừng đồng bộ hóa tệp",
-  "ut_948df560e2": "Đồng bộ hóa tệp đã dừng",
-  "ut_c6a06709f5": "Đang bắt đầu đồng bộ hóa tệp...",
-  "ut_88dfa9a69c": "Thiếu tham số: yêu cầu chế độ (remote/local_file/ssh_hostkey)",
-  "ut_c767a0bfa3": "Phạm vi cổng là bất hợp pháp (1-65535)",
-  "ut_7400d2fd8c": "certPath chứa các ký tự không hợp lệ (dấu ngoặc kép/dấu chấm phẩy/ống/dấu ngược, v.v.)",
+  "ut_948df560e2": "Đã dừng đồng bộ hóa tệp",
+  "ut_c6a06709f5": "Đã bắt đầu đồng bộ hóa tệp...",
+  "ut_88dfa9a69c": "Thiếu tham số: chế độ bắt buộc (từ xa/local_file/ssh_hostkey)",
+  "ut_c767a0bfa3": "Phạm vi cổng không hợp lệ (1-65535)",
+  "ut_7400d2fd8c": "certPath chứa các ký tự không hợp lệ (không có dấu ngoặc kép/dấu chấm phẩy/ống/dấu ngược, v.v.)",
   "ut_272d2f4a52": "Đọc dấu vân tay của khóa máy chủ SSH...",
-  "ut_049487ff40": "Thiếu tham số: nội dung hoặc content_b64 phải cung cấp một tham số",
-  "ut_7515f1e67e": "Ghi SFTP không thành công, đang khôi phục bản sao lưu...",
-  "ut_ee8e576b01": "Tệp gốc được khôi phục từ bản sao lưu",
-  "ut_a3714eed7b": "Ghi SFTP không thành công, đang thử chế độ PTY stdin (cat > file)...",
+  "ut_049487ff40": "Thiếu tham số: nội dung hoặc content_b64 phải cung cấp một",
+  "ut_7515f1e67e": "SFTP ghi không thành công, khôi phục sao lưu...",
+  "ut_ee8e576b01": "Tệp gốc đã được khôi phục từ bản sao lưu",
+  "ut_a3714eed7b": "Không thể ghi SFTP, hãy thử chế độ PTY stdin (cat > file)...",
   "ut_ca59f0145f": "Đang sao lưu các tập tin gốc...",
-  "ut_ed571dc1ef": "tập tin cục bộ",
-  "ut_aeff3a9157": "Ghi trực tiếp cục bộ không thành công, cố gắng ghi qua shell hiện tại...",
-  "ut_751b0202ff": "stdin PTY địa phương",
-  "ut_ddd5f79db8": "PTY stdin địa phương + sudo tee",
-  "ut_e67f272887": "  Lưu ý: Quá trình hiện tại không có quyền đọc tệp gốc và không thể tạo bản sao lưu.",
-  "ut_d1dd8a4a86": "Phiên hiện tại không có quyền truy cập vào mục nhập mật khẩu. Vui lòng điền mật khẩu sudo trong cài đặt máy chủ.",
-  "ut_cdfaed0dc5": "Đợi người dùng nhập mật khẩu sudo…",
+  "ut_ed571dc1ef": "Tệp cục bộ",
+  "ut_aeff3a9157": "Ghi trực tiếp cục bộ không thành công, hãy thử ghi qua shell hiện tại...",
+  "ut_751b0202ff": "stdin PTY cục bộ",
+  "ut_ddd5f79db8": "stdin PTY cục bộ + sudo tee",
+  "ut_e67f272887": "Lưu ý: Quá trình hiện tại không có quyền đọc tệp gốc và không thể tạo bản sao lưu.",
+  "ut_d1dd8a4a86": "Phiên hiện tại không có quyền nhập mật khẩu, vui lòng điền mật khẩu sudo trong cài đặt máy chủ",
+  "ut_cdfaed0dc5": "Đang đợi người dùng nhập mật khẩu sudo...",
   "ut_6d06b21d26": "Người dùng không cung cấp mật khẩu (hủy hoặc nhập trống). Vui lòng sử dụng Hành động: thay vào đó hãy yêu cầu xác nhận với người dùng hoặc thực thi ở chế độ không có đặc quyền.",
   "ut_de63930b16": "Trải nghiệm xác minh gốc",
   "ut_587234aed7": "Bài viết này đã bị cắt ngắn",
   "ut_fb8896831d": "Tổng số tiền vượt quá giới hạn và các mục nhập tiếp theo đã bị cắt bớt.",
-  "ut_89d6d1508a": "Nền tảng hiện tại không hỗ trợ thực thi lệnh gốc (chỉ máy tính để bàn Windows / macOS / Linux).",
-  "ut_4d2a25adb6": "Thiếu tham số: yêu cầu truy vấn",
-  "ut_039e6df512": "\nLưu ý: Số lượng tệp đã đạt đến giới hạn trên là 5000. Quá trình truyền tải sẽ không tiếp tục. Vui lòng sử dụng hình cầu hoặc đường dẫn hẹp hơn để thu hẹp phạm vi.",
+  "ut_89d6d1508a": "Nền tảng hiện tại không hỗ trợ thực thi lệnh gốc (chỉ hỗ trợ máy tính để bàn Windows / macOS / Linux).",
+  "ut_4d2a25adb6": "Thiếu tham số: bắt buộc phải truy vấn",
+  "ut_039e6df512": "Lưu ý: Số lượng tệp đã đạt đến giới hạn trên là 5000 và quá trình truyền tải sẽ không tiếp tục. Vui lòng sử dụng đường dẫn toàn cầu hoặc đường dẫn hẹp hơn để thu hẹp phạm vi",
   "ut_4d2db00134": "Thiếu đối số: nội dung hoặc nội dung_b64 Phải cung cấp một đối số. Vui lòng viết nhiều dòng nội dung trên cùng một dòng và sử dụng \\n để biểu thị ngắt dòng.",
   "ut_1d0e0057ce": "[Quy trình đã thoát]",
-  "ut_80fbd0db5a": "Ủy quyền OAuth đã hết hạn, vui lòng đăng nhập lại",
+  "ut_80fbd0db5a": "OAuth ủy quyền đã hết hạn, vui lòng đăng nhập lại",
   "ut_3212b67b4f": "(Công cụ MCP trả về kết quả trống)",
   "ut_3043a371fb": "Cuộc gọi MCP đã bị hủy",
-  "ut_4b697ab9d4": "Máy chủ MCP này không cung cấp lời nhắc.",
-  "ut_e6a3f8cacd": "Phân tích cấu trúc dự án...",
-  "ut_18ecc05e1c": "=== Báo cáo phân tích dự án ===",
+  "ut_4b697ab9d4": "Máy chủ MCP này không cung cấp từ nhắc nhở.",
+  "ut_e6a3f8cacd": "Đang phân tích cấu trúc dự án...",
+  "ut_18ecc05e1c": "===Báo cáo phân tích dự án ===",
   "ut_b814db8dc9": "Đang chờ khóa bản dựng...",
   "ut_b703554a31": "Đã hủy trong khi chờ khóa bản dựng",
   "ut_76fa7f5bc2": "Xây dựng thành công",
-  "ut_957091cf2f": "Xác minh kết nối đã được thông qua\n",
-  "ut_892c3e0946": "[lỗi]",
-  "ut_d9a78ca9ae": "[Đã đóng kết nối]",
+  "ut_957091cf2f": "Đã xác minh kết nối thành công",
+  "ut_892c3e0946": "[Lỗi]",
+  "ut_d9a78ca9ae": "[Kết nối đã đóng]",
   "ut_4db21d650d": "Kết nối thành công",
   "ut_7038dfdb24": "Kết nối không thành công:",
-  "ut_3902f53eb2": "[Lỗi] Không được kết nối",
+  "ut_3902f53eb2": "[Lỗi] Không kết nối",
   "ut_8d0408fbbe": "[Đã ngắt kết nối]",
-  "ut_87f4917a26": "Thiếu tham số: bắt buộc phải truy vấn",
-  "ut_3561d2bc19": "Quá trình thu thập thông tin thành công nhưng nội dung trang trống.",
+  "ut_87f4917a26": "Thiếu tham số: yêu cầu truy vấn",
+  "ut_3561d2bc19": "Đã tìm nạp thành công nhưng nội dung trang trống.",
   "ut_558bbf2918": "Phân tích văn bản...",
   "ut_d74776ae2e": "Lệnh này bị chặn bởi chính sách bảo mật",
   "ut_1ebeb12158": "Xác nhận thực hiện lệnh",
-  "ut_dfde5a0464": "Xác nhận các hoạt động nguy hiểm",
-  "ut_517880c5b3": "Sắp được thực hiện:",
+  "ut_dfde5a0464": "Xác nhận hoạt động nguy hiểm",
+  "ut_517880c5b3": "Sắp được thực thi:",
   "ut_dd66d942fb": "Thao tác này có thể khiến hệ thống không khả dụng, vui lòng thực hiện cẩn thận!",
   "ut_c5955eb9de": "Vui lòng nhập XÁC NHẬN để tiếp tục:",
   "ut_68772a88f7": "Nhập XÁC NHẬN",
-  "ut_fccd2f755c": "Xác nhận thực hiện",
-  "ut_6863351895": "Thực hiện các lệnh gọi công cụ có thể thay đổi trạng thái bên ngoài phiên hiện tại",
-  "ut_e6f77c3aa9": "Việc cài đặt hoặc nâng cấp các gói phần mềm có thể thay đổi sự phụ thuộc của hệ thống và ảnh hưởng đến các dịch vụ hiện có.",
-  "ut_03303bd6da": "Gỡ cài đặt phần mềm, dịch vụ dựa vào nó có thể không khả dụng",
-  "ut_c8e25a26d1": "Khởi động dịch vụ sẽ thay đổi trạng thái hoạt động hiện tại",
-  "ut_cd5d5a98a0": "Dừng dịch vụ và các trang web/giao diện dựa vào nó sẽ bị gián đoạn",
-  "ut_88ec88c7b3": "Khởi động lại dịch vụ. Trang web/giao diện có thể bị gián đoạn tạm thời.",
-  "ut_7ba837a04e": "Sửa đổi, di chuyển hoặc xóa các tệp có thể ảnh hưởng đến cấu hình hoặc dữ liệu",
-  "ut_a1e726721a": "Việc sửa đổi quyền hoặc chủ sở hữu tệp có thể ảnh hưởng đến quyền truy cập dịch vụ",
+  "ut_fccd2f755c": "Xác nhận thực thi",
+  "ut_6863351895": "Thực thi lệnh gọi công cụ, có thể thay đổi trạng thái bên ngoài phiên hiện tại",
+  "ut_e6f77c3aa9": "Cài đặt hoặc nâng cấp gói phần mềm, có thể thay đổi phần phụ thuộc của hệ thống và ảnh hưởng đến các dịch vụ hiện có",
+  "ut_03303bd6da": "Gỡ cài đặt phần mềm và dịch vụ dựa trên nó có thể không khả dụng",
+  "ut_c8e25a26d1": "Khởi động dịch vụ, thao tác này sẽ thay đổi trạng thái chạy hiện tại",
+  "ut_cd5d5a98a0": "Dừng dịch vụ và các trang web/giao diện dựa vào chúng sẽ bị gián đoạn",
+  "ut_88ec88c7b3": "Khởi động lại dịch vụ, trang web/giao diện có thể bị gián đoạn tạm thời",
+  "ut_7ba837a04e": "Sửa đổi, di chuyển hoặc xóa tệp, điều này có thể ảnh hưởng đến cấu hình hoặc dữ liệu",
+  "ut_a1e726721a": "Sửa đổi quyền hoặc chủ sở hữu tệp, điều này có thể ảnh hưởng đến quyền truy cập dịch vụ",
   "ut_1210181241": "Sửa đổi tệp cấu hình, có thể thay đổi hành vi dịch vụ",
   "ut_a0e4d573e8": "Sửa đổi trạng thái máy chủ, vui lòng xác nhận phạm vi tác động",
   "ut_ab356c88ee": "Đã vượt qua kiểm tra cấu hình Nginx",
@@ -2011,9 +2011,9 @@
   "ut_4d77c0da07": "Lệnh trước",
   "ut_083f59cfec": "lệnh khối tiếp theo",
   "ut_c49dbc7b41": "Không có nội dung được chọn",
-  "ut_90074297f5": "Nhiều dòng nội dung sẽ được thực hiện tuần tự, hãy đảm bảo không có sai sót khi dán:",
+  "ut_90074297f5": "Nhiều dòng nội dung sẽ được thực thi tuần tự, vui lòng đảm bảo không có lỗi khi dán:",
   "ut_3a1c210c39": "Thực thi lệnh này trong terminal?",
-  "ut_a28740df5a": "Lưu đầu ra thiết bị đầu cuối",
+  "ut_a28740df5a": "Đang lưu đầu ra của thiết bị đầu cuối",
   "ut_8a039d57ca": "Đang chờ kết nối...",
   "ut_364a8e7d72": "Terminal",
   "ut_6b4426c1f7": "mô hình AI",
@@ -2025,7 +2025,7 @@
   "ut_6dbcd29d76": "kiểm toán",
   "ut_2e90894c9a": "chỉ thất bại",
   "ut_ec50bedaa8": "nhắc nhở mọi lúc",
-  "ut_e39887dfed": "Không sao lưu được tệp gốc: {e}. Việc ghi đã bị hủy bỏ và tập tin gốc chưa được sửa đổi.",
+  "ut_e39887dfed": "Sao lưu tập tin gốc không thành công: {e}. Việc ghi đã bị hủy bỏ và tập tin gốc chưa được sửa đổi.",
   "@ut_e39887dfed": {
     "placeholders": {
       "e": {
@@ -2033,7 +2033,7 @@
       }
     }
   },
-  "ut_fcda8e6588": "  File gốc đã được backup: {backupPath}",
+  "ut_fcda8e6588": "Tệp gốc đã được sao lưu: {backupPath}",
   "@ut_fcda8e6588": {
     "placeholders": {
       "backupPath": {
@@ -2041,7 +2041,7 @@
       }
     }
   },
-  "ut_4452077d81": "{summary}\nĐường dẫn mục tiêu: {effectiveLocal}",
+  "ut_4452077d81": "{summary}\nĐường dẫn đích: {effectiveLocal}",
   "@ut_4452077d81": {
     "placeholders": {
       "summary": {
@@ -2052,7 +2052,7 @@
       }
     }
   },
-  "ut_f4856090f2": "Đang đọc {path} ...",
+  "ut_f4856090f2": "Đọc {path} ...",
   "@ut_f4856090f2": {
     "placeholders": {
       "path": {
@@ -2068,7 +2068,7 @@
       }
     }
   },
-  "ut_a2a80977d9": "Đang sao lưu các tập tin gốc vào {backupPath}...",
+  "ut_a2a80977d9": "Sao lưu tệp gốc vào {backupPath} ...",
   "@ut_a2a80977d9": {
     "placeholders": {
       "backupPath": {
@@ -2076,7 +2076,7 @@
       }
     }
   },
-  "ut_b9beeabb91": "  Để quay lại: mv {backupPath} {path}",
+  "ut_b9beeabb91": "Nếu bạn cần quay lại: mv {backupPath} {path}",
   "@ut_b9beeabb91": {
     "placeholders": {
       "backupPath": {
@@ -2087,7 +2087,7 @@
       }
     }
   },
-  "ut_c4acfd10f3": "  Nếu bạn cần quay lại: ghi đè {path} bằng bản sao lưu này",
+  "ut_c4acfd10f3": "Nếu bạn cần khôi phục: ghi đè {path} bằng bản sao lưu này",
   "@ut_c4acfd10f3": {
     "placeholders": {
       "path": {
@@ -2095,7 +2095,7 @@
       }
     }
   },
-  "ut_af40dec29f": "Tập tin đã sửa đổi: {path}",
+  "ut_af40dec29f": "Đã sửa đổi tệp: {path}",
   "@ut_af40dec29f": {
     "placeholders": {
       "path": {
@@ -2103,7 +2103,7 @@
       }
     }
   },
-  "ut_fb892c6b10": "  Thay thế: byte {length} → byte {length}",
+  "ut_fb892c6b10": "Thay thế: {length} byte → {length} byte",
   "@ut_fb892c6b10": {
     "placeholders": {
       "length": {
@@ -2114,7 +2114,7 @@
       }
     }
   },
-  "ut_59e5f6620a": "  Kích thước tệp: {length} → {length} byte",
+  "ut_59e5f6620a": "Kích thước tệp: {length} → {length} byte",
   "@ut_59e5f6620a": {
     "placeholders": {
       "length": {
@@ -2125,7 +2125,7 @@
       }
     }
   },
-  "ut_5fe0b81932": "Không lưu được: {e}",
+  "ut_5fe0b81932": "Lưu không thành công: {e}",
   "@ut_5fe0b81932": {
     "placeholders": {
       "e": {
@@ -2133,7 +2133,7 @@
       }
     }
   },
-  "ut_1dd514c792": "Đã sao chép các ký tự {length}",
+  "ut_1dd514c792": "Các ký tự {length} đã sao chép",
   "@ut_1dd514c792": {
     "placeholders": {
       "length": {
@@ -2141,7 +2141,7 @@
       }
     }
   },
-  "ut_e275b00675": "Các tệp nhạy cảm: {fileName} (cấm truy cập ngay cả trong dự án)",
+  "ut_e275b00675": "Tệp nhạy cảm: {fileName} (Truy cập bị cấm ngay cả trong project)",
   "@ut_e275b00675": {
     "placeholders": {
       "fileName": {
@@ -2149,7 +2149,7 @@
       }
     }
   },
-  "ut_3ae63b10aa": "Thư mục nhạy cảm: {segment} (cấm truy cập)",
+  "ut_3ae63b10aa": "Thư mục nhạy cảm: {segment} (Truy cập bị cấm)",
   "@ut_3ae63b10aa": {
     "placeholders": {
       "segment": {
@@ -2157,7 +2157,7 @@
       }
     }
   },
-  "ut_5b6668af25": "Thư mục hệ thống {prefix} bị cấm truy cập",
+  "ut_5b6668af25": "Thư mục hệ thống {prefix} Truy cập bị cấm",
   "@ut_5b6668af25": {
     "placeholders": {
       "prefix": {
@@ -2165,7 +2165,7 @@
       }
     }
   },
-  "ut_337b92f903": "Thư mục nhạy cảm ~/{suffix} bị cấm truy cập",
+  "ut_337b92f903": "Thư mục nhạy cảm ~/{suffix} Truy cập bị cấm",
   "@ut_337b92f903": {
     "placeholders": {
       "suffix": {
@@ -2173,7 +2173,7 @@
       }
     }
   },
-  "ut_0c25c4bff1": "Các tập tin nhạy cảm: {fileName}",
+  "ut_0c25c4bff1": "Tệp nhạy cảm: {fileName}",
   "@ut_0c25c4bff1": {
     "placeholders": {
       "fileName": {
@@ -2181,7 +2181,7 @@
       }
     }
   },
-  "ut_fffc2d39d8": "Thư mục nhạy cảm: Truy cập {segment} bị cấm",
+  "ut_fffc2d39d8": "Thư mục nhạy cảm: {segment} Truy cập bị cấm",
   "@ut_fffc2d39d8": {
     "placeholders": {
       "segment": {
@@ -2219,7 +2219,7 @@
       }
     }
   },
-  "ut_3f574ada1a": "Đã định cấu hình {count}",
+  "ut_3f574ada1a": "{count} đã định cấu hình",
   "@ut_3f574ada1a": {
     "placeholders": {
       "count": {
@@ -2227,7 +2227,7 @@
       }
     }
   },
-  "ut_664f79491a": "Không giới hạn số bước · Hết thời gian {timeout}s",
+  "ut_664f79491a": "Không giới hạn số bước · Hết thời gian {timeout}",
   "@ut_664f79491a": {
     "placeholders": {
       "timeout": {
@@ -2235,7 +2235,7 @@
       }
     }
   },
-  "ut_a303a7b799": "Số bước {steps} tối đa · Hết thời gian {timeout}",
+  "ut_a303a7b799": "Số bước {steps} tối đa · Hết giờ {timeout}",
   "@ut_a303a7b799": {
     "placeholders": {
       "steps": {
@@ -2246,7 +2246,7 @@
       }
     }
   },
-  "ut_9947165032": "Đã bật · Có sẵn phần phụ trợ {enabledCount}",
+  "ut_9947165032": "bật · {enabledCount} phụ trợ có sẵn",
   "@ut_9947165032": {
     "placeholders": {
       "enabledCount": {
@@ -2254,7 +2254,7 @@
       }
     }
   },
-  "ut_94c3718c07": "Thời kỳ an toàn {startHour}:00–{endHour}:00",
+  "ut_94c3718c07": "giai đoạn an toàn {startHour}:00–{endHour}:00",
   "@ut_94c3718c07": {
     "placeholders": {
       "startHour": {
@@ -2265,7 +2265,7 @@
       }
     }
   },
-  "ut_cbd8c9bc33": "Đã xuất dải {length} sang {path}",
+  "ut_cbd8c9bc33": "Đã xuất quy tắc {length} sang {path}",
   "@ut_cbd8c9bc33": {
     "placeholders": {
       "length": {
@@ -2284,7 +2284,7 @@
       }
     }
   },
-  "ut_81d685bdc0": ", bỏ qua các quy tắc máy chủ không xác định {skippedUnknownHost}",
+  "ut_81d685bdc0": ", bỏ qua {skippedUnknownHost} quy tắc máy chủ không xác định",
   "@ut_81d685bdc0": {
     "placeholders": {
       "skippedUnknownHost": {
@@ -2292,7 +2292,7 @@
       }
     }
   },
-  "ut_f59978a9af": "Thông số {imported} {skippedHint} đã được nhập",
+  "ut_f59978a9af": "Đã nhập {imported} Đặc tả bài viết {skippedHint}",
   "@ut_f59978a9af": {
     "placeholders": {
       "imported": {
@@ -2319,7 +2319,7 @@
       }
     }
   },
-  "ut_1e9e2bf1a0": "Công cụ ({length}) · {exposure}",
+  "ut_1e9e2bf1a0": "Tool ({length})· {exposure}",
   "@ut_1e9e2bf1a0": {
     "placeholders": {
       "length": {
@@ -2330,7 +2330,7 @@
       }
     }
   },
-  "ut_fb221962b1": "Không lưu được công tắc công cụ: {e}",
+  "ut_fb221962b1": "Lưu công cụ chuyển đổi không thành công: {e}",
   "@ut_fb221962b1": {
     "placeholders": {
       "e": {
@@ -2354,7 +2354,7 @@
       }
     }
   },
-  "ut_169bc8e674": "Không mở được bộ chọn thư mục: {e}",
+  "ut_169bc8e674": "Bộ chọn thư mục mở không thành công: {e}",
   "@ut_169bc8e674": {
     "placeholders": {
       "e": {
@@ -2362,7 +2362,7 @@
       }
     }
   },
-  "ut_02f4d31e55": "Không lưu được nút chuyển: {e}",
+  "ut_02f4d31e55": "Lưu chuyển đổi không thành công: {e}",
   "@ut_02f4d31e55": {
     "placeholders": {
       "e": {
@@ -2386,7 +2386,7 @@
       }
     }
   },
-  "ut_ab07d88b41": "Tối đa màn hình {maxPanes} trên mỗi tab (một phiên thực trên mỗi màn hình)",
+  "ut_ab07d88b41": "Một thẻ ở hầu hết các màn hình {maxPanes} (một phiên thực trên mỗi màn hình)",
   "@ut_ab07d88b41": {
     "placeholders": {
       "maxPanes": {
@@ -2394,7 +2394,7 @@
       }
     }
   },
-  "ut_2596a43876": "Bài đăng {auditToday} của ngày hôm nay",
+  "ut_2596a43876": "Hôm nay các thanh {auditToday}",
   "@ut_2596a43876": {
     "placeholders": {
       "auditToday": {
@@ -2402,7 +2402,7 @@
       }
     }
   },
-  "ut_acb620e2fa": "Máy chủ {targetHost} chưa được kết nối và không thể thực hiện khôi phục",
+  "ut_acb620e2fa": "Máy chủ {targetHost} không được kết nối và không thể thực hiện khôi phục",
   "@ut_acb620e2fa": {
     "placeholders": {
       "targetHost": {
@@ -2418,7 +2418,7 @@
       }
     }
   },
-  "ut_35b3e86940": "Khôi phục thành công: {rollbackCommand}",
+  "ut_35b3e86940": "Quay ngược thành công: {rollbackCommand}",
   "@ut_35b3e86940": {
     "placeholders": {
       "rollbackCommand": {
@@ -2434,7 +2434,7 @@
       }
     }
   },
-  "ut_34ec0a3e03": "Khôi phục không thành công: {reason}",
+  "ut_34ec0a3e03": "Lỗi khôi phục: {reason}",
   "@ut_34ec0a3e03": {
     "placeholders": {
       "reason": {
@@ -2450,7 +2450,7 @@
       }
     }
   },
-  "ut_99956a3c17": "Đang kết nối lại {title}...",
+  "ut_99956a3c17": "Đang kết nối lại {title} ...",
   "@ut_99956a3c17": {
     "placeholders": {
       "title": {
@@ -2466,7 +2466,7 @@
       }
     }
   },
-  "ut_5b97d3e6a4": "Đã chuyển sang model: {modelId}",
+  "ut_5b97d3e6a4": "Đã chuyển sang mô hình: {modelId}",
   "@ut_5b97d3e6a4": {
     "placeholders": {
       "modelId": {
@@ -2474,7 +2474,7 @@
       }
     }
   },
-  "ut_7fb66c7378": "Đã sao chép cuộc hội thoại vào bảng nhớ tạm (từ {chars})",
+  "ut_7fb66c7378": "Đã sao chép phiên vào bảng nhớ tạm (từ {chars})",
   "@ut_7fb66c7378": {
     "placeholders": {
       "chars": {
@@ -2482,7 +2482,7 @@
       }
     }
   },
-  "ut_a1c44d88d9": "Đã sao chép cuộc hội thoại vào bảng nhớ tạm (từ {chars})\nNhật ký thực hiện: {path}",
+  "ut_a1c44d88d9": "Phiên được sao chép vào bảng nhớ tạm (từ {chars})\nNhật ký thực thi: {path}",
   "@ut_a1c44d88d9": {
     "placeholders": {
       "chars": {
@@ -2493,7 +2493,7 @@
       }
     }
   },
-  "ut_5cf729e87e": "Đã sao chép cuộc hội thoại vào bảng nhớ tạm (từ {chars})\nKhông đọc được đường dẫn nhật ký: {e}",
+  "ut_5cf729e87e": "Đã sao chép phiên vào bảng nhớ tạm (từ {chars})\nKhông đọc được đường dẫn nhật ký: {e}",
   "@ut_5cf729e87e": {
     "placeholders": {
       "chars": {
@@ -2512,7 +2512,7 @@
       }
     }
   },
-  "ut_32148ad774": "Không đọc được trạng thái Khóa: {e}",
+  "ut_32148ad774": "Không đọc được Trạng thái khóa: {e}",
   "@ut_32148ad774": {
     "placeholders": {
       "e": {
@@ -2520,7 +2520,7 @@
       }
     }
   },
-  "ut_9979b52038": "Kiểm tra thất bại: {e}",
+  "ut_9979b52038": "Kiểm tra không thành công: {e}",
   "@ut_9979b52038": {
     "placeholders": {
       "e": {
@@ -2536,7 +2536,7 @@
       }
     }
   },
-  "ut_8de5894b72": "Đã sao chép liên kết: {url}",
+  "ut_8de5894b72": "Sao chép liên kết: {url}",
   "@ut_8de5894b72": {
     "placeholders": {
       "url": {
@@ -2544,7 +2544,7 @@
       }
     }
   },
-  "ut_61476f7ee8": "Không lưu được phản hồi AI: {e}",
+  "ut_61476f7ee8": "AI Lưu phản hồi không thành công: {e}",
   "@ut_61476f7ee8": {
     "placeholders": {
       "e": {
@@ -2568,7 +2568,7 @@
       }
     }
   },
-  "ut_0968807bf1": "💬 Người dùng đã thêm: {steering}",
+  "ut_0968807bf1": "💬 Bổ sung người dùng: {steering}",
   "@ut_0968807bf1": {
     "placeholders": {
       "steering": {
@@ -2576,7 +2576,7 @@
       }
     }
   },
-  "ut_c547224534": "⚠️ Kế hoạch vẫn còn những hạng mục {length} chưa hoàn thành và bắt buộc phải kiểm tra từng hạng mục một trước khi hoàn thành ({planFinishRetryCount}/{maxPlanFinishRetries})",
+  "ut_c547224534": "⚠️ Có {length} các mục chưa hoàn thành trong kế hoạch, cần phải kiểm tra từng mục một trước khi hoàn thành ({planFinishRetryCount}/{maxPlanFinishRetries})",
   "@ut_c547224534": {
     "placeholders": {
       "length": {
@@ -2590,7 +2590,7 @@
       }
     }
   },
-  "ut_478eec6181": "⚠️ Đạt đến số bước thực hiện tối đa ({maxSteps}) và tác vụ bị gián đoạn",
+  "ut_478eec6181": "⚠️ Đã đạt đến số bước thực hiện tối đa ({maxSteps}) và nhiệm vụ là bị gián đoạn",
   "@ut_478eec6181": {
     "placeholders": {
       "maxSteps": {
@@ -2598,7 +2598,7 @@
       }
     }
   },
-  "ut_fa2224f3f9": "⚠️ Model chính {modelName} không có sẵn và đã được chuyển sang mẫu dự phòng {modelName}",
+  "ut_fa2224f3f9": "⚠️ Mô hình chính {modelName} không khả dụng và đã được chuyển sang mô hình dự phòng {modelName}",
   "@ut_fa2224f3f9": {
     "placeholders": {
       "modelName": {
@@ -2609,7 +2609,7 @@
       }
     }
   },
-  "ut_971883a7fe": "⚠️ Bỏ qua các lệnh gọi công cụ dư thừa trong vòng này: {name} (chỉ thực hiện một hành động trong mỗi vòng)",
+  "ut_971883a7fe": "⚠️ Bỏ qua các lệnh gọi công cụ dư thừa trong vòng này: {name} (chỉ thực hiện một hành động mỗi vòng)",
   "@ut_971883a7fe": {
     "placeholders": {
       "name": {
@@ -2617,7 +2617,7 @@
       }
     }
   },
-  "ut_cb255683ce": "Lớp: {safetyLevel}",
+  "ut_cb255683ce": "Cấp độ: {safetyLevel}",
   "@ut_cb255683ce": {
     "placeholders": {
       "safetyLevel": {
@@ -2633,7 +2633,7 @@
       }
     }
   },
-  "ut_f46987bf0d": "{highRisk} {highRisk} yêu cầu xác nhận (chế độ {modeLabel}): `{command}`\nTuyên bố rủi ro: {reason}",
+  "ut_f46987bf0d": "{highRisk} {highRisk} yêu cầu xác nhận (chế độ {modeLabel}): `{command}`\nTuyên bố Rủi ro: {reason}",
   "@ut_f46987bf0d": {
     "placeholders": {
       "highRisk": {
@@ -2661,7 +2661,7 @@
       }
     }
   },
-  "ut_386b3634c1": "⚠️ AI gọi {alias} nhưng không cung cấp tham số lệnh",
+  "ut_386b3634c1": "⚠️ AI gọi {alias} Nhưng tham số lệnh thì không được cung cấp",
   "@ut_386b3634c1": {
     "placeholders": {
       "alias": {
@@ -2669,7 +2669,7 @@
       }
     }
   },
-  "ut_0eed0d18c7": "⚠️Công cụ không xác định: {toolName}",
+  "ut_0eed0d18c7": "⚠️ Công cụ không xác định: {toolName}",
   "@ut_0eed0d18c7": {
     "placeholders": {
       "toolName": {
@@ -2704,7 +2704,7 @@
       }
     }
   },
-  "ut_e36f09192f": "{prefix} Đang đợi vòng tải lên cuối cùng thoát ra...",
+  "ut_e36f09192f": "{prefix}Đang chờ vòng cuối cùng tải lên để thoát...",
   "@ut_e36f09192f": {
     "placeholders": {
       "prefix": {
@@ -2712,7 +2712,7 @@
       }
     }
   },
-  "ut_dc39c308a2": "Tiến trình tải lên {prefix}: các tệp {uploaded}/{total}",
+  "ut_dc39c308a2": "{prefix} Tiến trình tải lên: {uploaded}/{total} Tệp",
   "@ut_dc39c308a2": {
     "placeholders": {
       "prefix": {
@@ -2726,7 +2726,7 @@
       }
     }
   },
-  "ut_91700996f4": "Đang tải tập tin: {local}",
+  "ut_91700996f4": "Đang tải lên tệp: {local}",
   "@ut_91700996f4": {
     "placeholders": {
       "local": {
@@ -2734,7 +2734,7 @@
       }
     }
   },
-  "ut_ded2242c8f": "Tệp được tải lên thành công: {local} → {remote} ({size})",
+  "ut_ded2242c8f": "Tải tệp lên thành công: {local} → {remote} ({size})",
   "@ut_ded2242c8f": {
     "placeholders": {
       "local": {
@@ -2759,7 +2759,7 @@
       }
     }
   },
-  "ut_0e800a8406": "Đang tải tập tin: {remote} → {target}",
+  "ut_0e800a8406": "Đang tải xuống tệp: {remote} → {target}",
   "@ut_0e800a8406": {
     "placeholders": {
       "remote": {
@@ -2770,7 +2770,7 @@
       }
     }
   },
-  "ut_5c8b91122b": "Tải file thành công: {remote} → {target} ({size})",
+  "ut_5c8b91122b": "Tải xuống tệp thành công: {remote} → {target} ({size})",
   "@ut_5c8b91122b": {
     "placeholders": {
       "remote": {
@@ -2784,7 +2784,7 @@
       }
     }
   },
-  "ut_2bc26619aa": "Thư mục tải xuống đệ quy: {remote} → {effectiveLocal}",
+  "ut_2bc26619aa": "Thư mục tải xuống định kỳ: {remote} → {effectiveLocal}",
   "@ut_2bc26619aa": {
     "placeholders": {
       "remote": {
@@ -2795,7 +2795,7 @@
       }
     }
   },
-  "ut_52a01019d8": "Tiến trình tải xuống: các tệp {downloaded}/{total}",
+  "ut_52a01019d8": "Tiến trình tải xuống: Tệp {downloaded}/{total}",
   "@ut_52a01019d8": {
     "placeholders": {
       "downloaded": {
@@ -2817,7 +2817,7 @@
       }
     }
   },
-  "ut_2d44fe0c64": "[{hostId}] Đang tải file: {local}",
+  "ut_2d44fe0c64": "[{hostId}] Đang tải tệp lên: {local}",
   "@ut_2d44fe0c64": {
     "placeholders": {
       "hostId": {
@@ -2828,7 +2828,7 @@
       }
     }
   },
-  "ut_7ef1cd9389": "[{hostId}] Tải lên đã hoàn tất",
+  "ut_7ef1cd9389": "[{hostId}] Quá trình tải lên đã hoàn tất",
   "@ut_7ef1cd9389": {
     "placeholders": {
       "hostId": {
@@ -2836,7 +2836,7 @@
       }
     }
   },
-  "ut_a465e8a3ee": "[{hostId}] Tệp được tải lên thành công: {local} → {remote} ({size})",
+  "ut_a465e8a3ee": "[{hostId}] Tệp đã được tải lên thành công: {local} → {remote} ({size})",
   "@ut_a465e8a3ee": {
     "placeholders": {
       "hostId": {
@@ -2883,7 +2883,7 @@
       }
     }
   },
-  "ut_5c021ae6b9": "[{hid}] Đang thu thập {remote}...",
+  "ut_5c021ae6b9": "[{hid}] Đang thu thập {remote} ...",
   "@ut_5c021ae6b9": {
     "placeholders": {
       "hid": {
@@ -2894,7 +2894,7 @@
       }
     }
   },
-  "ut_e31edc9171": "[{hid}] ✗ Máy chủ không được kết nối hoặc không có phiên SSH",
+  "ut_e31edc9171": "[{hid}] ✗ Máy chủ không được kết nối hoặc phiên không phải SSH",
   "@ut_e31edc9171": {
     "placeholders": {
       "hid": {
@@ -2918,7 +2918,7 @@
       }
     }
   },
-  "ut_38bc3dac85": "=== [{hid}] Máy chủ chưa được kết nối ===",
+  "ut_38bc3dac85": "=== [{hid}] Máy chủ không được kết nối ===",
   "@ut_38bc3dac85": {
     "placeholders": {
       "hid": {
@@ -2926,7 +2926,7 @@
       }
     }
   },
-  "ut_8dc55e0134": "[{hid}] Đọc {remote} ...",
+  "ut_8dc55e0134": "[{hid}] Đang đọc {remote} ...",
   "@ut_8dc55e0134": {
     "placeholders": {
       "hid": {
@@ -2956,7 +2956,7 @@
       }
     }
   },
-  "ut_b733c697fb": "{write} {path} ({length} byte)...",
+  "ut_b733c697fb": "{write} {path} ({length} Byte)...",
   "@ut_b733c697fb": {
     "placeholders": {
       "write": {
@@ -2970,7 +2970,7 @@
       }
     }
   },
-  "ut_24853c3f76": "Tệp {write} đã thành công: {path} ({length} byte)",
+  "ut_24853c3f76": "File {write} đã thành công: {path} ({length} byte)",
   "@ut_24853c3f76": {
     "placeholders": {
       "write": {
@@ -2984,7 +2984,7 @@
       }
     }
   },
-  "ut_a7bd551b52": "Khôi phục bản sao lưu không thành công: {rollbackErr}, việc ghi PTY sẽ được thử",
+  "ut_a7bd551b52": "Việc khôi phục sao lưu không thành công: {rollbackErr}, sẽ thử ghi PTY",
   "@ut_a7bd551b52": {
     "placeholders": {
       "rollbackErr": {
@@ -2992,7 +2992,7 @@
       }
     }
   },
-  "ut_f8d0ae7c3c": "\n  Lưu ý: Quá trình SFTP đã sao lưu tệp gốc vào {backupPath}. Bản sao lưu có thể được xóa thủ công sau khi PTY được ghi thành công.",
+  "ut_f8d0ae7c3c": "Lưu ý: Quá trình SFTP đã sao lưu tệp gốc vào {backupPath}. Sau khi PTY được ghi thành công, bản sao lưu có thể bị xóa theo cách thủ công",
   "@ut_f8d0ae7c3c": {
     "placeholders": {
       "backupPath": {
@@ -3000,7 +3000,7 @@
       }
     }
   },
-  "ut_6820e10527": "Ghi tệp thành công (cat chế độ stdin PTY): {path} ({length} byte){backupInfo}",
+  "ut_6820e10527": "Ghi tệp thành công (chế độ PTY stdin cat): {path} ({length} byte){backupInfo}",
   "@ut_6820e10527": {
     "placeholders": {
       "path": {
@@ -3014,7 +3014,7 @@
       }
     }
   },
-  "ut_caa84ab310": "ghi mèo không thành công: {failureReason}, hãy thử sudo tee ...",
+  "ut_caa84ab310": "cat ghi không thành công: {failureReason}, thử sudo tee ...",
   "@ut_caa84ab310": {
     "placeholders": {
       "failureReason": {
@@ -3022,7 +3022,7 @@
       }
     }
   },
-  "ut_b0ea4177b4": "Ghi tệp thành công (PTY stdin + sudo tee): {path} ({length} byte){backupInfo}",
+  "ut_b0ea4177b4": "Tệp được ghi thành công (PTY stdin + sudo tee): {path} ({length} byte){backupInfo}",
   "@ut_b0ea4177b4": {
     "placeholders": {
       "path": {
@@ -3036,7 +3036,7 @@
       }
     }
   },
-  "ut_aad3625b0a": "Tệp {write} đã thành công ({method}): {path} ({byteCount} byte)",
+  "ut_aad3625b0a": "File {write} đã thành công ({method}): {path} ({byteCount} byte)",
   "@ut_aad3625b0a": {
     "placeholders": {
       "write": {
@@ -3053,7 +3053,7 @@
       }
     }
   },
-  "ut_5c0b2e0370": "\n…({label}, văn bản gốc chứa các ký tự {length})",
+  "ut_5c0b2e0370": "…({label}, tổng số ký tự {length} trong văn bản gốc)",
   "@ut_5c0b2e0370": {
     "placeholders": {
       "label": {
@@ -3075,7 +3075,7 @@
       }
     }
   },
-  "ut_cf4b2fdeb1": "Thư mục làm việc cục bộ đã được tạo: {resolvedCwd}",
+  "ut_cf4b2fdeb1": "Đã tạo thư mục làm việc cục bộ: {resolvedCwd}",
   "@ut_cf4b2fdeb1": {
     "placeholders": {
       "resolvedCwd": {
@@ -3094,7 +3094,7 @@
       }
     }
   },
-  "ut_bb63c6672a": "Thực thi cục bộ ({shell}): {command}",
+  "ut_bb63c6672a": "Thực thi cục bộ ({shell}): Đã quét các tệp {command}",
   "@ut_bb63c6672a": {
     "placeholders": {
       "shell": {
@@ -3105,7 +3105,7 @@
       }
     }
   },
-  "ut_b5e97db76b": "Các tệp {scanned} được quét...",
+  "ut_b5e97db76b": "{scanned}...",
   "@ut_b5e97db76b": {
     "placeholders": {
       "scanned": {
@@ -3121,7 +3121,7 @@
       }
     }
   },
-  "ut_3b4b10f1b2": "Thiết bị đầu cuối cục bộ không khởi động được: {e}",
+  "ut_3b4b10f1b2": "Lỗi khởi động thiết bị đầu cuối cục bộ: {e}",
   "@ut_3b4b10f1b2": {
     "placeholders": {
       "e": {
@@ -3129,7 +3129,7 @@
       }
     }
   },
-  "ut_bbafda1855": "[Hình ảnh ký tự base64 {mimeType}, {length}]",
+  "ut_bbafda1855": "[Hình ảnh {mimeType}, {length} ký tự base64]",
   "@ut_bbafda1855": {
     "placeholders": {
       "mimeType": {
@@ -3159,7 +3159,7 @@
       }
     }
   },
-  "ut_090d7978c2": "Nhận từ nhắc MCP {name}",
+  "ut_090d7978c2": "Nhận từ nhắc nhở MCP {name}",
   "@ut_090d7978c2": {
     "placeholders": {
       "name": {
@@ -3183,7 +3183,7 @@
       }
     }
   },
-  "ut_8a884e053e": "Tự động nhận biết lệnh build: {buildCmd}",
+  "ut_8a884e053e": "Tự động nhận dạng lệnh xây dựng: {buildCmd}",
   "@ut_8a884e053e": {
     "placeholders": {
       "buildCmd": {
@@ -3191,7 +3191,7 @@
       }
     }
   },
-  "ut_5ab7922da3": "Lệnh xây dựng đã bị chặn bởi chính sách bảo mật: {buildCmd}",
+  "ut_5ab7922da3": "Lệnh xây dựng bị chặn bởi chính sách bảo mật: {buildCmd}",
   "@ut_5ab7922da3": {
     "placeholders": {
       "buildCmd": {
@@ -3207,7 +3207,7 @@
       }
     }
   },
-  "ut_dd547aa71c": "✓ Xây dựng thành công ({inSeconds}s)\n\nĐầu ra:\n{output}",
+  "ut_dd547aa71c": "✓ Đã tạo thành công ({inSeconds})\n\nĐầu ra:\n{output}",
   "@ut_dd547aa71c": {
     "placeholders": {
       "inSeconds": {
@@ -3218,7 +3218,7 @@
       }
     }
   },
-  "ut_fe98a458a9": "✗ Quá trình xây dựng không thành công (mã thoát: {exitCode}, thời gian thực hiện: {inSeconds}s)",
+  "ut_fe98a458a9": "✗ Build không thành công (Mã thoát: {exitCode}, thời gian thực hiện: {inSeconds}s)",
   "@ut_fe98a458a9": {
     "placeholders": {
       "exitCode": {
@@ -3289,7 +3289,7 @@
       }
     }
   },
-  "ut_ed6128ba80": "Đang kết nối {host}:{port}...",
+  "ut_ed6128ba80": "Kết nối {host}:{port}...",
   "@ut_ed6128ba80": {
     "placeholders": {
       "host": {
@@ -3300,7 +3300,7 @@
       }
     }
   },
-  "ut_2574cd27d5": "Kết nối thông qua rơle {host} bàn đạp...",
+  "ut_2574cd27d5": "Thông qua máy lò xo {host} Kết nối chuyển tiếp...",
   "@ut_2574cd27d5": {
     "placeholders": {
       "host": {
@@ -3308,7 +3308,7 @@
       }
     }
   },
-  "ut_939fbbbde2": "Xác minh kết nối bị bỏ qua: {e}\n",
+  "ut_939fbbbde2": "Xác minh kết nối bị bỏ qua: {e}",
   "@ut_939fbbbde2": {
     "placeholders": {
       "e": {
@@ -3324,7 +3324,7 @@
       }
     }
   },
-  "ut_160a20b4b9": "Không gửi được EOF: {e}",
+  "ut_160a20b4b9": "Gửi EOF không thành công: {e}",
   "@ut_160a20b4b9": {
     "placeholders": {
       "e": {
@@ -3340,7 +3340,7 @@
       }
     }
   },
-  "ut_8bc3df095a": "Đang tìm nạp: {url}",
+  "ut_8bc3df095a": "Đang thu thập thông tin: {url}",
   "@ut_8bc3df095a": {
     "placeholders": {
       "url": {
@@ -3372,7 +3372,7 @@
       }
     }
   },
-  "ut_080de8536f": "{service} đang chạy",
+  "ut_080de8536f": "{service} Đang chạy",
   "@ut_080de8536f": {
     "placeholders": {
       "service": {
@@ -3380,7 +3380,7 @@
       }
     }
   },
-  "ut_8f24f3ec45": "{service} không chạy",
+  "ut_8f24f3ec45": "{service} Không chạy",
   "@ut_8f24f3ec45": {
     "placeholders": {
       "service": {
@@ -3388,7 +3388,7 @@
       }
     }
   },
-  "ut_622000e27f": "{service} tự động khởi động khi khởi động",
+  "ut_622000e27f": "{service} Tự động khởi động khi khởi động",
   "@ut_622000e27f": {
     "placeholders": {
       "service": {
@@ -3396,7 +3396,7 @@
       }
     }
   },
-  "ut_371d1b3d69": "{service} Tự khởi động chưa được thiết lập",
+  "ut_371d1b3d69": "{service} Tự động khởi động chưa được đặt",
   "@ut_371d1b3d69": {
     "placeholders": {
       "service": {
@@ -3404,7 +3404,7 @@
       }
     }
   },
-  "ut_e7e9d06df9": " Đợi cổng {length}",
+  "ut_e7e9d06df9": "Đợi các cổng {length}",
   "@ut_e7e9d06df9": {
     "placeholders": {
       "length": {
@@ -3412,7 +3412,7 @@
       }
     }
   },
-  "ut_9def515d87": "Cổng nghe {shown}{suffix}",
+  "ut_9def515d87": "Cổng {shown}{suffix} Màn hình",
   "@ut_9def515d87": {
     "placeholders": {
       "shown": {
@@ -3423,7 +3423,7 @@
       }
     }
   },
-  "ut_ea6610697b": "Sự lựa chọn của bạn: {chosen}",
+  "ut_ea6610697b": "Lựa chọn của bạn: {chosen}",
   "@ut_ea6610697b": {
     "placeholders": {
       "chosen": {
@@ -3439,7 +3439,7 @@
       }
     }
   },
-  "ut_7234d250c6": "Tổng số vật phẩm {length} · Hiển thị các vật phẩm {length}",
+  "ut_7234d250c6": "Tổng số mục nhập {length} · Hiển thị các mục nhập {length}",
   "@ut_7234d250c6": {
     "placeholders": {
       "length": {
@@ -3450,7 +3450,7 @@
       }
     }
   },
-  "ut_0b13faa29b": "Đã sao chép nhật ký {length}",
+  "ut_0b13faa29b": "Các mục nhập {length} đã sao chép",
   "@ut_0b13faa29b": {
     "placeholders": {
       "length": {
@@ -3482,7 +3482,7 @@
       }
     }
   },
-  "ut_5eda668d7a": "Người mẫu · {length}",
+  "ut_5eda668d7a": "Kiểu máy · {length}",
   "@ut_5eda668d7a": {
     "placeholders": {
       "length": {
@@ -3490,7 +3490,7 @@
       }
     }
   },
-  "ut_dc4c3efe70": "Ghi đè các mẫu {length} hiện tại bằng mẫu mặc định là \"{name}\"?",
+  "ut_dc4c3efe70": "Ghi đè các kiểu máy {length} hiện tại bằng kiểu máy mặc định là \"{name}\"?",
   "@ut_dc4c3efe70": {
     "placeholders": {
       "name": {
@@ -3501,7 +3501,7 @@
       }
     }
   },
-  "ut_c153205f28": "Đã kéo về các mẫu {length}",
+  "ut_c153205f28": "Kéo về các mẫu {length}",
   "@ut_c153205f28": {
     "placeholders": {
       "length": {
@@ -3509,7 +3509,7 @@
       }
     }
   },
-  "ut_9c3ca30909": "Thêm {length}",
+  "ut_9c3ca30909": "Thêm các mẫu {length}",
   "@ut_9c3ca30909": {
     "placeholders": {
       "length": {
@@ -3517,7 +3517,7 @@
       }
     }
   },
-  "ut_0408a4e88d": "Kết nối cuối cùng: {lastConnected}",
+  "ut_0408a4e88d": "Kết nối lần cuối: {lastConnected}",
   "@ut_0408a4e88d": {
     "placeholders": {
       "lastConnected": {
@@ -3525,7 +3525,7 @@
       }
     }
   },
-  "ut_508cac93a2": "Máy chủ {length} · {success} thành công'\n                    '{failed}",
+  "ut_508cac93a2": "{length} máy chủ · {success} thành công'\n '{failed}",
   "@ut_508cac93a2": {
     "placeholders": {
       "length": {
@@ -3555,7 +3555,7 @@
       }
     }
   },
-  "ut_393e236ec2": "Số lần thực hiện {runCount}",
+  "ut_393e236ec2": "Thực hiện {runCount} lần",
   "@ut_393e236ec2": {
     "placeholders": {
       "runCount": {
@@ -3563,7 +3563,7 @@
       }
     }
   },
-  "ut_4dbb782799": "Sao chép thanh {length} này (có đầu ra)",
+  "ut_4dbb782799": "Sao chép thanh {length} này (bao gồm cả đầu ra)",
   "@ut_4dbb782799": {
     "placeholders": {
       "length": {
@@ -3571,7 +3571,7 @@
       }
     }
   },
-  "ut_afa890cf1c": "Đã sao chép các mục {length}",
+  "ut_afa890cf1c": "Đã sao chép thanh {length}",
   "@ut_afa890cf1c": {
     "placeholders": {
       "length": {
@@ -3579,7 +3579,7 @@
       }
     }
   },
-  "ut_63f8cd8765": "Ngoài ra còn có vật phẩm {rest}",
+  "ut_63f8cd8765": "Ngoài ra còn có các mục {rest}",
   "@ut_63f8cd8765": {
     "placeholders": {
       "rest": {
@@ -3587,7 +3587,7 @@
       }
     }
   },
-  "ut_2565b39f32": "Tổng số đơn vị {total}",
+  "ut_2565b39f32": "Tổng số trạm {total}",
   "@ut_2565b39f32": {
     "placeholders": {
       "total": {
@@ -3595,7 +3595,7 @@
       }
     }
   },
-  "ut_e36a5ac905": "Khôi phục: {rollbackCommand}",
+  "ut_e36a5ac905": "Rollback: {rollbackCommand}",
   "@ut_e36a5ac905": {
     "placeholders": {
       "rollbackCommand": {
@@ -3603,7 +3603,7 @@
       }
     }
   },
-  "ut_261ec8093d": "Đang kết nối lại {hostLabel} · Kết nối đang được khôi phục",
+  "ut_261ec8093d": "Kết nối lại {hostLabel} · Kết nối đang được khôi phục",
   "@ut_261ec8093d": {
     "placeholders": {
       "hostLabel": {
@@ -3611,7 +3611,7 @@
       }
     }
   },
-  "ut_1568d540be": "Đã sao chép các ký tự {length}",
+  "ut_1568d540be": "Các ký tự {length} đã được sao chép",
   "@ut_1568d540be": {
     "placeholders": {
       "length": {
@@ -3619,7 +3619,7 @@
       }
     }
   },
-  "ut_c14c3f2424": "Phiên này đã gặp sự cố {count} lần",
+  "ut_c14c3f2424": "Phiên này bị lỗi {count} lần",
   "@ut_c14c3f2424": {
     "placeholders": {
       "count": {
@@ -3627,7 +3627,7 @@
       }
     }
   },
-  "ut_1f5bbded76": "Đã tìm thấy phiên bản mới {version}, bấm vào để xem",
+  "ut_1f5bbded76": "Đã tìm thấy phiên bản mới của {version}, nhấp để xem",
   "@ut_1f5bbded76": {
     "placeholders": {
       "version": {
@@ -3635,7 +3635,7 @@
       }
     }
   },
-  "ut_5eb52c419e": "Các mẫu {length} · {baseUrl}",
+  "ut_5eb52c419e": "Các mô hình {length} · {baseUrl}",
   "@ut_5eb52c419e": {
     "placeholders": {
       "length": {
@@ -3646,7 +3646,7 @@
       }
     }
   },
-  "ut_01f2ee338e": "từ {length}",
+  "ut_01f2ee338e": "{length} từ",
   "@ut_01f2ee338e": {
     "placeholders": {
       "length": {
@@ -3654,7 +3654,7 @@
       }
     }
   },
-  "ut_92bbd40515": "Đã bật · Xác minh {biometricLabel} khi khởi động",
+  "ut_92bbd40515": "đã bật · Xác minh khi khởi động rằng {biometricLabel}",
   "@ut_92bbd40515": {
     "placeholders": {
       "biometricLabel": {
@@ -3662,7 +3662,7 @@
       }
     }
   },
-  "ut_8ecd2c14b5": "Đã kết nối · Công cụ {value}",
+  "ut_8ecd2c14b5": "đã được kết nối · Công cụ {value}",
   "@ut_8ecd2c14b5": {
     "placeholders": {
       "value": {
@@ -3678,7 +3678,7 @@
       }
     }
   },
-  "ut_3d787403e1": "Nhóm chủ nhà · {group}",
+  "ut_3d787403e1": "hosts · {group}",
   "@ut_3d787403e1": {
     "placeholders": {
       "group": {
@@ -3686,7 +3686,7 @@
       }
     }
   },
-  "ut_def0dd4b20": "Chủ nhà · {hostId}",
+  "ut_def0dd4b20": "hosts · {hostId}",
   "@ut_def0dd4b20": {
     "placeholders": {
       "hostId": {
@@ -3694,7 +3694,7 @@
       }
     }
   },
-  "ut_fddba05801": "Khóa API {displayName}",
+  "ut_fddba05801": "{displayName} API Key",
   "@ut_fddba05801": {
     "placeholders": {
       "displayName": {
@@ -3758,7 +3758,7 @@
       }
     }
   },
-  "ut_9e12df0a1f": "Tải lên {fileName} không thành công: {e}",
+  "ut_9e12df0a1f": "Đã tải lên {fileName} Không thành công: {e}",
   "@ut_9e12df0a1f": {
     "placeholders": {
       "fileName": {
@@ -3777,7 +3777,7 @@
       }
     }
   },
-  "ut_6c61736431": "Tải lên {name} không thành công: {e}",
+  "ut_6c61736431": "Đã tải lên {name} Không thành công: {e}",
   "@ut_6c61736431": {
     "placeholders": {
       "name": {
@@ -3796,7 +3796,7 @@
       }
     }
   },
-  "ut_218046bbfd": "Dán dòng {length}?",
+  "ut_218046bbfd": "Dán nội dung của dòng {length}?",
   "@ut_218046bbfd": {
     "placeholders": {
       "length": {
@@ -3804,7 +3804,7 @@
       }
     }
   },
-  "ut_c40c983842": "{preview}\n…và các dòng {more}",
+  "ut_c40c983842": "{preview}\n…và {more} row",
   "@ut_c40c983842": {
     "placeholders": {
       "preview": {
@@ -3815,7 +3815,7 @@
       }
     }
   },
-  "ut_3482231651": "Đã lưu vào {path}",
+  "ut_3482231651": "được lưu vào {path}",
   "@ut_3482231651": {
     "placeholders": {
       "path": {
@@ -3824,14 +3824,14 @@
     }
   },
   "ut_aa865c9773": "mục",
-  "ut_75282877a3": "Bài viết · Chèn bối cảnh AI",
-  "ut_35f3bcac7a": "Trạm đã được lưu",
+  "ut_75282877a3": "mục · Chèn bối cảnh AI",
+  "ut_35f3bcac7a": "trạm đã lưu",
   "ut_c32994dbf5": "Đài Loan",
   "ut_2cdff50b37": "nhóm",
   "ut_f7826628c0": "phút trước",
   "ut_bfa2c2000f": "giờ trước",
   "ut_15e2558649": "ngày trước",
-  "ut_e7b73487d7": "nhân vật",
+  "ut_e7b73487d7": "ký tự",
   "ut_babe4e8237": "{connected}/{total} máy chủ",
   "@ut_babe4e8237": {
     "placeholders": {
@@ -3954,7 +3954,7 @@
   "agentUiLocalFileTrashClear": "Làm trống vùng tái chế",
   "agentUiLocalFileTrashClearRefused": "Có các đường dẫn không nằm trong vùng tái chế và đã bị bỏ qua và không bị xóa",
   "agentUiLocalFileAddDirFailed": "Không thể thêm thư mục: {error}",
-  "@agentUiLocalFileAddDirFailed" : {
+  "@agentUiLocalFileAddDirFailed": {
     "placeholders": {
       "error": {
         "type": "String"
@@ -4421,22 +4421,22 @@
       }
     }
   },
-  "ut_fdb87a921f": "SearXNG still needs an instance URL — tap its chip, or every search skips it.",
+  "ut_fdb87a921f": "SearXNG Vẫn thiếu địa chỉ phiên bản: nhấp vào viên nang của nó để điền vào, nếu không nó sẽ bị bỏ qua mỗi khi bạn tìm kiếm.",
   "ut_ce0b4d5dcc": "Token (tùy chọn)",
-  "ut_341402f7e9": "Only http://host:port is supported; SOCKS5 and proxy credentials are not",
-  "ut_dd676a16c3": "Turn the master switch on and enable at least one backend.",
+  "ut_341402f7e9": "Chỉ hỗ trợ http://host:port, SOCKS5/mật khẩu tài khoản tác nhân không được hỗ trợ",
+  "ut_dd676a16c3": "Trước tiên hãy bật công tắc chính và bật ít nhất một phần phụ trợ.",
   "ut_adb6e13bd8": "Public instances (including searx.be) usually disable format=json and only return HTML, so host your own: docker run -d -p 8080:8080 searxng/searxng, then enable search.formats: [html, json] in settings.yml.",
-  "ut_9efbbcb09d": "Thời gian chờ từng back-end",
-  "ut_efaae1eeee": "Enter an address such as http(s)://host:port, e.g. http://127.0.0.1:8888",
-  "ut_73d855601e": "Copy the URL to get a key →",
-  "ut_c73975e022": "Copy the deployment guide URL →",
-  "ut_a698fef8df": "Số back-end đồng thời",
-  "ut_4a24bb1f5c": "Ẩn nâng cao",
-  "ut_26b5af11a5": "Thử",
-  "ut_e4ecd4b6a5": "Truy vấn thử",
-  "ut_e0355c78e9": "Remove the SearXNG backend? URL and token stay saved.",
-  "ut_53648e3fea": "Xoá back-end này",
-  "ut_b8b2d87880": "Nâng cao · proxy / kết quả / đồng thời / thời gian chờ",
+  "ut_9efbbcb09d": "Hết thời gian chờ chương trình phụ trợ đơn",
+  "ut_efaae1eeee": "Địa chỉ phải là http(s)://host:port, chẳng hạn như http://127.0.0.1:8888",
+  "ut_73d855601e": "Sao chép địa chỉ để lấy Khóa →",
+  "ut_c73975e022": "Sao chép địa chỉ tài liệu triển khai →",
+  "ut_a698fef8df": "Số lượng chương trình phụ trợ đồng thời",
+  "ut_4a24bb1f5c": "Thu gọn nâng cao",
+  "ut_26b5af11a5": "Kiểm tra",
+  "ut_e4ecd4b6a5": "Kiểm tra từ khóa",
+  "ut_e0355c78e9": "Xóa phần phụ trợ SearXNG? Địa chỉ và mã thông báo sẽ được giữ lại.",
+  "ut_53648e3fea": "Xóa phần phụ trợ này",
+  "ut_b8b2d87880": "Nâng cao · Tác nhân/Số/Đồng thời/Hết thời gian chờ",
   "compactNotice": "Đã nén {absorbed} tin nhắn: {pinnedLines} dòng chỉ đọc, tóm tắt tiến trình {progressKb} kB ({mode}). Văn bản gốc vẫn trong nhật ký phiên.",
   "@compactNotice": {
     "placeholders": {
@@ -4464,167 +4464,284 @@
   },
   "monitorCpuScopeProcess": "Chỉ ứng dụng này",
   "aiBaseUrlReplacedByPreset": "Base URL đã thay bằng địa chỉ có sẵn. Trước đó: {url}",
-  "ut_71894cd635": "Host profiles",
-  "ut_f3bf0272eb": "Managed jobs",
-  "ut_df58feb710": "Scheduled runbooks",
-  "ut_f1f92af8d5": "Reload",
-  "ut_884a375253": "services",
-  "ut_33f20843ef": "Host is not connected: open its terminal first",
-  "ut_78a0d3a24e": "New schedule",
-  "ut_9f881921f9": "hosts",
-  "ut_1698ffade9": "SSH host trust",
-  "ut_93c9f56b25": "Revoke",
-  "ut_7fb0a253e3": "OS/services/ports/cron baseline",
-  "ut_5e4d438ef3": "Status and logs of long-running jobs",
-  "ut_64ac809ab1": "Scheduled inspections and backups",
-  "ut_2d488b187f": "Command pre-check",
-  "ut_1c175d2f4a": "Task",
-  "ut_b46cab599a": "No host profiles yet",
-  "ut_134973ebfd": "Stale",
-  "ut_563cd7ec20": "ports",
-  "ut_074b0931a5": "listening",
-  "ut_ebda8c9900": "Collected",
-  "ut_47cc9a8705": "Details",
-  "ut_a9f7a5149e": "Change history",
-  "ut_9245848a82": "No change records yet",
-  "ut_661edfd81c": "Job status refreshed",
-  "ut_0a64bf2d38": "Job logs",
-  "ut_87becba0af": "(no output yet)",
-  "ut_8562ef3a1e": "Cancel job",
-  "ut_c2e5670156": "Terminate",
-  "ut_390df88cee": "Host is not connected: cannot cancel",
-  "ut_2a31fb16a8": "Job cancelled",
-  "ut_9a40928475": "No managed jobs yet",
-  "ut_965708927c": "Logs",
-  "ut_fc6d2f3a29": "Delete schedule",
-  "ut_f4c19e9815": "Runbook was deleted; cannot run",
-  "ut_1bd346b26b": "Confirm write operation",
-  "ut_1c249f4c9a": "Run history",
-  "ut_ff16b4c33b": "No runs yet",
-  "ut_d78131edbd": "Notified",
-  "ut_cb1f75f59a": "Not notified",
-  "ut_d0034f4258": "New",
-  "ut_838ef59d56": "No schedules yet",
-  "ut_26040b5c96": "Schedule inspection/backup/certificate runbooks; results are stored and can be pushed via webhook.",
-  "ut_ba0956d20c": "(runbook deleted)",
-  "ut_ab2711367a": "mode",
-  "ut_fd0988901c": "notify",
-  "ut_3312043df3": "catch-up",
-  "ut_36f88774b3": "next",
-  "ut_3a3a4d592f": "last",
-  "ut_f40b2430ab": "Run now",
-  "ut_cbd826d163": "History",
-  "ut_6952f6e5a4": "Select a runbook",
-  "ut_9ab42e2529": "Select at least one host",
-  "ut_b2fe6f7a9e": "Invalid cron",
-  "ut_3f5a93607f": "Interval must be a positive number of minutes",
-  "ut_9d4f6fdfb0": "Missing variables",
-  "ut_a148becb70": "Edit schedule",
+  "ut_71894cd635": "Chân dung máy chủ",
+  "ut_f3bf0272eb": "Công việc được lưu trữ",
+  "ut_df58feb710": "Sổ tay chạy theo lịch trình",
+  "ut_f1f92af8d5": "Tải lại",
+  "ut_884a375253": "Dịch vụ",
+  "ut_33f20843ef": "Máy chủ không được kết nối: Trước tiên hãy mở thiết bị đầu cuối máy chủ",
+  "ut_78a0d3a24e": "Tạo tác vụ đã lên lịch mới",
+  "ut_9f881921f9": "Máy chủ",
+  "ut_1698ffade9": "Độ tin cậy của máy chủ SSH",
+  "ut_93c9f56b25": "Thu hồi",
+  "ut_7fb0a253e3": "Đường cơ sở của hệ thống/dịch vụ/cổng/tác vụ đã lên lịch",
+  "ut_5e4d438ef3": "Trạng thái và nhật ký của các tác vụ nền dài",
+  "ut_64ac809ab1": "Tự động chạy kiểm tra/sao lưu theo lịch",
+  "ut_2d488b187f": "Kiểm tra trước việc thực thi lệnh",
+  "ut_1c175d2f4a": "Nhiệm vụ",
+  "ut_b46cab599a": "Chưa có hình ảnh máy chủ",
+  "ut_134973ebfd": "Đã hết hạn",
+  "ut_563cd7ec20": "Cổng",
+  "ut_074b0931a5": "Lắng nghe",
+  "ut_ebda8c9900": "Đã thu thập trong",
+  "ut_47cc9a8705": "Xem chi tiết",
+  "ut_a9f7a5149e": "Lịch sử thay đổi",
+  "ut_9245848a82": "Không có bản ghi thay đổi",
+  "ut_661edfd81c": "Làm mới trạng thái công việc",
+  "ut_0a64bf2d38": "Nhật ký công việc",
+  "ut_87becba0af": "(Chưa có đầu ra nhật ký)",
+  "ut_8562ef3a1e": "Hủy công việc",
+  "ut_c2e5670156": "Kết thúc công việc",
+  "ut_390df88cee": "Máy chủ không được kết nối: Không thể hủy công việc",
+  "ut_2a31fb16a8": "Công việc bị hủy",
+  "ut_9a40928475": "Chưa có công việc được lưu trữ",
+  "ut_965708927c": "Nhật ký",
+  "ut_fc6d2f3a29": "Xóa tác vụ đã lên lịch",
+  "ut_f4c19e9815": "Runbook Đã bị xóa và không thể thực thi",
+  "ut_1bd346b26b": "Xác nhận thực hiện thao tác ghi",
+  "ut_1c249f4c9a": "Lịch sử thực hiện",
+  "ut_ff16b4c33b": "Chưa có bản ghi thực thi",
+  "ut_d78131edbd": "Đã thông báo",
+  "ut_cb1f75f59a": "Chưa được thông báo",
+  "ut_d0034f4258": "Đã tạo",
+  "ut_838ef59d56": "Chưa có tác vụ theo lịch trình",
+  "ut_26040b5c96": "Định cấu hình sổ chạy để kiểm tra/sao lưu/kiểm tra chứng chỉ dưới dạng tác vụ theo lịch trình, kết quả sẽ được ghi vào lịch sử và có thể được đẩy theo cấu hình thông báo.",
+  "ut_ba0956d20c": "(Runbook đã xóa)",
+  "ut_ab2711367a": "Quyền",
+  "ut_fd0988901c": "Thông báo",
+  "ut_3312043df3": "Chạy bù",
+  "ut_36f88774b3": "Lần tiếp theo",
+  "ut_3a3a4d592f": "Lần trước",
+  "ut_f40b2430ab": "Chạy ngay",
+  "ut_cbd826d163": "Lịch sử",
+  "ut_6952f6e5a4": "Vui lòng chọn runbook",
+  "ut_9ab42e2529": "Chọn ít nhất một máy chủ",
+  "ut_b2fe6f7a9e": "cron không hợp lệ",
+  "ut_3f5a93607f": "Khoảng thời gian phải là số nguyên dương số phút",
+  "ut_9d4f6fdfb0": "Biến không được điền vào",
+  "ut_a148becb70": "Chỉnh sửa tác vụ theo lịch trình",
   "ut_97bcb5edc7": "Runbook",
-  "ut_f9e827c6cf": "Target hosts",
-  "ut_19d7abda14": "Local",
-  "ut_ae6381f294": "Frequency",
-  "ut_dfadef72f0": "Interval",
-  "ut_43645681ca": "Cron",
-  "ut_1042ea181c": "cron (min hour dom mon dow)",
-  "ut_2f948fbda4": "e.g. 0 3 * * * daily 03:00; */30 * * * * every 30 min",
-  "ut_4b165846be": "Interval (minutes)",
-  "ut_3d4898c619": "Permission mode",
-  "ut_3d3a22c534": "Ask before writes",
-  "ut_c69a19cc73": "Auto",
-  "ut_d588018ed9": "Full auto (risky)",
-  "ut_d51782befd": "Notify result",
-  "ut_48c0c25c00": "Push results through the configured webhook",
-  "ut_a49a050621": "Catch up missed runs",
-  "ut_5e965d151e": "Run once after startup if a slot was missed; otherwise skip and record",
-  "ut_d3ec9b4490": "Variables",
-  "ut_6a39e026e9": "No connection open",
-  "ut_3d5864d6e9": "Connect to a server to get started",
-  "ut_309cdb5e14": "Task checkpoint expired or missing",
-  "ut_1c278d9899": "This task was already rolled back",
-  "ut_92a2898894": "This task has no rollback entries",
-  "ut_9f6f46a4a2": "Confirm task rollback",
-  "ut_238d33b8d5": "Rollback changes the target environment and writes an audit record; amber items have no automatic rollback evidence.",
-  "ut_a3428ae447": "Task fully rolled back",
-  "ut_a8aa4581df": "Rollback finished with unresolved items",
-  "ut_c2e28d77b0": "Unresolved items require manual handling and are not marked as rolled back.",
-  "ut_803cafa663": "Full rebuild",
-  "ut_af4b5666da": "Incremental",
-  "ut_0a87e4824a": "⚠️ This task changed the target environment but has no passing verify evidence",
-  "ut_8e3172209a": "Not independently verified (declared)",
-  "ut_bf0e8189e4": "Unverified: changes without evidence",
-  "ut_bfee486cf0": "content or content_b64 must not be empty: write truncates the file. Write multi-line content on a single line using \\n for newlines.",
-  "ut_430546dc76": "Confirmation timed out (no response for 10 minutes); auto-rejected",
-  "ut_75d3f1f281": "User declined to run this operation",
-  "ut_a6fe70cb89": "Dry-run unavailable",
-  "ut_f628f3c4cc": "Dry-run passed",
-  "ut_c731f07501": "Dry-run failed",
-  "ut_5738af3f81": "Change plan",
-  "ut_52cadc88a0": "Impact",
-  "ut_6d7e40afc6": "files",
-  "ut_dd0a242773": "Impact inferred from paths; not verified against host profile",
-  "ut_6128b8d4d7": "Diff",
-  "ut_b97b0029ad": "(no content difference)",
-  "ut_a5590b09d7": "Verify",
-  "ut_d9a3c5a4be": "Validator",
-  "ut_eb12d8ec49": "Health gate",
-  "ut_2e8704d117": "batch",
-  "ut_7964448cce": "Skipped",
-  "ut_066bbc55a3": "Health check failed",
-  "ut_751812a81e": "Health check unsupported",
-  "ut_8be04c0abc": "healthy",
-  "ut_99bfd40654": "unhealthy",
-  "ut_73c4d4048a": "health unsupported",
-  "ut_e18ca6b847": "rolled back",
-  "ut_0ff7a4d008": "rollback failed",
-  "ut_3410e4dc5a": "rollback skipped",
-  "ut_372675b35c": "read",
-  "ut_7df4b4478f": "write",
-  "ut_6f21f82cb2": "execute commands",
-  "ut_e02a1e3922": "Not run",
-  "ut_a1de1eee0e": "Verification",
-  "ut_34654dc2a6": "expected",
-  "ut_856f5ce828": "actual",
-  "ut_a922d1d4b3": "Task checkpoint",
-  "ut_d6fce34b07": "All changes in this task were rolled back in reverse order",
-  "ut_ad70045376": "Roll back task",
-  "ut_ffb1ba630f": "Copy on select",
-  "ut_198e76c5fd": "Verify SSH host identity",
-  "ut_d2aa650bdc": "Connection",
-  "ut_5ee845a336": "Address",
-  "ut_de79d82cab": "Jump host",
-  "ut_cdee6843e5": "Key type",
-  "ut_b1ed9d59e4": "New fingerprint",
-  "ut_d936761284": "Trusted fingerprint",
-  "ut_c0d9026d9c": "Last successful verification",
-  "ut_178f3ded5b": "Verified, replace key",
-  "ut_64bce25031": "Verified, trust host",
-  "ut_1192b52124": "Load failed",
-  "ut_caa8f8bdb0": "Preview failed",
-  "ut_c9f446bd3b": "Revoke host trust",
-  "ut_fbc5984f25": "Revoke",
-  "ut_3620af9875": "Revoke failed",
-  "ut_1d2137745e": "Select hosts to export",
-  "ut_e69c202b2c": "known_hosts generated; copy or save it",
-  "ut_7245054dcc": "Export known_hosts",
-  "ut_91f9ab2cce": "Import OpenSSH known_hosts",
-  "ut_9b9e4ff808": "Route (direct or jump[...])",
-  "ut_6bf445379e": "Preview",
-  "ut_59e1b300c6": "Import selected",
-  "ut_3f678a7009": "Saved trust",
-  "ut_0f30422e35": "Export selected",
-  "ut_2d8e0277c5": "No records",
-  "ut_c9ad63b58a": "Revoked",
-  "ut_8927b84e08": "Trusted",
-  "ut_3762d24015": "Add",
-  "ut_626db8cd02": "Existing",
-  "ut_debda28b94": "Conflict, skipped",
-  "ut_00cd1c4300": "Tìm kiếm kho kiến thức: {query}",
+  "ut_f9e827c6cf": "Máy chủ mục tiêu",
+  "ut_19d7abda14": "Máy cục bộ",
+  "ut_ae6381f294": "Loại tần số",
+  "ut_dfadef72f0": "Khoảng thời gian cố định",
+  "ut_43645681ca": "cron biểu thức",
+  "ut_1042ea181c": "cron (giờ ngày tháng tuần)",
+  "ut_2f948fbda4": "Ví dụ: 0 3 * * * 03:00 mỗi ngày; */30 * * * * cứ sau 30 phút",
+  "ut_4b165846be": "Khoảng thời gian (phút)",
+  "ut_3d4898c619": "Quyền thực thi",
+  "ut_3d3a22c534": "Hỏi trước khi viết (được đề xuất)",
+  "ut_c69a19cc73": "Thực thi tự động",
+  "ut_d588018ed9": "Hoàn toàn tự động (rủi ro cao)",
+  "ut_d51782befd": "Thông báo kết quả",
+  "ut_48c0c25c00": "Đẩy kết quả thực thi thông qua webhook đã định cấu hình",
+  "ut_a49a050621": "Cập nhật bị bỏ lỡ",
+  "ut_5e965d151e": "Ứng dụng Khi không chạy và không thực thi, nó sẽ chạy một lần sau khi khởi động; khi đóng, nó sẽ bị bỏ qua và để lại",
+  "ut_d3ec9b4490": "Biến",
+  "ut_6a39e026e9": "Kết nối chưa được mở",
+  "ut_3d5864d6e9": "Kết nối với máy chủ và bắt đầu sử dụng",
+  "ut_309cdb5e14": "Ảnh chụp nhanh tác vụ đã hết hạn hoặc không tồn tại",
+  "ut_1c278d9899": "Tác vụ đã được khôi phục",
+  "ut_92a2898894": "Tác vụ không có thay đổi nào có thể được khôi phục",
+  "ut_9f6f46a4a2": "Xác nhận quay lại toàn bộ tác vụ",
+  "ut_238d33b8d5": "Quay lại sẽ sửa đổi môi trường đích và viết hồ sơ kiểm toán; các mục được đánh dấu màu vàng không có cơ sở để tự động khôi phục.",
+  "ut_a3428ae447": "Nhiệm vụ đã được khôi phục hoàn toàn",
+  "ut_a8aa4581df": "Hoàn tất khôi phục (có các mục chưa được khôi phục)",
+  "ut_c2e28d77b0": "Các mục chưa được khôi phục yêu cầu xử lý thủ công và hệ thống sẽ không đánh dấu chúng là đã được khôi phục.",
+  "ut_803cafa663": "Xây dựng lại hoàn toàn",
+  "ut_af4b5666da": "Tăng dần",
+  "ut_0a87e4824a": "⚠️ Nhiệm vụ này đã sửa đổi môi trường mục tiêu, nhưng chưa vượt qua bằng chứng xác minh độc lập của xác minh",
+  "ut_8e3172209a": "Chưa được xác minh độc lập (mô hình đã được khai báo)",
+  "ut_bf0e8189e4": "Chưa được xác minh: có thay đổi nhưng không có bằng chứng xác minh",
+  "ut_bfee486cf0": "nội dung hoặc nội dung_b64 không thể trống: chế độ ghi sẽ xóa tập tin. Vui lòng viết nhiều dòng nội dung trên cùng một dòng và sử dụng \\n để biểu thị ngắt dòng.",
+  "ut_430546dc76": "Hết thời gian xác nhận (10 phút không phản hồi), đã tự động bị từ chối",
+  "ut_75d3f1f281": "người dùng từ chối thực hiện thao tác",
+  "ut_a6fe70cb89": "Kiểm tra trước không khả dụng",
+  "ut_f628f3c4cc": "Kiểm tra trước thành công",
+  "ut_c731f07501": "Kiểm tra trước không thành công",
+  "ut_5738af3f81": "Thay đổi kế hoạch",
+  "ut_52cadc88a0": "Bề mặt tác động",
+  "ut_6d7e40afc6": "Tệp",
+  "ut_dd0a242773": "Bề mặt tác động là suy luận đường dẫn, không được kiểm tra bằng hình ảnh máy chủ",
+  "ut_6128b8d4d7": "Thay đổi",
+  "ut_b97b0029ad": "(không có sự khác biệt về nội dung)",
+  "ut_a5590b09d7": "Xác minh",
+  "ut_d9a3c5a4be": "Lệnh kiểm tra trước",
+  "ut_eb12d8ec49": "Cổng y tế",
+  "ut_2e8704d117": "Lô",
+  "ut_7964448cce": "Không thực hiện",
+  "ut_066bbc55a3": "Kiểm tra sức khỏe không thành công",
+  "ut_751812a81e": "Kiểm tra sức khỏe không thể được xác minh",
+  "ut_8be04c0abc": "Sức khỏe đã vượt qua",
+  "ut_99bfd40654": "Sức khỏe thất bại",
+  "ut_73c4d4048a": "Sức khỏe không thể được đã xác minh",
+  "ut_e18ca6b847": "Đã khôi phục",
+  "ut_0ff7a4d008": "Khôi phục không thành công",
+  "ut_3410e4dc5a": "Đã bỏ qua khôi phục",
+  "ut_372675b35c": "Đọc",
+  "ut_7df4b4478f": "Viết",
+  "ut_6f21f82cb2": "Thực thi lệnh",
+  "ut_e02a1e3922": "Không thực hiện",
+  "ut_a1de1eee0e": "Xác minh kết quả",
+  "ut_34654dc2a6": "Mong đợi",
+  "ut_856f5ce828": "Thực tế",
+  "ut_a922d1d4b3": "Ảnh chụp nhanh cấp nhiệm vụ",
+  "ut_d6fce34b07": "Tất cả các thay đổi của nhiệm vụ này đã được khôi phục theo thứ tự ngược lại",
+  "ut_ad70045376": "Khôi phục tác vụ",
+  "ut_ffb1ba630f": "Chọn và sao chép",
+  "ut_198e76c5fd": "Xác nhận danh tính máy chủ SSH",
+  "ut_d2aa650bdc": "Kết nối",
+  "ut_5ee845a336": "Địa chỉ",
+  "ut_de79d82cab": "Springboard",
+  "ut_cdee6843e5": "Thuật toán",
+  "ut_b1ed9d59e4": "Dấu vân tay mới",
+  "ut_d936761284": "Dấu vân tay đáng tin cậy",
+  "ut_c0d9026d9c": "Xác minh thành công gần đây",
+  "ut_178f3ded5b": "Tôi đã kiểm tra, thay thế khóa",
+  "ut_64bce25031": "Tôi đã kiểm tra, tin cậy máy chủ",
+  "ut_1192b52124": "Đọc không thành công",
+  "ut_caa8f8bdb0": "Xem trước không thành công",
+  "ut_c9f446bd3b": "Thu hồi sự tin cậy của máy chủ",
+  "ut_fbc5984f25": "Xác nhận thu hồi",
+  "ut_3620af9875": "Thu hồi không thành công",
+  "ut_1d2137745e": "Vui lòng chọn máy chủ để xuất trước",
+  "ut_e69c202b2c": "Đã tạo known_hosts, có thể sao chép hoặc lưu",
+  "ut_7245054dcc": "xuất known_hosts",
+  "ut_91f9ab2cce": "nhập OpenSSH known_hosts",
+  "ut_9b9e4ff808": "định tuyến (trực tiếp hoặc nhảy […])",
+  "ut_6bf445379e": "xem trước",
+  "ut_59e1b300c6": "nhập đã chọn",
+  "ut_3f678a7009": "tin cậy đã lưu",
+  "ut_0f30422e35": "xuất đã chọn",
+  "ut_2d8e0277c5": "chưa có bản ghi nào",
+  "ut_c9ad63b58a": "bị thu hồi",
+  "ut_8927b84e08": "đáng tin cậy",
+  "ut_3762d24015": "mới",
+  "ut_626db8cd02": "đã tồn tại",
+  "ut_debda28b94": "xung đột, bỏ qua",
+  "ut_00cd1c4300": "Truy xuất cơ sở kiến ​​thức: {query}",
   "@ut_00cd1c4300": {
     "placeholders": {
       "query": {
         "type": "Object"
       }
     }
-  }
+  },
+  "ut_0243f81aba": "Không thể xác định khả năng đảo ngược của thay đổi này và được coi là không chắc chắn",
+  "ut_03357e9bb5": "Xác thực khóa riêng",
+  "ut_03c61fc670": "(Suy ra bằng lệnh, vui lòng tham khảo kết quả thực tế)",
+  "ut_0ac0ccdd18": "Khôi phục tệp gốc",
+  "ut_0c0d4fc09c": "Tất cả máy chủ",
+  "ut_0ca8a040ea": "Lệnh tìm kiếm, đối tượng, máy chủ, loại",
+  "ut_0e8d43de96": "Xóa tìm kiếm",
+  "ut_0fbf84c06c": "Đang khôi phục quay lại tất cả các thay đổi của nhiệm vụ này?",
+  "ut_1028803b5a": "Tóm tắt đầu ra",
+  "ut_11e5b3d876": "Quay lại danh sách máy chủ",
+  "ut_1445d92c8c": "Khôi phục một phần",
+  "ut_149702de53": "Springboard",
+  "ut_15708b6f88": "Máy này",
+  "ut_1784edda4b": "Tự báo cáo",
+  "ut_1d480d2dc0": "Thoát tìm kiếm",
+  "ut_1eea433042": "Xóa bộ nhớ này?",
+  "ut_206bbb3c50": "Tự động đề xuất bộ nhớ khi kết thúc nhiệm vụ",
+  "ut_2368886f45": "Thông tin",
+  "ut_24e9762911": "Loại bỏ",
+  "ut_2549e82405": "Có thể khôi phục về trạng thái tương đương nhưng không đảm bảo giống hệt như bản gốc",
+  "ut_2609b83341": "AI Dựa trên",
+  "ut_2ad57e2392": "Đã hết hạn",
+  "ut_2b6903bc42": "Suy ra bằng lệnh",
+  "ut_316373b696": "Đã bỏ qua · Không thể đảo ngược",
+  "ut_31dafe1b7d": "Đã hiểu",
+  "ut_37988082a2": "Không có bản nháp quy trình công việc nào được xác nhận",
+  "ut_383c7d5a53": "Lưu dưới dạng quy trình làm việc",
+  "ut_3af7a559ab": "Công cụ MCP",
+  "ut_3fda595cd7": "Tất cả",
+  "ut_43f50ba16a": "Chú thích công cụ để tin cậy máy chủ này",
+  "ut_465683735c": "Đang chờ xem xét",
+  "ut_4752644764": "Xác định vị trí lệnh",
+  "ut_47b5212dc5": "Hiện tại",
+  "ut_49f5131ffa": "Không có phương pháp khôi phục tự động",
+  "ut_4bdc1de53e": "Tất cả các loại",
+  "ut_4e6a9b37e0": "Khôi phục hoàn toàn",
+  "ut_4e7d4cc2c7": "Hoàn thành chỉnh sửa",
+  "ut_50f04c3153": "Lọc",
+  "ut_5392c4df98": "Khôi phục các thay đổi của tác vụ này theo thứ tự ngược lại...",
+  "ut_54e8e5bf09": "Thử xóa bộ lọc hoặc thay đổi từ khóa",
+  "ut_5d7b74b755": "Lệnh",
+  "ut_606c7ab0f3": "Xóa bộ lọc",
+  "ut_62fb8cac19": "Bộ nhớ",
+  "ut_67731b1a5a": "Bản ghi AI",
+  "ut_691f369f14": "Chỉ khôi phục lỗi",
+  "ut_6ae8d8bf98": "Có thể khôi phục hoàn toàn",
+  "ut_701e4d4016": "Khóa là không hợp lệ: chỉ có thể sử dụng chữ cái/số/dấu gạch dưới và không quá 64 ký tự",
+  "ut_72c5dc0486": "Bạn có muốn ghi nhớ những điều này không?",
+  "ut_7576f6740b": "Thu gọn chi tiết",
+  "ut_793bc91441": "Viết sau khi sửa đổi",
+  "ut_7c2e7c8a01": "Hoàn thành và lưu",
+  "ut_7e25abe54a": "bản ghi",
+  "ut_804ed77153": "Lệnh này làm gì",
+  "ut_80e4761bd0": "Phiên bản",
+  "ut_8219cc6866": "Không thể khôi phục",
+  "ut_83a8199dbd": "Không thể xác nhận Có Có thể khôi phục",
+  "ut_8700a71a5d": "Bỏ qua",
+  "ut_872a5c3523": "Bỏ qua · Sửa đổi thủ công",
+  "ut_87e93775f7": "Nhấn câu lệnh công cụ",
+  "ut_8bce764604": "Kết thúc nhiệm vụ",
+  "ut_8bd0c25635": "Mở rộng chi tiết",
+  "ut_8c5e9ee574": "Nhập",
+  "ut_967b59b3c4": "Bổ sung thủ công",
+  "ut_98814f1e1a": "Không có bản nháp kết nối đang chờ xử lý",
+  "ut_9bcf7d59fb": "Bản nháp kết nối",
+  "ut_9c743590e8": "Mẫu này có thể làm suy yếu khả năng bảo vệ bảo mật",
+  "ut_9df9757a12": "Công cụ sẽ tạo bản sao lưu trước khi thay đổi, có thể được khôi phục từ bản ghi thay đổi",
+  "ut_9fe60d7ddd": "Nhóm",
+  "ut_a251bd3baf": "Toàn cầu",
+  "ut_a3c02e3f7f": "Công cụ không tạo bản sao lưu và không thể hoàn tác thay đổi sau khi thực hiện",
+  "ut_a6bd3d6ebd": "Đang chờ thời gian chờ xác nhận của bạn (10 phút), tự động hủy - có thể được bắt đầu lại",
+  "ut_a8f379540c": "Không thể xác định",
+  "ut_adbd0da792": "Có thể hoàn tác trực tiếp",
+  "ut_afbbf17292": "Chờ xác nhận của bạn",
+  "ut_b142eb32f7": "Máy chủ đã bị xóa, nhưng máy chủ của nó Dọn dẹp bộ nhớ không thành công, vui lòng truy cập \"Bộ nhớ máy chủ\" để xóa thủ công",
+  "ut_b21d7e9f2e": "Đặt mức độ tin cậy thành 1.0 sau khi lưu và đánh dấu nó là đã chọn",
+  "ut_b2b917a32e": "Bằng chứng thực thi",
+  "ut_b37a04fae6": "Chỉ hủy",
+  "ut_b3e8faa268": "Công cụ",
+  "ut_b519da1bc5": "Vẫn lưu",
+  "ut_b61d15c06e": "Được nâng cấp lên đặc điểm kỹ thuật",
+  "ut_b6745a003e": "Không thể khôi phục để xác định",
+  "ut_b8dfb5bd12": "Bản nháp quy trình làm việc",
+  "ut_b95822c1de": "Không tải được sổ cái",
+  "ut_b9a7e28b89": "Khôi phục không thành công",
+  "ut_bca8d72ae2": "Bổ sung ngân sách (ký tự)",
+  "ut_bf12edfc5f": "Thực thi AI",
+  "ut_c055c2d249": "Lọc theo loại",
+  "ut_c25902fe17": "Không có điều kiện được đáp ứng Bản ghi",
+  "ut_c50163f584": "Không thể khôi phục",
+  "ut_c7c423bc2c": "Có thể khôi phục một phần",
+  "ut_c7e0758168": "Tải thêm",
+  "ut_cb4f09636d": "Chỉnh sửa bộ nhớ",
+  "ut_cc62c5e304": "Xác thực mật khẩu",
+  "ut_cd53fd6c84": "Không thể tự động hoàn tác",
+  "ut_d0bbca8f5a": "AI Chưa nhớ gì về máy này",
+  "ut_d1ede82cd0": "Đối tượng",
+  "ut_d34da3da0e": "Đã được thay thế",
+  "ut_de249e4378": "Bộ nhớ máy chủ",
+  "ut_e047c0e114": "Bản địa",
+  "ut_e12fbcb33f": "Phương pháp khôi phục",
+  "ut_e52642b2e7": "Đã hết hạn",
+  "ut_e6325112cb": "Khả năng đảo ngược",
+  "ut_e6cb13a94a": "Phạm vi tác động",
+  "ut_e90e519444": "danh mục",
+  "ut_e989a039b5": "Thêm bộ nhớ",
+  "ut_ecef62af01": "Vai trò",
+  "ut_f09dc89264": "Chưa xử lý",
+  "ut_f1484207dd": "Theo loại",
+  "ut_f1dd46e0b6": "phím (chẳng hạn như phương thức triển khai)",
+  "ut_f2a1614776": "Phiên thiết bị đầu cuối cục bộ",
+  "ut_f386a24a8d": "Đánh giá",
+  "ut_f71fda5c31": "Khôi phục",
+  "ut_f866bdce65": "Nội dung",
+  "ut_f9e4b3286a": "Vui lòng kiểm tra cơ sở dữ liệu cục bộ và thử lại",
+  "ut_fbf3fd540b": "Không có thay đổi nào có thể được khôi phục",
+  "ut_ff573c4cdc": "Quay ngược lại theo thứ tự ngược lại"
 }

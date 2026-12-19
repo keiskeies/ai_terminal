@@ -73,10 +73,22 @@ describe("r140: RollbackAdvisor oracle", () => {
     expect(t === null || t.type !== ModifyTargetType.fileWrite).toBe(true);
   });
 
-  it("Dart source lines are non-empty (run-time pin)", () => {
-    expect(DART[3].trim()).toContain("ModifyTargetType");
-    expect(DART[19].trim()).toContain("ModifyTarget");
-    expect(DART[37].trim()).toContain("PreSnapshot");
-    expect(DART[61].trim()).toContain("RollbackAdvisor");
+  it("Dart source declares what the port mirrors (run-time pin)", () => {
+    // Look symbols up by name, not by line number: the file reflowed on main
+    // (3/19/37/61 -> 8/29/58/93), while the port's premise is that these four
+    // declarations still exist and still come in this order.
+    const find = (needle: string, from = 0) => {
+      const i = DART.findIndex((l, k) => k >= from && l.indexOf(needle) >= 0);
+      if (i < 0) throw new Error("Dart decl not found: " + needle);
+      return i;
+    };
+    const enumAt = find("enum ModifyTargetType");
+    const targetAt = find("class ModifyTarget {", enumAt);
+    const snapAt = find("class PreSnapshot", targetAt);
+    const advisorAt = find("class RollbackAdvisor", snapAt);
+    expect(DART[enumAt]).toContain("ModifyTargetType");
+    expect(DART[targetAt]).toContain("ModifyTarget");
+    expect(DART[snapAt]).toContain("PreSnapshot");
+    expect(DART[advisorAt]).toContain("RollbackAdvisor");
   });
 });

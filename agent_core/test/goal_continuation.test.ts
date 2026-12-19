@@ -370,7 +370,11 @@ export function parseDartTests(testSrc: string, marker: string): DartTest[] {
     const binds = collectBinds(body);
     const asserts: Assert[] = [];
     for (const [cIdx, cArgs] of eachCall(body, 'expect')) {
-      const cp = splitArgs(cArgs);
+      let cp = splitArgs(cArgs);
+      // expect(actual, matcher, reason: note) - a test-failure hint main added,
+      // not part of the asserted contract. Dropped by NAME, so a real third
+      // positional argument still throws instead of being silently ignored.
+      if (cp.length === 3 && (cp[2] as string).trim().startsWith('reason:')) cp = cp.slice(0, 2);
       if (cp.length !== 2) throw new Error('expect with ' + cp.length + ' args: ' + cArgs.slice(0, 60));
       const line = testSrc.slice(0, idx).split(NL).length;
       asserts.push({

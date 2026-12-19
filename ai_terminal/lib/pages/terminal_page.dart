@@ -1798,89 +1798,94 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       backgroundColor: tc.cardElevated,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(rLarge))),
-      builder: (context) => Container(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Icon(Icons.add_circle_outline, size: 16, color: tc.brand),
-                  const SizedBox(width: 8),
-                  Text(l10n.terminalSelectServerForNewTab,
-                      style: TextStyle(
-                          color: tc.textMain,
-                          fontSize: fBody,
-                          fontWeight: FontWeight.w600)),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context);
-                      this.context.push('/host/edit');
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: tc.brand.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(rSmall),
-                        border:
-                            Border.all(color: tc.brand.withValues(alpha: 0.25)),
+      builder: (context) => SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(Icons.add_circle_outline, size: 16, color: tc.brand),
+                    const SizedBox(width: 8),
+                    Text(l10n.terminalSelectServerForNewTab,
+                        style: TextStyle(
+                            color: tc.textMain,
+                            fontSize: fBody,
+                            fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.pop(context);
+                        this.context.push('/host/edit');
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: tc.brand.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(rSmall),
+                          border: Border.all(
+                              color: tc.brand.withValues(alpha: 0.25)),
+                        ),
+                        child: Text(l10n.terminalCreateNew,
+                            style: TextStyle(
+                                fontSize: fMicro,
+                                color: tc.brand,
+                                fontWeight: FontWeight.w500)),
                       ),
-                      child: Text(l10n.terminalCreateNew,
+                    ),
+                  ],
+                ),
+              ),
+              Divider(color: tc.hairline, height: 1),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  itemCount: hosts.length,
+                  itemBuilder: (context, index) {
+                    final host = hosts[index];
+                    return ListTile(
+                      dense: true,
+                      leading: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: host.tagColor != null
+                              ? tagColors.firstWhere(
+                                  (c) =>
+                                      c.toARGB32().toString() == host.tagColor,
+                                  orElse: () => tc.brand)
+                              : tc.brand,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      title: Text(host.name,
+                          style:
+                              TextStyle(fontSize: fBody, color: tc.textMain)),
+                      subtitle: Text('${host.username}@${host.host}',
                           style: TextStyle(
                               fontSize: fMicro,
-                              color: tc.brand,
-                              fontWeight: FontWeight.w500)),
-                    ),
-                  ),
-                ],
+                              color: tc.textSub,
+                              fontFamily: 'JetBrainsMono',
+                              fontFamilyFallback: kMonoFontFallback)),
+                      trailing: Icon(Icons.open_in_new,
+                          size: 14, color: tc.textMuted),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openHostTab(host);
+                      },
+                    );
+                  },
+                ),
               ),
-            ),
-            Divider(color: tc.hairline, height: 1),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                itemCount: hosts.length,
-                itemBuilder: (context, index) {
-                  final host = hosts[index];
-                  return ListTile(
-                    dense: true,
-                    leading: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: host.tagColor != null
-                            ? tagColors.firstWhere(
-                                (c) => c.toARGB32().toString() == host.tagColor,
-                                orElse: () => tc.brand)
-                            : tc.brand,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    title: Text(host.name,
-                        style: TextStyle(fontSize: fBody, color: tc.textMain)),
-                    subtitle: Text('${host.username}@${host.host}',
-                        style: TextStyle(
-                            fontSize: fMicro,
-                            color: tc.textSub,
-                            fontFamily: 'JetBrainsMono',
-                            fontFamilyFallback: kMonoFontFallback)),
-                    trailing:
-                        Icon(Icons.open_in_new, size: 14, color: tc.textMuted),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _openHostTab(host);
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2865,6 +2870,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       // （它拿到的就是这块被截断的高度），「字号」和「终端设置」会被挤到视口外且滚不到。
       // 放开高度上限，弹层按内容长，装不下时才由滚动视图接手。
       isScrollControlled: true,
+      // 撑满屏时也避开状态栏 / 刘海（仅 top/left/right，底部由内部 SafeArea 管）
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
       ),
@@ -3070,7 +3077,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         _gridMenuItem('act:focus', Icons.fullscreen_rounded,
             UiText.t('专注模式', 'Focus mode'),
             trailing: UiText.t('终端全宽', 'Terminal only')),
-        if (activeTab != null)
+        // 手机端 AI 面板方位随屏幕方向自动切换（见 _updateMobilePositionForActive），
+        // 不提供手动切换入口。
+        if (!_isMobile && activeTab != null)
           _gridMenuItem('act:cycle', Icons.view_sidebar_outlined,
               UiText.t('切换 AI 面板位置', 'Move AI panel'),
               trailing: UiText.t('右 / 底', 'right / bottom')),
@@ -4610,7 +4619,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
   /// 执行一条变更的回滚：远程变更需主机已连接，本机文件还原只需确认
   Future<void> _executeRollback(OperationChange change, String? hostId) async {
     if (_rollbackBusy) return;
-    final cached = ChangeRecordsDao.getCachedById(change.id);
+    // 台账已不常驻内存缓存：按 id 从库取（await 后检查 mounted 再碰 UI）
+    final cached = await ChangeRecordsDao.getById(change.id);
+    if (!mounted) return;
     final rollbackCommand = change.rollbackCommand?.trim().isNotEmpty == true
         ? change.rollbackCommand!.trim()
         : (cached?.rollbackCommand?.trim() ?? '');
@@ -7551,6 +7562,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      // 列表可以长到占满屏：交给框架先让开状态栏 / 刘海
+      useSafeArea: true,
       backgroundColor: tc.cardElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(rMedium)),

@@ -26,6 +26,7 @@ Generated files (`*.g.dart`, `*.freezed.dart`) are gitignored. After cloning, al
 | Run | `flutter run` |
 | Analyze | `flutter analyze` |
 | Test | `flutter test` |
+| Real-engine integration test | `flutter test integration_test/change_records_real_test.dart -d windows` |
 | Build (current platform) | `./build_all.sh current` |
 | Build (all platforms) | `./build_all.sh all` |
 | Regenerate Hive adapters | `dart run build_runner build --delete-conflicting-outputs` |

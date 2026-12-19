@@ -63,10 +63,23 @@ describe("r137: AgentLogger oracle", () => {
     expect(s.split(NL)).toHaveLength(2);
   });
 
-  it("Dart source lines are non-empty (run-time pin)", () => {
-    expect(DART[22].trim()).toContain("Queue"); // _logs declaration
-    expect(DART[23].trim()).toContain("1000"); // _maxLogs
-    expect(DART[77].trim()).toContain("void log"); // log method
-    expect(DART[171].trim()).toContain("debug"); // debug convenience
+  it("Dart source declares what the port mirrors (run-time pin)", () => {
+    // Look symbols up by name, not by line number: agent_logger.dart gained 98
+    // lines on main (log levels, file sink), so the old indexes are long stale.
+    // A name lookup still goes red when Dart really drops Queue or the cap,
+    // which is what this pin guards; a line number only detects reflow.
+    const find = (needle: string, from = 0) => {
+      const i = DART.findIndex((l, k) => k >= from && l.indexOf(needle) >= 0);
+      if (i < 0) throw new Error("Dart decl not found: " + needle);
+      return i;
+    };
+    const logsDecl = find("Queue<String> _logs");
+    expect(DART[logsDecl]).toContain("Queue");
+    // The cap sits right after the declaration and must be 1000: the buffer
+    // capacity and the 1000 hardcoded in the port share one source.
+    const maxDecl = find("_maxLogs = 1000", logsDecl);
+    expect(DART[maxDecl]).toContain("1000");
+    expect(find("void log(String level, String tag, String message)")).toBeGreaterThan(maxDecl);
+    expect(find("void debug(String tag, String message)")).toBeGreaterThan(maxDecl);
   });
 });
