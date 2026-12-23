@@ -63,9 +63,14 @@ const Color cHairline = Color(0x12FFFFFF);
 // 文字
 const Color cTextMain = Color(0xFFF1F3F1);
 const Color cTextBody = Color(0xFFB8BEBA);
-const Color cTextSub = Color(0xFF858D88);
-// 面板提亮后，最弱一档的灰字在面板上要重新够到 4:1，否则小字号先糊掉
-const Color cTextMuted = Color(0xFF7A827C);
+// 小字号（11px 起）必须对全部表面（含最亮的 cSurface）达到 WCAG AA 4.5:1。
+// 复算：cTextSub on cBg/cCard/cCardElevated/cSurface/cCardData =
+// 7.50 / 6.95 / 6.28 / 5.38 / 5.64；三档灰字阶梯差 ≥ 0.7。
+const Color cTextSub = Color(0xFF9AA29C);
+// 最弱一档灰字，同样要求对 cSurface（抽屉未选中标签、hover、AgentGoalBanner
+// 底色）≥ 4.5：旧值 0xFF7A827C 只有 3.56。新值复算
+// 6.47 / 5.99 / 5.42 / 4.64 / 4.86（顺序同 cTextSub 行）。
+const Color cTextMuted = Color(0xFF8E9690);
 
 // 终端
 const Color cTerminalBg = Color(0xFF040707);
@@ -163,7 +168,6 @@ const double pLarge = 20.0;
 const double pXLarge = 24.0;
 
 const double hAppBar = 48.0;
-const double hTabBar = 36.0;
 
 // ===== 阴影系统 =====
 // 极简：统一的中性阴影，没有彩色阴影
@@ -224,9 +228,10 @@ const double fBody = 13.0;
 const double fSmall = 12.0;
 const double fMono = 13.0;
 const double fMicro = 11.0;
-// Agent 正文（Markdown 回答主体）专用字号：比过程证据再小一档，
-// 避免大段正文反过来压过命令/结果这些真正要读的内容。
-const double fAgentBody = 10.0;
+// Agent 正文（Markdown 回答主体）专用字号。与 fBody 同档：正文必须压得住
+// 同一条回答里的 h2（fSubtitle 14）与行内代码（fMono 13），不能再比代码小。
+// 过程证据/徽标仍走 fMicro/fMini 的 11/10 密度档，不要往这里退。
+const double fAgentBody = fBody;
 
 /// 最小文字：徽标、调色板标签。低于 10 在 Windows 上会糊。
 const double fMini = 10.0;
@@ -238,6 +243,21 @@ const double fSubtitle = 14.0;
 const Duration animFast = Duration(milliseconds: 120);
 const Duration animNormal = Duration(milliseconds: 200);
 const Duration animSlow = Duration(milliseconds: 320);
+
+// ===== 焦点可见（WP5a）=====
+/// 键盘焦点指示的描边宽度。全站基础描边是 1px，焦点指示比基础描边加粗一档：
+/// Material 3 默认焦点环 3px，落在 32px 图标按钮上会吃掉过多内边距；2px 是
+/// 「1px 基础 + 1px 强调」的最小可见增量，在 32px 控件上仍能清晰分辨。
+const double kFocusRingWidth = 2.0;
+
+/// 焦点态覆盖底色（深色）：与 chipTheme.selectedColor 同档 —— 品牌青 14%
+/// （0x24 = 36/255 ≈ 14.1%）。焦点底不高于选中态，只做「当前可操作」的轻提示。
+/// 注意现有 cBrandBg 是 10%，不要改它。
+const Color cFocusOverlay = Color(0x2445C8C3);
+
+/// 焦点态覆盖底色（浅色）：与 cBrandLightBg 同色相（0x0B7A75）抬到 14%，
+/// 与深色焦点底同档；现有 cBrandLightBg 只有 8%，不要改它。
+const Color cFocusOverlayLight = Color(0x240B7A75);
 
 // ===== 标签颜色选项 =====
 // 紫色仅在这里作为分类色存在，不再承担语义。

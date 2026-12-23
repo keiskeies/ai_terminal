@@ -262,7 +262,7 @@
   "hostListAITipIntro": "AI 助手需要在连接服务器后使用：",
   "hostListAITipNote": "💡 AI 可以帮你生成命令、解释输出、排查问题",
   "hostListAITipStep1": "1️⃣  点击服务器卡片进入终端",
-  "hostListAITipStep2": "2️⃣  连接成功后，右下角会出现 AI 按钮",
+  "hostListAITipStep2": "2️⃣  连接成功后，点击顶栏的 ✨ 打开 AI 面板",
   "hostListAITipStep3": "3️⃣  点击 AI 按钮，开始智能命令助手",
   "hostListAITipTitle": "AI 助手使用提示",
   "hostListAddFirstServer": "添加第一台服务器，开始 AI 辅助的远程管理",
@@ -4781,5 +4781,12 @@
   "ut_f866bdce65": "内容",
   "ut_f9e4b3286a": "请检查本地数据库后重试",
   "ut_fbf3fd540b": "没有可回滚的变更",
-  "ut_ff573c4cdc": "逆序回滚"
+  "ut_ff573c4cdc": "逆序回滚",
+  "ut_c76f7446d2": "试试这些",
+  "ut_012cb165c4": "查看磁盘占用前十的目录",
+  "ut_054e462ec8": "查看内存占用最高的进程",
+  "ut_caa53a6b3a": "检查 nginx 配置是否有语法错误",
+  "ut_8478da0f87": "更多指标",
+  "ut_c1aba1bd81": "添加主机",
+  "ut_bdb0647fa3": "建议记住："
 }

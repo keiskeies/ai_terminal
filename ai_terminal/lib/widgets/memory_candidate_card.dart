@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../core/l10n_holder.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
 import '../models/host_memory_candidate.dart';
@@ -21,11 +22,18 @@ class MemoryCandidateCard extends StatefulWidget {
   /// 用户忽略整批。
   final VoidCallback onDismiss;
 
+  /// 紧凑态（WP2 底部栈预算）：手机竖屏渲染成 32px 单行 chip
+  /// `建议记住：<首条摘要>  +N 项  ✓  ✗`，点正文展开为完整卡片（可逐条勾选、
+  /// 编辑、共享到分组）；✓ 直接把默认勾选的全部候选写入，✗ 忽略整批。
+  /// 数据与回调语义与非紧凑态完全一致。默认 false = 完整卡片。
+  final bool dense;
+
   const MemoryCandidateCard({
     super.key,
     required this.batch,
     required this.onCommit,
     required this.onDismiss,
+    this.dense = false,
   });
 
   @override
@@ -51,6 +59,15 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
   /// 每条都顶到 [_kRowMaxLines] 的极端批次（≈360px）改为在块内滚动，
   /// 于是"标题与按钮永远可见、中间可滚"成为这块区域的硬上界。
   static const double _kListMaxHeight = 200;
+
+  /// 紧凑 chip 的总高度（含 1px 上下边框）。取 32：恰好等于 WP2 R-A 的
+  /// 「高层阈值」（[kBottomStackTallLayerThreshold]），折叠态不占底栏名额；
+  /// 与设计稿「~28」的差值来自 32 是可点击 chip 的最小可用高度（IconButton
+  /// 紧凑命中区）与阈值对齐的结果。
+  static const double _kDenseHeight = 32;
+
+  /// 紧凑态是否已由用户点开为完整卡片。只影响渲染形态，不动任何选中/编辑状态。
+  bool _denseExpanded = false;
 
   // 非 final：批次在卡片存活期内可能被 provider 就地覆盖（见 didUpdateWidget），
   // 届时必须整体重建这两份与候选一一对应的状态数组。
@@ -93,6 +110,7 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
         .toList();
     _editing.clear();
     _shareToGroup = false;
+    _denseExpanded = false;
   }
 
   @override
@@ -195,6 +213,9 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     final candidates = widget.batch.candidates;
+    if (widget.dense && !_denseExpanded && candidates.isNotEmpty) {
+      return _buildDenseChip(tc, candidates);
+    }
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: pStandard, vertical: pSmall),
       padding: const EdgeInsets.all(12),
@@ -273,6 +294,113 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// 紧凑态：单行 chip。点击正文区展开为完整卡片；✓ 写入默认勾选的全部候选，
+  /// ✗ 忽略整批（与完整卡片默认状态下的「写入所选（N）」「忽略」等价）。
+  Widget _buildDenseChip(ThemeColors tc, List<HostMemoryCandidate> candidates) {
+    final first = _ctrls.isNotEmpty ? _ctrls.first.text : candidates.first.content;
+    final rest = candidates.length - 1;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      height: _kDenseHeight,
+      decoration: BoxDecoration(
+        // 与完整卡片同一边框（品牌 50%），填充用透明，和运行条/清单卡坐在同一条
+        // 面板底色上；颜色只用来提示「这是待确认的建议」。
+        color: tc.agentCardFill,
+        borderRadius: BorderRadius.circular(rSmall),
+        border: Border.all(color: tc.brand.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => setState(() => _denseExpanded = true),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 10, right: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.psychology_outlined, size: 14, color: tc.brand),
+                    const SizedBox(width: 5),
+                    Text(
+                      UiText.t('建议记住：', 'Remember:'),
+                      style: TextStyle(
+                        color: tc.brand,
+                        fontSize: fMicro,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Expanded(
+                      child: Text(
+                        first,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tc.textMain,
+                          fontSize: fSmall,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    if (rest > 0) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        L10n.str.ut_63f8cd8765(rest),
+                        style: TextStyle(color: tc.textSub, fontSize: fMicro),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          _denseButton(
+            tooltip: UiText.t(
+                '写入所选（${candidates.length}）', 'Save selected (${candidates.length})'),
+            color: tc.brand,
+            icon: Icons.check,
+            busy: _submitting,
+            onTap: _submitting ? null : _commit,
+          ),
+          _denseButton(
+            tooltip: UiText.t('忽略', 'Dismiss'),
+            color: tc.textSub,
+            icon: Icons.close,
+            onTap: _submitting ? null : widget.onDismiss,
+          ),
+          const SizedBox(width: 2),
+        ],
+      ),
+    );
+  }
+
+  /// 紧凑态的 ✓/✗ 按钮：32 高贴满 chip，宽度 36 保证手指可点（图标 16）。
+  Widget _denseButton({
+    required String tooltip,
+    required Color color,
+    required IconData icon,
+    required VoidCallback? onTap,
+    bool busy = false,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        onPressed: onTap,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 36, height: _kDenseHeight),
+        icon: busy
+            ? SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.5, color: color),
+              )
+            : Icon(icon, size: 16, color: color),
       ),
     );
   }

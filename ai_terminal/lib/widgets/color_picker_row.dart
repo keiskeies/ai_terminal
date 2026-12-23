@@ -56,7 +56,9 @@ class ColorPickerRow extends StatelessWidget {
               height: 20,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               child: _selectedColor == color
-                  ? const Icon(Icons.check_rounded, size: 13, color: cBg)
+                  // 勾选色跟随主题：深色下是近黑、浅色下是白，与 accent 底上的前景
+                  // 同口径（原先写死 cBg，浅色色块上的近黑勾对比不稳定）。
+                  ? Icon(Icons.check_rounded, size: 13, color: tc.onAccent)
                   : null,
             ),
           ),

@@ -51,6 +51,10 @@ class AIPromptInput extends StatefulWidget {
   /// 切换执行权限档位；null 时不显示权限胶囊
   final ValueChanged<AgentPermissionMode>? onPermissionModeChanged;
 
+  /// 紧凑模式（WP2 底部栈预算）：手机竖屏底部常驻层多，输入框初始只占一行，
+  /// 聚焦/输入时仍按 [maxLines] 自动增高。桌面保持默认两行起步。
+  final bool dense;
+
   const AIPromptInput({
     super.key,
     required this.enabled,
@@ -69,6 +73,7 @@ class AIPromptInput extends StatefulWidget {
     this.footer,
     this.permissionMode = AgentPermissionMode.ask,
     this.onPermissionModeChanged,
+    this.dense = false,
   });
 
   @override
@@ -86,8 +91,13 @@ class SlashCommand {
   /// 是否为运维模板（区别于内置斜杠命令）
   final bool isTemplate;
 
-  /// 条目前缀（模板 emoji 图标）
+  /// 条目前缀（模板 emoji 图标）。新代码用 [leadingIcon] 传 Material 图标，
+  /// 保留本字段只为不破坏既有调用点。
   final String? leading;
+
+  /// 条目前缀的 Material 图标（来自工作流图标的统一映射，见 widgets/runbook_icon.dart）。
+  /// 与 [leading] 同时给时优先渲染本图标。
+  final IconData? leadingIcon;
 
   /// 条目右侧类型徽标（如 AI / CMD）
   final String? badge;
@@ -115,6 +125,7 @@ class SlashCommand {
     this.descriptionEn,
     this.isTemplate = false,
     this.leading,
+    this.leadingIcon,
     this.badge,
     this.searchText,
     this.onSelect,
@@ -643,8 +654,9 @@ class _AIPromptInputState extends State<AIPromptInput> {
             TextField(
               controller: _controller,
               enabled: widget.enabled,
-              // 单行太矮：多行需求（命令 + 上下文 + 约束）常被压成一屏看不完
-              minLines: 2,
+              // 单行太矮：多行需求（命令 + 上下文 + 约束）常被压成一屏看不完。
+              // dense（手机底部栈预算）以一行起步，输入后仍可增至 maxLines。
+              minLines: widget.dense ? 1 : 2,
               maxLines: 5,
               maxLength: _maxLength,
               keyboardType: TextInputType.multiline,
@@ -838,7 +850,14 @@ class _SlashCommandItemState extends State<_SlashCommandItem> {
               : Colors.transparent,
           child: Row(
             children: [
-              if (cmd.leading != null && cmd.leading!.isNotEmpty) ...[
+              // 工作流模板统一用 Material 图标（leadingIcon），旧 emoji 字段
+              // leading 仅作兼容兜底。图标尺寸沿用被替换的 emoji 字号 14。
+              if (cmd.leadingIcon != null) ...[
+                Icon(cmd.leadingIcon,
+                    size: 14,
+                    color: active ? widget.accentColor : widget.tc.textSub),
+                const SizedBox(width: 6),
+              ] else if (cmd.leading != null && cmd.leading!.isNotEmpty) ...[
                 Text(cmd.leading!, style: const TextStyle(fontSize: 14)),
                 const SizedBox(width: 6),
               ],

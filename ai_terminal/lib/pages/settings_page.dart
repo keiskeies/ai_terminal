@@ -12,6 +12,7 @@ import '../providers/knowledge_rule_provider.dart';
 import '../services/mcp_manager.dart';
 import '../widgets/settings_extras.dart';
 import '../widgets/settings_inline_panel.dart';
+import '../widgets/settings_search_field.dart';
 import '../widgets/settings_row_card.dart';
 
 /// 设置中心（整页形态）。
@@ -40,6 +41,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     for (final e in kSettingsEntries) e.id: GlobalKey(),
   };
 
+  /// 搜索框控制器与焦点：与抽屉共用 [SettingsSearchField]。
+  final _search = TextEditingController();
+  final _searchNode = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +60,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         alignment: 0.04,
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchNode.dispose();
+    super.dispose();
   }
 
   /// 一组设置的卡片：标题 + 状态读数 + 就地控件。
@@ -85,6 +97,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ref.watch(knowledgeRulesProvider);
     ref.watch(agentProvider);
 
+    final query = _search.text.trim().toLowerCase();
+    final searching = query.isNotEmpty;
+    final matched = filterSettingsEntries(kSettingsEntries, query);
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: Center(
@@ -93,7 +109,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(pStandard, 4, pStandard, 40),
             children: [
-              for (final entry in kSettingsEntries) ...[
+              // 与抽屉同款搜索框（同一过滤函数）。整页的组本来就常驻展开，
+              // 所以搜索只做「显示哪些组」，不引入折叠。
+              SettingsSearchField(
+                controller: _search,
+                focusNode: _searchNode,
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: pCompact),
+
+              // 搜索命中为 0 时给空态，而不是把八组全藏掉、屏幕一片空白。
+              if (searching && matched.isEmpty)
+                SettingsSearchEmptyState(query: query),
+
+              for (final entry in matched) ...[
                 // MCP 的配置由 manager 异步载入（启动后连服务器），不走 Riverpod，
                 // 只 listen 它才能在「还没有服务器」和「2/2 已连接」之间正确切换。
                 if (entry.id == 'mcp')
@@ -105,14 +134,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _groupCard(entry),
                 const SizedBox(height: kSettingsRowGap),
               ],
-              const SizedBox(height: kSettingsGroupGap - kSettingsRowGap),
-              SettingsSectionLabel(UiText.t('管理', 'Manage')),
-              SettingsManageRows(
-                onNavigate: (route) => context.push(route),
-              ),
-              const SizedBox(height: kSettingsGroupGap),
-              SettingsSectionLabel(UiText.t('关于', 'About')),
-              const SettingsAboutRows(),
+
+              // 「管理」「关于」不是可搜索的设置组：搜索时整块隐藏（与抽屉
+              // 搜索态一致），清空后恢复。
+              if (!searching) ...[
+                const SizedBox(height: kSettingsGroupGap - kSettingsRowGap),
+                SettingsSectionLabel(UiText.t('管理', 'Manage')),
+                SettingsManageRows(
+                  onNavigate: (route) => context.push(route),
+                ),
+                const SizedBox(height: kSettingsGroupGap),
+                SettingsSectionLabel(UiText.t('关于', 'About')),
+                const SettingsAboutRows(),
+              ],
             ],
           ),
         ),

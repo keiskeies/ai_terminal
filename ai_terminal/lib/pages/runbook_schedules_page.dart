@@ -15,6 +15,7 @@ import '../providers/runbook_provider.dart';
 import '../providers/runbook_scheduler_provider.dart';
 import '../services/daos.dart';
 import '../services/runbook_scheduler.dart';
+import '../widgets/runbook_icon.dart';
 
 const _uuid = Uuid();
 
@@ -679,8 +680,20 @@ class _ScheduleEditorDialogState extends ConsumerState<_ScheduleEditorDialog> {
                 items: runbooks
                     .map((r) => DropdownMenuItem(
                           value: r.id,
-                          child: Text('${r.icon} ${r.name}',
-                              overflow: TextOverflow.ellipsis),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 原 emoji 随 fSmall(12) 文字排布；图标取同档 14（图标
+                              // 在 12–13 字号下偏小），色 textSub 不抢名称。
+                              RunbookIcon(
+                                  icon: r.icon, size: 14, color: tc.textSub),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(r.name,
+                                    overflow: TextOverflow.ellipsis),
+                              ),
+                            ],
+                          ),
                         ))
                     .toList(),
                 onChanged: (v) {

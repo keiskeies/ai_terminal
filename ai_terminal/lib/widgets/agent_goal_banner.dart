@@ -19,6 +19,12 @@ class AgentGoalBanner extends StatelessWidget {
   final VoidCallback? onFinish;
   final ValueChanged<String>? onEdit;
 
+  /// 单行紧凑态（WP2 底部栈预算）：贴着清单同时出现时去掉第二行
+  /// （轮次 / 剩余轮次 / 备注），只留状态点 + 标题 + 目标 + 操作按钮，
+  /// 整条 28px（fSmall 行高 17 + 上下 5 + 下边框 1）。轮次信息不丢：目标是
+  /// 长任务时清单头部已经给出进度，轮次在 /goal 会话里仍可查。默认 false。
+  final bool dense;
+
   const AgentGoalBanner({
     super.key,
     required this.goal,
@@ -27,7 +33,12 @@ class AgentGoalBanner extends StatelessWidget {
     this.onResume,
     this.onFinish,
     this.onEdit,
+    this.dense = false,
   });
+
+  /// 紧凑态操作按钮 20px（完整态 24px）：28px 行高减去上下内边距 8 后只剩 20。
+  static const double _kDensePaddingV = 4;
+  static const double _kDenseButtonSize = 20;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +52,9 @@ class AgentGoalBanner extends StatelessWidget {
         : (isFinished ? ui.goalFinished : ui.goalPaused);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+      padding: dense
+          ? const EdgeInsets.fromLTRB(12, _kDensePaddingV, 10, _kDensePaddingV)
+          : const EdgeInsets.fromLTRB(12, 8, 10, 8),
       decoration: BoxDecoration(
         color: tc.surface,
         border: Border(
@@ -112,48 +125,50 @@ class AgentGoalBanner extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(left: 14),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  ui.goalRounds(goal.roundsUsed, goal.maxRounds),
-                  style: TextStyle(
-                    color: tc.textSub,
-                    fontSize: fMicro,
-                    fontFamily: 'JetBrainsMono',
-                    fontFamilyFallback: kMonoFontFallback,
-                  ),
-                ),
-                if (!isFinished)
+          if (!dense) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
                   Text(
-                    goal.budgetExhausted
-                        ? ui.goalBudgetExhausted
-                        : ui.goalRoundsLeft(goal.roundsLeft),
+                    ui.goalRounds(goal.roundsUsed, goal.maxRounds),
                     style: TextStyle(
-                      color: goal.budgetExhausted ? tc.gold : tc.textMuted,
+                      color: tc.textSub,
                       fontSize: fMicro,
+                      fontFamily: 'JetBrainsMono',
+                      fontFamilyFallback: kMonoFontFallback,
                     ),
                   ),
-                if ((goal.note ?? '').trim().isNotEmpty)
-                  // Wrap 的子项拿的是无界宽度，不能用 Flexible：
-                  // 限一个宽度再加省略号，长原因不会把轮次挤掉
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 260),
-                    child: Text(
-                      goal.note!.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                  if (!isFinished)
+                    Text(
+                      goal.budgetExhausted
+                          ? ui.goalBudgetExhausted
+                          : ui.goalRoundsLeft(goal.roundsLeft),
+                      style: TextStyle(
+                        color: goal.budgetExhausted ? tc.gold : tc.textMuted,
+                        fontSize: fMicro,
+                      ),
                     ),
-                  ),
-              ],
+                  if ((goal.note ?? '').trim().isNotEmpty)
+                    // Wrap 的子项拿的是无界宽度，不能用 Flexible：
+                    // 限一个宽度再加省略号，长原因不会把轮次挤掉
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 260),
+                      child: Text(
+                        goal.note!.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -164,13 +179,15 @@ class AgentGoalBanner extends StatelessWidget {
     required String tooltip,
     required VoidCallback? onTap,
   }) {
+    // 紧凑态 20px：行高 28 − 上下 4×2 = 20，按钮不再撑高整条单行横幅。
+    final size = dense ? _kDenseButtonSize : 24.0;
     return Tooltip(
       message: tooltip,
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          width: 24,
-          height: 24,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: onTap == null ? Colors.transparent : tc.cardElevated,
             borderRadius: BorderRadius.circular(rXSmall),
@@ -178,7 +195,7 @@ class AgentGoalBanner extends StatelessWidget {
           ),
           child: Icon(
             icon,
-            size: 14,
+            size: dense ? 13 : 14,
             color: onTap == null
                 ? tc.textMuted.withValues(alpha: 0.4)
                 : tc.textSub,

@@ -261,7 +261,7 @@
   "hostListAITipIntro": "AI 도우미는 서버에 연결한 후 사용해야 합니다.",
   "hostListAITipNote": "💡 AI는 명령을 생성하고, 출력을 해석하고, 문제를 해결하는 데 도움을 줄 수 있습니다.",
   "hostListAITipStep1": "1️⃣ 서버 카드를 클릭해 단말기에 입장하세요",
-  "hostListAITipStep2": "2️⃣ 연결이 성공하면 오른쪽 하단에 AI 버튼이 나타납니다",
+  "hostListAITipStep2": "2️⃣ 연결에 성공하면 상단 바의 ✨를 탭하여 AI 패널을 엽니다",
   "hostListAITipStep3": "3️⃣ AI 버튼을 클릭하여 지능형 명령 도우미를 시작하세요",
   "hostListAITipTitle": "AI 비서 활용 팁",
   "hostListAddFirstServer": "첫 번째 서버를 추가하고 AI 지원 원격 관리를 시작하세요",
@@ -4743,5 +4743,12 @@
   "ut_f866bdce65": "콘텐츠",
   "ut_f9e4b3286a": "로컬 데이터베이스를 확인하고 다시 시도하십시오.",
   "ut_fbf3fd540b": "롤백할 수 있는 변경 사항 없음",
-  "ut_ff573c4cdc": "역순으로 롤백"
+  "ut_ff573c4cdc": "역순으로 롤백",
+  "ut_c76f7446d2": "이 중 하나를 시도해 보세요",
+  "ut_012cb165c4": "디스크 사용량 상위 디렉터리 10개 보기",
+  "ut_054e462ec8": "메모리를 가장 많이 사용하는 프로세스 보기",
+  "ut_caa53a6b3a": "nginx 설정에 구문 오류가 있는지 확인",
+  "ut_8478da0f87": "더 많은 지표",
+  "ut_c1aba1bd81": "호스트 추가",
+  "ut_bdb0647fa3": "기억하기:"
 }

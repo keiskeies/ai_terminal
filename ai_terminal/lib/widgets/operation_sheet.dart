@@ -1195,45 +1195,116 @@ String _formatElapsedLabel(int seconds, AgentUiText ui) {
   return '${h}h${(m % 60).toString().padLeft(2, '0')}m';
 }
 
-/// 指标项：轮 / token / 速率 / 缓存命中 / 上下文占用环。
+/// 一个指标项：渲染用的 widget + 优先级分组 + 单行首选宽度估算。
+///
+/// WP3：底边指标条在 320 宽默认面板下放不下全部 6–7 项，横向滚动又把后几项
+/// 悄悄裁到视口外。这里把项分成两组：
+/// - primary（首屏必见）：轮、步、上下文占用环；
+/// - secondary（可展开）：token 总量、tok/s、缓存命中 %。
+class MetricEntry {
+  final Widget widget;
+
+  /// true = 首屏必见；false = 窄面板折叠进「⋯ N 项」浮层。
+  final bool primary;
+
+  /// 单行首选宽度（逻辑像素，不含项之间的间距），由 [measureMetricTextWidth]
+  /// 等纯函数估算，供 [AgentMetricsBar] 在首帧决定走哪条布局分支。
+  final double width;
+
+  const MetricEntry({
+    required this.widget,
+    required this.primary,
+    required this.width,
+  });
+}
+
+/// 用 TextPainter 量一段单行文本的宽度（纯函数，不依赖 RenderObject）。
+///
+/// 不用「先按全部项渲染再量实际尺寸」的方式，是因为那需要两帧：首帧横向滚动
+/// 撑开、次帧再收缩，高度/宽度会闪一下；TextPainter 直接按最终 style 量。
+double measureMetricTextWidth(
+  String text,
+  TextStyle style, {
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  final tp = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: textScaler,
+    maxLines: 1,
+  )..layout();
+  return tp.width;
+}
+
+/// 指标项文本实际继承主题字体（MiSans），测量时补上同一个 family 才不会少算。
+TextStyle _metricMeasureStyle(TextStyle style) =>
+    style.fontFamily == null ? style.copyWith(fontFamily: kFontFamily) : style;
+
+double _measureMetricText(
+  String text,
+  TextStyle style,
+  TextScaler textScaler,
+) =>
+    measureMetricTextWidth(text, _metricMeasureStyle(style),
+        textScaler: textScaler);
+
+/// 上下文占用环的文本上限（既有常量，保住「上下文 28%」这档短文本）。
+const double _kContextRingTextMaxWidth = 92;
+const double _kContextRingWidth = 11;
+const double _kContextRingGap = 5;
+
+/// 指标项：轮 / token / 速率 / 缓存命中 / 上下文占用环，带回分组信息。
 ///
 /// 规则来自设计 §3.1.2——没有出处的数字整项不渲染，而不是渲染成 0。
-/// 运行条与常驻指标条共用这一套：`≈` 与"缺数据不显示"这类判断各写一遍，
-/// 两个界面迟早会互相矛盾。
-List<Widget> buildMetricItems({
+/// 顺序沿用旧版（轮、步、token、tok/s、缓存命中、占用环），宽面板渲染全部项时
+/// 与改动前逐项一致；窄面板只取 [MetricEntry.primary] 的项。
+List<MetricEntry> buildMetricEntries({
   required AgentTask task,
   required int? contextWindow,
   required AgentUiText ui,
   required ThemeColors tc,
   required int elapsedSeconds,
+  TextScaler textScaler = TextScaler.noScaling,
 }) {
-  final items = <Widget>[];
-  void add(String text, Color color, {bool mono = false}) {
-    items.add(Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: color,
-        fontSize: fMicro,
-        fontFamily: mono ? 'JetBrainsMono' : null,
-        fontFamilyFallback: mono ? kMonoFontFallback : null,
-        fontWeight: FontWeight.w500,
+  final entries = <MetricEntry>[];
+  void add(String text, Color color,
+      {bool mono = false, required bool primary}) {
+    final style = TextStyle(
+      color: color,
+      fontSize: fMicro,
+      fontFamily: mono ? 'JetBrainsMono' : null,
+      fontFamilyFallback: mono ? kMonoFontFallback : null,
+      fontWeight: FontWeight.w500,
+    );
+    entries.add(MetricEntry(
+      primary: primary,
+      width: _measureMetricText(text, style, textScaler),
+      widget: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
       ),
     ));
   }
 
-  if (task.rounds > 0) add(ui.roundsCount(task.rounds), tc.textSub);
+  if (task.rounds > 0) {
+    add(ui.roundsCount(task.rounds), tc.textSub, primary: true);
+  }
   // 「步」= 请求 AI 的次数 + 命令执行次数（成功/失败/被拦截）+ 工具调用。
   // 「轮」是会话累计的任务轮次（用户提问、目标续跑各一轮），两者量纲不同：
   // 一轮里可能跑几十步，所以步数只会大于等于轮数。
-  if (task.stepTotal > 0) add(ui.stepsCount(task.stepTotal), tc.textSub);
+  if (task.stepTotal > 0) {
+    add(ui.stepsCount(task.stepTotal), tc.textSub, primary: true);
+  }
+  // token 量级、速率、缓存命中属于「细账」，窄面板折叠进浮层。
   if (task.tokenTotal > 0) {
     add(
       ui.tokensCount(formatTokenCount(task.tokenTotal),
           estimated: task.hasEstimatedTokens),
       tc.textSub,
       mono: true,
+      primary: false,
     );
     // 速率只在全是实测时给：估算 token 除以真实秒数会得到一个"看着像实测"的速率
     final wall =
@@ -1243,51 +1314,82 @@ List<Widget> buildMetricItems({
     // 扣完为 0 说明这一轮几乎全在等人，此时整项不渲染，而不是显示 0 tok/s。
     final active = wall - task.confirmWaitSeconds;
     if (!task.hasEstimatedTokens && active > 0) {
-      add(ui.tokPerSec(task.tokenTotal ~/ active), tc.textSub, mono: true);
+      add(ui.tokPerSec(task.tokenTotal ~/ active), tc.textSub,
+          mono: true, primary: false);
     }
   }
   final cacheHit = task.cacheHitPercent;
-  if (cacheHit != null) add(ui.cacheHit(cacheHit), tc.textSub);
+  if (cacheHit != null) {
+    add(ui.cacheHit(cacheHit), tc.textSub, primary: false);
+  }
 
   if (contextWindow != null && contextWindow > 0 && task.contextTokens > 0) {
     final raw = (task.contextTokens * 100 / contextWindow).round();
     final pct = raw < 0 ? 0 : (raw > 100 ? 100 : raw);
     final ringColor = pct >= 70 ? tc.warn : tc.textSub;
-    items.add(Tooltip(
-      message: ui.contextHint,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 11,
-            height: 11,
-            child: CircularProgressIndicator(
-              value: pct / 100,
-              strokeWidth: 2,
-              color: ringColor,
-            ),
-          ),
-          const SizedBox(width: 5),
-          // 常驻指标条改为单行横向滚动后，父级给的是无界宽度，Flexible 在这种
-          // 约束下会抛错；改用有界宽度 + ellipsis，窄面板也不会出现黄黑条纹。
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 92),
-            child: Text(
-              ui.contextUsed(pct),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+    final label = ui.contextUsed(pct);
+    final labelStyle = TextStyle(
+      color: ringColor,
+      fontSize: fMicro,
+      fontWeight: FontWeight.w500,
+    );
+    final labelWidth = _measureMetricText(label, labelStyle, textScaler)
+        .clamp(0.0, _kContextRingTextMaxWidth)
+        .toDouble();
+    entries.add(MetricEntry(
+      primary: true,
+      // 11px 圆环 + 5px 间距 + 最多 92px 文本（与下面 ConstrainedBox 同源）。
+      width: _kContextRingWidth + _kContextRingGap + labelWidth,
+      widget: Tooltip(
+        message: ui.contextHint,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: _kContextRingWidth,
+              height: _kContextRingWidth,
+              child: CircularProgressIndicator(
+                value: pct / 100,
+                strokeWidth: 2,
                 color: ringColor,
-                fontSize: fMicro,
-                fontWeight: FontWeight.w500,
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: _kContextRingGap),
+            // 常驻指标条改为单行横向滚动后，父级给的是无界宽度，Flexible 在这种
+            // 约束下会抛错；改用有界宽度 + ellipsis，窄面板也不会出现黄黑条纹。
+            ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: _kContextRingTextMaxWidth),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: labelStyle,
+              ),
+            ),
+          ],
+        ),
       ),
     ));
   }
-  return items;
+  return entries;
+}
+
+/// 兼容旧签名：只要 widget 列表的调用方继续可用。
+List<Widget> buildMetricItems({
+  required AgentTask task,
+  required int? contextWindow,
+  required AgentUiText ui,
+  required ThemeColors tc,
+  required int elapsedSeconds,
+}) {
+  return buildMetricEntries(
+    task: task,
+    contextWindow: contextWindow,
+    ui: ui,
+    tc: tc,
+    elapsedSeconds: elapsedSeconds,
+  ).map((e) => e.widget).toList();
 }
 
 /// 常驻指标条：任务进入终态后接管 `LiveOperationBar` 的位置。
@@ -1339,56 +1441,155 @@ class AgentMetricsBar extends StatelessWidget {
     }
   }
 
+  /// 固定行高：无论宽/窄/极窄哪条分支、有没有「⋯」按钮，整条高度都相同，
+  /// 底栏不会因为窗口宽度或任务状态变化而跳动（WP3 核心不变量）。
+  /// 基准 18（fMicro 11 的行盒 ~16 + 余量）；系统字号放大时随 textScaler 等比长高，
+  /// 避免固定高度把放大后的字裁掉。
+  static double _rowHeightFor(TextScaler textScaler) =>
+      (textScaler.scale(fMicro) * 1.6).clamp(18.0, 48.0).toDouble();
+  static const double _gap = 8;
+  static const double _moreIconSize = 12;
+  static const double _moreIconGap = 2;
+  static const double _moreHPadding = 4;
+
   @override
   Widget build(BuildContext context) {
     final ui = AgentUiText.of(context);
     final elapsed = task.elapsedSeconds ?? 0;
-    // 贴窗口底边的细条：单行横向滚动，不做带边框的卡片、也不折行。
-    // Wrap 在窄面板会把最后两项甩到第二行，指标条高度随之跳动；改成 Row +
-    // 横向滚动后高度恒定，超出部分可横向拖看，窄面板也不会 RenderFlex overflow。
+    final textScaler = MediaQuery.textScalerOf(context);
+    final rowHeight = _rowHeightFor(textScaler);
+
+    final entries = buildMetricEntries(
+      task: task,
+      contextWindow: contextWindow,
+      ui: ui,
+      tc: tc,
+      elapsedSeconds: elapsed,
+      textScaler: textScaler,
+    );
+    final primary = entries.where((e) => e.primary).toList();
+    final secondary = entries.where((e) => !e.primary).toList();
+
+    // ── 测宽（纯 TextPainter，不依赖两帧布局）──
+    // 前缀：终态时的状态 + 金色用时；运行中为空（运行条已经在说状态）。
+    final prefix = <Widget>[];
+    var prefixWidth = 0.0;
+    if (!running) {
+      final statusText = statusLabel(task.status, ui);
+      final elapsedText = _formatElapsedLabel(elapsed, ui);
+      final statusStyle = TextStyle(
+        color: statusColor(tc, task.status),
+        fontSize: fMicro,
+        fontWeight: FontWeight.w600,
+      );
+      final elapsedStyle = TextStyle(
+        color: tc.gold,
+        fontSize: fMicro,
+        fontFamily: 'JetBrainsMono',
+        fontFamilyFallback: kMonoFontFallback,
+        fontWeight: FontWeight.w500,
+      );
+      prefixWidth = _measureMetricText(statusText, statusStyle, textScaler) +
+          _gap +
+          _measureMetricText(elapsedText, elapsedStyle, textScaler) +
+          _gap;
+      prefix.addAll([
+        Text(statusText,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: statusStyle),
+        const SizedBox(width: _gap),
+        Text(elapsedText,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: elapsedStyle),
+        const SizedBox(width: _gap),
+      ]);
+    }
+
+    double rowWidth(List<MetricEntry> list) {
+      if (list.isEmpty) return 0;
+      return list.fold<double>(0, (s, e) => s + e.width) +
+          _gap * (list.length - 1);
+    }
+
+    final primaryWidth = prefixWidth + rowWidth(primary);
+    final allWidth = prefixWidth + rowWidth(entries);
+
+    final moreLabel = UiText.count(secondary.length, '项', 'items');
+    final moreLabelWidth = _measureMetricText(
+      moreLabel,
+      const TextStyle(fontSize: fMicro, fontWeight: FontWeight.w500),
+      textScaler,
+    );
+    final moreWidth =
+        _moreIconSize + _moreIconGap + moreLabelWidth + _moreHPadding * 2;
+
+    Widget moreButton() => _MetricsMoreButton(
+          tc: tc,
+          label: moreLabel,
+          secondary: secondary,
+          height: rowHeight,
+        );
+
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (!running) ...[
-              Text(
-                statusLabel(task.status, ui),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: statusColor(tc, task.status),
-                  fontSize: fMicro,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _formatElapsedLabel(elapsed, ui),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: tc.gold,
-                  fontSize: fMicro,
-                  fontFamily: 'JetBrainsMono',
-                  fontFamilyFallback: kMonoFontFallback,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            ..._spaced(buildMetricItems(
-              task: task,
-              contextWindow: contextWindow,
-              ui: ui,
-              tc: tc,
-              elapsedSeconds: elapsed,
-            )),
-          ],
-        ),
+      child: SizedBox(
+        height: rowHeight,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth;
+
+          // 三档布局，阈值全部来自上面的 TextPainter 累加，不写死像素：
+          // 1. 宽面板：全部项都能放下 → 与改前一致的一行，无「⋯」按钮
+          //    （桌面宽面板不该出现无意义的折叠入口）。
+          // 2. 窄面板：全部放不下但 primary + 按钮放得下 → 只显示 primary，
+          //    尾部「⋯ N 项」把次要指标收进浮层；仍包横向滚动兜底，
+          //    测量若因字体回退略偏也不会 RenderFlex overflow。
+          // 3. 极窄（如 220px 面板）：连 primary + 按钮都放不下 → 降级回旧版
+          //    「全部项单行横向滚动」并保留尾部按钮，信息不丢、也不溢出。
+          // 阈值留 2px 余量：TextPainter 与真实排版在字体回退（如测试里的 Ahem）
+          // 或平台字距上可能有亚像素差，贴着阈值时宁可提前折叠也不出横向滑条。
+          const slack = 2.0;
+          final showMore = secondary.isNotEmpty && allWidth + slack > maxWidth;
+          final primaryFits =
+              primaryWidth + _gap + moreWidth + slack <= maxWidth;
+          final Widget content;
+          if (!showMore) {
+            content = Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ...prefix,
+                ..._spaced(entries.map((e) => e.widget).toList()),
+              ],
+            );
+          } else if (primaryFits) {
+            content = Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ...prefix,
+                ..._spaced(primary.map((e) => e.widget).toList()),
+                const SizedBox(width: _gap),
+                moreButton(),
+              ],
+            );
+          } else {
+            content = Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ...prefix,
+                ..._spaced(entries.map((e) => e.widget).toList()),
+                const SizedBox(width: _gap),
+                moreButton(),
+              ],
+            );
+          }
+
+          // 贴窗口底边的细条：不做带边框的卡片、也不折行。Wrap 会折行导致高度
+          // 跳动，所以固定单行 + 横向滚动兜底；secondary 走浮层而不是加高。
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: content,
+          );
+        }),
       ),
     );
   }
@@ -1397,10 +1598,101 @@ class AgentMetricsBar extends StatelessWidget {
   static List<Widget> _spaced(List<Widget> items) {
     final out = <Widget>[];
     for (final w in items) {
-      if (out.isNotEmpty) out.add(const SizedBox(width: 8));
+      if (out.isNotEmpty) out.add(const SizedBox(width: _gap));
       out.add(w);
     }
     return out;
+  }
+}
+
+/// 指标条尾部的「⋯ N 项」紧凑按钮：点击在按钮附近弹出浮层列出 secondary 指标。
+///
+/// 只负责交互与外观；浮层里的每个指标项复用 [MetricEntry.widget]，与宽面板
+/// 渲染的是同一份 widget，不会出现两套格式。
+class _MetricsMoreButton extends StatelessWidget {
+  final ThemeColors tc;
+  final String label;
+  final List<MetricEntry> secondary;
+  final double height;
+
+  const _MetricsMoreButton({
+    required this.tc,
+    required this.label,
+    required this.secondary,
+    required this.height,
+  });
+
+  Future<void> _show(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final overlayBox =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (box == null || overlayBox == null || !box.hasSize) return;
+    final anchor =
+        box.localToGlobal(Offset.zero, ancestor: overlayBox) & box.size;
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(anchor.left, anchor.top, anchor.width, anchor.height),
+      Offset.zero & overlayBox.size,
+    );
+    await showMenu<void>(
+      context: context,
+      position: position,
+      // 沿用 popupMenuTheme（cCardElevated + rFloat 描边圆角）。
+      items: [
+        for (final e in secondary)
+          PopupMenuItem<void>(
+            enabled: false,
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Align(alignment: Alignment.centerLeft, child: e.widget),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tooltip = UiText.t('更多指标', 'More metrics');
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _show(context),
+            child: SizedBox(
+              height: height,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.more_horiz,
+                      size: 12,
+                      color: tc.textSub,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tc.textSub,
+                        fontSize: fMicro,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1414,6 +1706,18 @@ class LiveOperationBar extends StatefulWidget {
   final VoidCallback? onOpenTerminal;
   final List<PlanStep> plan;
 
+  /// 紧凑形态（WP2 底部栈预算）：手机竖屏底栏按层计总高，运行条是其中最高
+  /// 的一层。紧凑形态做两件事，按钮仍保持 40px 触控目标（WP5）：
+  /// 1) 元信息压成**单行**（阶段 + 计时，`Flexible` + ellipsis）。完整形态的
+  ///    `Wrap` 在 360px 宽下会折成两行——文本区约 180px，而「阶段 + 计时 +
+  ///    成功数 + 计划进度」合计约 210px，折行后运行条从 52px 涨到 79px；
+  /// 2) 省略成功/失败步数与「计划 a/b」两段重复信息：步数在紧邻的指标条
+  ///    「N 步」里（stepTotal 含成功+失败），计划进度在折叠清单头部的胶囊里
+  ///    （R-C：运行中不双报同一信息）。对应层因 R-A 名额让位时这两段暂时
+  ///    缺席，换取的是聊天视口不被单层折行吃掉 27px。
+  /// 桌面默认 false = 保持原样（像素级不变）。
+  final bool dense;
+
   const LiveOperationBar({
     super.key,
     required this.task,
@@ -1424,6 +1728,7 @@ class LiveOperationBar extends StatefulWidget {
     this.onStop,
     this.onOpenTerminal,
     this.plan = const [],
+    this.dense = false,
   });
 
   @override
@@ -1477,7 +1782,10 @@ class _LiveOperationBarState extends State<LiveOperationBar> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: widget.dense ? _kDensePaddingV : 8,
+      ),
       decoration: BoxDecoration(
         color: tc.agentCardFill,
         borderRadius: BorderRadius.circular(rCard),
@@ -1544,28 +1852,74 @@ class _LiveOperationBarState extends State<LiveOperationBar> {
     );
   }
 
+  /// 紧凑态纵向内边距（完整态 8）。行内按钮（含 40px 触控目标，WP5）决定行高
+  /// 为 40，上下各 6 + 边框 2 让整条落在 54px 内；再加 8 下边距共 62px。
+  static const double _kDensePaddingV = 6;
+
   Widget _buildLiveMeta(AgentTask task, int elapsed) {
     final tc = widget.tc;
     final ui = AgentUiText.of(context);
+    final phase = (task.phase != null && task.phase!.trim().isNotEmpty)
+        ? ui.phase(task.phase)
+        : _phaseLabelForStatus(ui);
+    final metaStyle = TextStyle(
+      color: tc.textSub,
+      fontSize: fMicro,
+      fontWeight: FontWeight.w500,
+    );
+    final monoStyle = TextStyle(
+      color: tc.textSub,
+      fontSize: fMicro,
+      fontFamily: 'JetBrainsMono',
+      fontFamilyFallback: kMonoFontFallback,
+      fontWeight: FontWeight.w500,
+    );
+
+    if (widget.dense) {
+      // 紧凑态：只留两段「跑到哪了」——阶段 + 计时，单行排布。
+      //
+      // 为什么不用完整形态的 Wrap：360px 宽下文本区约 180px，而完整形态的
+      // 「阶段 + 计时 + 成功数 + 计划进度」约 210px，Wrap 折成两行后运行条
+      // 从 52px 涨到 79px（WP2 实测），是竖屏底栏栈里最大的一层。
+      // 省掉的两段都有别处在说，不是丢信息（R-C）：
+      // - 成功/失败步数：指标条里的「N 步」就是 stepTotal（含成功+失败），
+      //   紧挨在输入框下方；
+      // - 计划进度：折叠清单头部的进度胶囊（如 2/7）就在下一行。
+      // 若某一层因 R-A 名额临时让位，对应信息暂时缺席；换取的是聊天视口
+      // 不被单层折行吃掉 27px。
+      // Row 不用 Text.rich：计时段有独立的等宽字体与金色，rich span 继承
+      // 外层样式再覆盖字体，字体回退在不同平台上的字宽不可控；两段独立
+      // Text 在 Flexible 里排成一行，阶段过长时只截阶段、计时永远完整。
+      return Row(
+        children: [
+          Flexible(
+            child: Text(
+              phase,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metaStyle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            _formatElapsed(elapsed, ui),
+            maxLines: 1,
+            style: monoStyle.copyWith(color: tc.gold),
+          ),
+        ],
+      );
+    }
+
     final items = <Widget>[];
     void add(String text, Color color, {bool mono = false}) {
       items.add(Text(
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: color,
-          fontSize: fMicro,
-          fontFamily: mono ? 'JetBrainsMono' : null,
-          fontFamilyFallback: mono ? kMonoFontFallback : null,
-          fontWeight: FontWeight.w500,
-        ),
+        style: mono ? monoStyle.copyWith(color: color) : metaStyle.copyWith(color: color),
       ));
     }
 
-    final phase = (task.phase != null && task.phase!.trim().isNotEmpty)
-        ? ui.phase(task.phase)
-        : _phaseLabelForStatus(ui);
     add(phase, tc.textSub);
     // 不再显示 `第 N 步`（引擎循环计数）：底边条的 `N 步` 是执行过的命令数，
     // 同一屏出现两个都叫"步"、含义不同的数字，等于让用户去猜哪个是真的。

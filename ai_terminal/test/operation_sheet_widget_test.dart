@@ -544,6 +544,68 @@ void main() {
 
       expect(find.text('步骤 14'), findsOneWidget);
     });
+
+    testWidgets('initiallyCollapsed：7 步也默认折叠成一行头部，点开可展开', (tester) async {
+      // WP2 R-B：手机底部栈预算下，7 步计划不应一出现就占 ~210px。
+      final steps = List.generate(
+        7,
+        (i) => PlanStep(
+          title: '步骤 ${i + 1}',
+          status: i < 2
+              ? PlanStepStatus.completed
+              : i == 2
+                  ? PlanStepStatus.inProgress
+                  : PlanStepStatus.pending,
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(Builder(
+        builder: (context) => PlanPanel(
+          steps: steps,
+          tc: ThemeColors.of(context),
+          initiallyCollapsed: true,
+        ),
+      )));
+
+      // 折叠态：只有头部，没有步骤列表；头部带进度与当前步（信息不丢）
+      expect(find.text('执行清单'), findsOneWidget);
+      expect(find.text('2/7'), findsOneWidget);
+      expect(find.textContaining('第 3 步 · 步骤 3'), findsOneWidget);
+      expect(find.text('步骤 1'), findsNothing);
+      // 「一行头部」的量化：单行文本 + 上下 8 内边距 + 边框，远小于三行的展开态
+      final collapsedHeight = tester.getSize(find.byType(PlanPanel)).height;
+      expect(collapsedHeight, lessThanOrEqualTo(48));
+
+      await tester.tap(find.text('执行清单'));
+      await tester.pump();
+
+      expect(find.text('步骤 1'), findsOneWidget);
+      expect(find.text('步骤 7'), findsOneWidget);
+      expect(tester.getSize(find.byType(PlanPanel)).height,
+          greaterThan(collapsedHeight));
+
+      // 再点一次收回去
+      await tester.tap(find.text('执行清单'));
+      await tester.pump();
+      expect(find.text('步骤 1'), findsNothing);
+    });
+
+    testWidgets('initiallyCollapsed 下步骤增长也不会自动展开', (tester) async {
+      // 引擎边想边加步骤：桌面默认 ≤8 步会自动展开；手机折叠起步必须保持折叠，
+      // 否则「折叠」只撑过头一帧。
+      Widget build(int n) => _wrap(Builder(
+            builder: (context) => PlanPanel(
+              steps: List.generate(n, (i) => PlanStep(title: '步骤 ${i + 1}')),
+              tc: ThemeColors.of(context),
+              initiallyCollapsed: true,
+            ),
+          ));
+
+      await tester.pumpWidget(build(2));
+      await tester.pumpWidget(build(5));
+      expect(find.text('步骤 1'), findsNothing);
+      expect(find.text('执行清单'), findsOneWidget);
+    });
   });
 
   group('窄屏布局', () {
@@ -1090,14 +1152,86 @@ void main() {
       expect(find.textContaining('tok', findRichText: true), findsNothing);
     });
 
-    testWidgets('底边条在窄面板下同样折行不溢出', (tester) async {
+    testWidgets('底边条在窄面板下：高度恒定、主组可见、次级项折叠进「⋯」', (tester) async {
+      AgentTask task() => AgentTask(
+            id: 'n2',
+            goal: '把 nginx 日志轮转配好并验证切割生效后清理旧日志',
+            rounds: 16,
+            stepIndex: 16,
+            successCount: 400,
+            failureCount: 18,
+            tokenTotal: 340000,
+            cacheHitPercent: 99,
+            contextTokens: 30000,
+            elapsedSeconds: 45,
+          );
+      Future<void> pumpAt(double width) async {
+        await tester.pumpWidget(_wrap(Builder(
+          builder: (context) => SizedBox(
+            width: width,
+            child: AgentMetricsBar(
+              key: const ValueKey('metrics-bar'),
+              task: task(),
+              tc: ThemeColors.of(context),
+              contextWindow: 32000,
+              running: true,
+            ),
+          ),
+        )));
+        await tester.pump();
+      }
+
+      // 220px 极窄：不溢出，全部指标仍在树中（横向滚动降级，不是被裁掉）
+      await pumpAt(220);
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('16 轮', findRichText: true), findsOneWidget);
+      expect(find.textContaining('418 步', findRichText: true), findsOneWidget);
+      expect(
+          find.textContaining('缓存命中 99%', findRichText: true), findsOneWidget);
+      final h220 =
+          tester.getSize(find.byKey(const ValueKey('metrics-bar'))).height;
+
+      // 320px 默认面板宽：主组首屏可见，次级项不出现在主行，「⋯ 3 项」入口在场
+      await pumpAt(320);
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('16 轮', findRichText: true), findsOneWidget);
+      expect(find.textContaining('418 步', findRichText: true), findsOneWidget);
+      expect(
+          find.textContaining('上下文 94%', findRichText: true), findsOneWidget);
+      expect(find.textContaining('缓存命中 99%', findRichText: true), findsNothing);
+      expect(find.textContaining('340k tok', findRichText: true), findsNothing);
+      expect(find.byTooltip('更多指标'), findsOneWidget);
+      expect(find.text('3 项'), findsOneWidget);
+      final h320 =
+          tester.getSize(find.byKey(const ValueKey('metrics-bar'))).height;
+
+      // 宽面板（全量一行所需宽度由 TextPainter 实测算出：测试字体下 7 项≈518px，
+      // 真实 MiSans 下≈422px）：全部放得下时不渲染「更多指标」按钮，次级项直接在主行
+      await pumpAt(560);
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('更多指标'), findsNothing);
+      expect(
+          find.textContaining('缓存命中 99%', findRichText: true), findsOneWidget);
+      expect(
+          find.textContaining('340k tok', findRichText: true), findsOneWidget);
+      expect(find.textContaining('7555 tok/s', findRichText: true),
+          findsOneWidget);
+      final hWide =
+          tester.getSize(find.byKey(const ValueKey('metrics-bar'))).height;
+
+      // 高度恒定：宽/窄/极窄三条分支下整条高度一致
+      expect(h320, h220);
+      expect(hWide, h220);
+    });
+
+    testWidgets('窄面板点击「⋯」后浮层列出次级指标', (tester) async {
       await tester.pumpWidget(_wrap(Builder(
         builder: (context) => SizedBox(
-          width: 220,
+          width: 320,
           child: AgentMetricsBar(
             task: AgentTask(
-              id: 'n2',
-              goal: '把 nginx 日志轮转配好并验证切割生效后清理旧日志',
+              id: 'n3',
+              goal: '把 nginx 日志轮转配好',
               rounds: 16,
               stepIndex: 16,
               successCount: 400,
@@ -1114,13 +1248,22 @@ void main() {
         ),
       )));
       await tester.pump();
+      expect(find.textContaining('缓存命中 99%', findRichText: true), findsNothing);
 
-      expect(tester.takeException(), isNull);
-      // 6 项指标 + 步数在 220px 下必须都还在（折行），而不是被裁掉
-      expect(find.textContaining('16 轮', findRichText: true), findsOneWidget);
-      expect(find.textContaining('418 步', findRichText: true), findsOneWidget);
+      await tester.tap(find.byTooltip('更多指标'));
+      await tester.pumpAndSettle();
+
       expect(
           find.textContaining('缓存命中 99%', findRichText: true), findsOneWidget);
+      expect(
+          find.textContaining('340k tok', findRichText: true), findsOneWidget);
+      expect(find.textContaining('7555 tok/s', findRichText: true),
+          findsOneWidget);
+
+      // 点外部（barrier）关闭浮层，次级项回到不可见
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('缓存命中 99%', findRichText: true), findsNothing);
     });
   });
 

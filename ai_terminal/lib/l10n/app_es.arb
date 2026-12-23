@@ -261,7 +261,7 @@
   "hostListAITipIntro": "El asistente de IA debe usarse después de conectarse al servidor:",
   "hostListAITipNote": "💡 La IA puede ayudarle a generar comandos, interpretar resultados y solucionar problemas",
   "hostListAITipStep1": "1️⃣ Haga clic en la tarjeta del servidor para ingresar a la terminal",
-  "hostListAITipStep2": "2️⃣ Después de que la conexión sea exitosa, el botón AI aparecerá en la esquina inferior derecha",
+  "hostListAITipStep2": "2️⃣ Después de conectar, pulsa ✨ en la barra superior para abrir el panel de IA",
   "hostListAITipStep3": "3️⃣ Haga clic en el botón AI para iniciar el asistente de comando inteligente",
   "hostListAITipTitle": "Consejos para usar el asistente de IA",
   "hostListAddFirstServer": "Agregue su primer servidor e inicie la administración remota asistida por IA",
@@ -4743,5 +4743,12 @@
   "ut_f866bdce65": "Contenido",
   "ut_f9e4b3286a": "Verifique la base de datos local e inténtelo nuevamente",
   "ut_fbf3fd540b": "No se pueden revertir cambios atrás",
-  "ut_ff573c4cdc": "Revertir en orden inverso"
+  "ut_ff573c4cdc": "Revertir en orden inverso",
+  "ut_c76f7446d2": "Prueba una de estas",
+  "ut_012cb165c4": "Mostrar los 10 directorios que más espacio en disco usan",
+  "ut_054e462ec8": "Mostrar los procesos que más memoria consumen",
+  "ut_caa53a6b3a": "Comprobar si la configuración de nginx tiene errores de sintaxis",
+  "ut_8478da0f87": "Más métricas",
+  "ut_c1aba1bd81": "Añadir host",
+  "ut_bdb0647fa3": "Recuerda:"
 }

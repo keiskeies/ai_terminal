@@ -13,10 +13,25 @@ import '../models/runbook.dart';
 import '../pages/host_edit_page.dart';
 import '../services/daos.dart';
 import 'drawer_editors.dart';
+import 'runbook_icon.dart';
 import 'settings_extras.dart';
 import 'settings_inline_panel.dart';
 import 'settings_row_card.dart';
+import 'settings_search_field.dart';
 import '../core/l10n_holder.dart';
+
+/// 抽屉的「手机」断点：viewport 宽 < 640 视为手机，抽屉直接占满屏宽。
+///
+/// 这也是 `_IconBox` 触控尺寸的分档依据（WP5b）：宽度判定与尺寸判定必须
+/// 用同一个断点，否则会出现「抽屉按手机铺满、按钮却还是桌面 30px」的错配。
+const double kDrawerPhoneBreakpoint = 640;
+
+/// 抽屉圆角图标按钮（`_IconBox`：返回 / 关闭 / 主机行编辑）的桌面边长。
+/// 依据：设计稿 .drawer-close 30px；桌面保持紧凑密度，不随手机放大。
+const double kDrawerIconBoxSizeDesktop = 30;
+
+/// 抽屉圆角图标按钮的手机边长。依据：WP5b 手机最小触控目标 40dp。
+const double kDrawerIconBoxSizeMobile = 40;
 
 /// 应用唯一的功能抽屉。
 ///
@@ -120,125 +135,13 @@ class NavDrawer extends StatefulWidget {
 
   /// 设置搜索索引：组 id → 该组可被搜到的词。
   ///
-  /// 搜索框必须能搜到**组里的选项**，而不是只搜组名 —— 用户想改超时时间，
-  /// 心里想的是「超时」，不知道它在「Agent」组里。组 id 本身也参与匹配，
-  /// 这样英文用户能直接搜 `mcp` / `agent`。
+  /// **数据源是 [SettingsEntry.keywords]**，这里只是由 [kSettingsEntries] 派生
+  /// 的只读视图，保留旧名字避免破坏引用。新增设置选项时改 `SettingsEntry.keywords`
+  /// 而不是这里 —— `settings_catalog_test.dart` 会断言每组关键词非空。
   ///
-  /// 新增设置项时记得往这里补词，否则新选项搜不到（这是软约束，不会被
-  /// 编译器发现，所以写在该选项的实现旁边最容易记住）。
-  ///
-  /// 中英词都放：界面切到英文后，用户看到的是 `Theme` / `Timeout`，不会
-  /// 想到去搜「主题」「超时」。组标题不在这里（由匹配函数直接拼入）。
-  static const kSettingsSearchIndex = <String, List<String>>{
-    'terminal': [
-      '回滚缓冲', '缓冲', '行数', '自动会话日志', '会话日志',
-      '终端快捷键', '快捷键',
-      'scrollback', 'buffer', 'session log', 'keybinding',
-      'shortcut',
-      // 主题 / 配色 / 字号已移到顶栏外观浮层，不参与设置搜索；
-      // 但旧用户可能按「外观」找，留个兜底词能落到本组而不是空态。
-      '外观', 'appearance', 'theme', 'font', 'palette',
-    ],
-    'ai': [
-      '模型',
-      '当前使用的模型',
-      '端点',
-      '接口地址',
-      'api key',
-      '添加端点',
-      '编辑端点',
-      '删除端点',
-      'model',
-      'endpoint',
-      'api',
-      'key',
-      'add',
-      'edit',
-      'delete',
-    ],
-    'agent': [
-      '最大执行步数',
-      '步数',
-      '单步响应超时',
-      '超时',
-      '命令超时倍数',
-      '自定义提示词',
-      '提示词',
-      'step',
-      'steps',
-      'timeout',
-      'multiplier',
-      'prompt',
-      'system prompt',
-    ],
-    'security': [
-      '应用锁',
-      '生物识别',
-      '面容',
-      '指纹',
-      '凭据存储',
-      '高危命令',
-      '二次确认',
-      '清除本机数据',
-      '清除数据',
-      'app lock',
-      'biometric',
-      'face',
-      'fingerprint',
-      'credential',
-      'dangerous',
-      'confirm',
-      'clear',
-      'wipe',
-      'reset',
-    ],
-    'mcp': [
-      '服务器',
-      '启用',
-      '添加服务器',
-      '工具',
-      'mcp',
-      'server',
-      'enable',
-      'add',
-      'tool',
-      'tools',
-    ],
-    'web_search': [
-      '联网',
-      '联网搜索',
-      '后端',
-      '返回条数',
-      '搜索',
-      'web',
-      'search',
-      'backend',
-      'provider',
-      'results',
-    ],
-    'knowledge_rules': [
-      '规范',
-      '规则',
-      '添加规则',
-      '内部规范',
-      'rule',
-      'rules',
-      'convention',
-      'add',
-    ],
-    'notification': [
-      '提醒',
-      '任务完成提醒',
-      '什么时候提醒',
-      'webhook',
-      '通知',
-      'notify',
-      'notification',
-      'reminder',
-      'trigger',
-      'always',
-      'failure',
-    ],
+  /// 组标题、英文标题与 id 由 [filterSettingsEntries] 直接拼入，不在这里。
+  static final Map<String, List<String>> kSettingsSearchIndex = {
+    for (final e in kSettingsEntries) e.id: e.keywords,
   };
 
   /// 覆盖式弹出。barrier 就是设计稿的 .scrim，点它即关。
@@ -526,7 +429,7 @@ class _NavDrawerState extends State<NavDrawer> {
                 // 终端基本看不见了。抽屉不参与布局，终端尺寸本身不受影响。
                 const maxW = 720.0;
                 const maxRatio = 0.62;
-                final width = c.maxWidth < 640
+                final width = c.maxWidth < kDrawerPhoneBreakpoint
                     ? c.maxWidth
                     : (c.maxWidth * maxRatio).clamp(0.0, maxW);
                 return AnimatedContainer(
@@ -573,7 +476,7 @@ class _NavDrawerState extends State<NavDrawer> {
       child: Row(
         children: [
           if (_canBack) ...[
-            _IconBox30(
+            _IconBox(
               icon: Icons.arrow_back_rounded,
               tooltip: UiText.t('返回上一层', 'Back'),
               onTap: _back,
@@ -589,7 +492,7 @@ class _NavDrawerState extends State<NavDrawer> {
             ),
           ),
           const SizedBox(width: 8),
-          _IconBox30(
+          _IconBox(
             node: _closeNode,
             icon: Icons.close_rounded,
             tooltip: UiText.t('关闭 (Esc)', 'Close (Esc)'),
@@ -622,26 +525,40 @@ class _NavDrawerState extends State<NavDrawer> {
     );
   }
 
+  /// 分区标签高度。比顶栏 tab（36）矮一档：抽屉顶部已经有一条
+  /// 标题栏，标签只是平级切换，不抢视线。
+  static const double _kSectionTabHeight = 32;
+
+  /// 分区标签内边距（文字两侧的留白）。
+  static const EdgeInsets _kSectionTabPadding =
+      EdgeInsets.symmetric(horizontal: 12);
+
   Widget _tab(ThemeColors tc, String section) {
     final selected = _level.section == section;
-    return GestureDetector(
-      onTap: () => _selectSection(section),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? tc.brandBg : tc.surface,
-          borderRadius: BorderRadius.circular(rFull),
-          border: Border.all(color: selected ? tc.brand : tc.border),
-        ),
-        child: Text(
-          NavDrawer.shortTitleOf(section),
-          style: TextStyle(
-            fontSize: fSmall,
-            color: selected ? tc.brand : tc.textSub,
-            fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+    // 选中态只保留「底色 + 文字色」两种强调：旧版同时用底色、边框、文字色、
+    // 字重四重强调，亮底 + 亮边 + 亮字抢走了标签区。未选中透明底，hover 时
+    // 给一层 surface，鼠标悬停有反馈但不与选中态混淆。
+    return _Hover(
+      builder: (hovering) => _Tap(
+        onTap: () => _selectSection(section),
+        // 分区标签是胶囊（底色圆角 rFull），焦点环必须跟着胶囊走。
+        borderRadius: BorderRadius.circular(rFull),
+        child: Container(
+          height: _kSectionTabHeight,
+          padding: _kSectionTabPadding,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? tc.brandBg
+                : (hovering ? tc.surface : Colors.transparent),
+            borderRadius: BorderRadius.circular(rFull),
+          ),
+          child: Text(
+            NavDrawer.shortTitleOf(section),
+            style: TextStyle(
+              fontSize: fSmall,
+              color: selected ? tc.brand : tc.textSub,
+            ),
           ),
         ),
       ),
@@ -719,7 +636,7 @@ class _NavDrawerState extends State<NavDrawer> {
       grouped.putIfAbsent(h.group, () => []).add(h);
     }
     return _list([
-      _searchField(tc, UiText.t('搜索名称 / IP / 分组', 'Search name / IP / group')),
+      _buildSearchField(tc, UiText.t('搜索名称 / IP / 分组', 'Search name / IP / group')),
       const SizedBox(height: 10),
       _addRow(
           tc, UiText.t('新增主机', 'New host'), () => _openForm(_FormKind.host)),
@@ -742,6 +659,8 @@ class _NavDrawerState extends State<NavDrawer> {
             widget.onOpenHost?.call(h);
           },
           tooltip: L10n.str.ut_7c37c17c72(h.name),
+          // 主机卡底色圆角是 rMedium，焦点环贴合卡片轮廓。
+          borderRadius: BorderRadius.circular(rMedium),
           child: Container(
             padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
             decoration: BoxDecoration(
@@ -787,7 +706,7 @@ class _NavDrawerState extends State<NavDrawer> {
                     ],
                   ),
                 ),
-                _IconBox30(
+                _IconBox(
                   icon: Icons.edit_outlined,
                   tooltip: UiText.t('编辑主机', 'Edit host'),
                   onTap: () => _openForm(_FormKind.host, itemId: h.id),
@@ -834,7 +753,7 @@ class _NavDrawerState extends State<NavDrawer> {
     final matched =
         _filter(SnippetsDao.cached, (s) => '${s.name} ${s.command}');
     return _list([
-      _searchField(tc, UiText.t('搜索名称 / 命令', 'Search name / command')),
+      _buildSearchField(tc, UiText.t('搜索名称 / 命令', 'Search name / command')),
       const SizedBox(height: 10),
       _addRow(tc, UiText.t('新建快捷命令', 'New snippet'),
           () => _openForm(_FormKind.snippet)),
@@ -921,7 +840,7 @@ class _NavDrawerState extends State<NavDrawer> {
     final matched = _filter(BuiltinRunbookI18n.localizeAll(RunbooksDao.cached),
         (r) => '${r.name} ${r.description ?? ''}');
     return _list([
-      _searchField(tc, UiText.t('搜索名称 / 说明', 'Search name / description')),
+      _buildSearchField(tc, UiText.t('搜索名称 / 说明', 'Search name / description')),
       const SizedBox(height: 10),
       _addRow(tc, UiText.t('新建工作流', 'New runbook'),
           () => _openForm(_FormKind.runbook)),
@@ -932,7 +851,10 @@ class _NavDrawerState extends State<NavDrawer> {
           child: _RowCard(
             key: _cardKey(rb.id),
             tc: tc,
-            title: '${rb.icon} ${rb.name}',
+            // 图标不再拼进 title：title 只给搜索/无障碍读名称，图标由 leading 渲染
+            // （旧 emoji 与 material:xxx 都经映射层转成 Material 图标）。
+            leading: RunbookIcon(icon: rb.icon, size: 14, color: tc.textSub),
+            title: rb.name,
             subtitle: rb.description ??
                 (rb.type == RunbookType.agent
                     ? UiText.t('AI 执行', 'AI run')
@@ -979,7 +901,7 @@ class _NavDrawerState extends State<NavDrawer> {
         .toList();
     final cardKeys = _auditCardKeys(logs);
     return _list([
-      _searchField(tc, UiText.t('搜索命令', 'Search commands')),
+      _buildSearchField(tc, UiText.t('搜索命令', 'Search commands')),
       const SizedBox(height: 10),
       _addRow(
         tc,
@@ -1111,19 +1033,25 @@ class _NavDrawerState extends State<NavDrawer> {
   Widget _settings(ThemeColors tc) {
     final query = _query;
     final searching = query.isNotEmpty;
-    final matched = searching
-        ? kSettingsEntries.where(_settingsGroupMatches).toList()
-        : kSettingsEntries;
+    // 与整页设置共用同一个过滤函数（settings_catalog.dart）。
+    final matched = filterSettingsEntries(kSettingsEntries, query);
     final changed = searching ? const <_ChangedRow>[] : _changedSettings();
 
     return _list([
       // 设置是五个分区里唯一带「组里有几十个选项」的：不搜索就只能靠猜
       // 组名。其它四个分区早就有搜索框，这里补齐。
-      _searchField(tc, UiText.t('搜索设置项', 'Search settings')),
+      _buildSearchField(tc, UiText.t('搜索设置项', 'Search settings')),
       const SizedBox(height: kSettingsGroupGap - kSettingsRowGap),
 
       // 搜索命中为 0 时给空态，而不是把八组全藏掉、屏幕一片空白。
-      if (searching && matched.isEmpty) _settingsEmptyState(tc, query),
+      // 文案与整页设置共用 [SettingsSearchEmptyState]；不在这里指路 Ctrl+K：
+      // 抽屉是独立 route，按键不会冒泡到页面级快捷键，用户照着按没反应，
+      // 比不给提示更糟。改成告诉他能搜什么。
+      if (searching && matched.isEmpty)
+        SettingsSearchEmptyState(
+          query: query,
+          padding: const EdgeInsets.only(bottom: pStandard),
+        ),
 
       // 「已修改」：只列偏离默认值的项。全默认时整块不渲染 —— 零占位，
       // 不给一个永远空着的区块。搜索时也不渲染（搜索已经把范围缩小了）。
@@ -1192,8 +1120,8 @@ class _NavDrawerState extends State<NavDrawer> {
   void _onSettingsQuery() {
     _searchExpanded.clear();
     if (_query.isNotEmpty) {
-      for (final entry in kSettingsEntries) {
-        if (_settingsGroupMatches(entry)) _searchExpanded.add(entry.id);
+      for (final entry in filterSettingsEntries(kSettingsEntries, _query)) {
+        _searchExpanded.add(entry.id);
       }
     }
     setState(() {});
@@ -1201,24 +1129,6 @@ class _NavDrawerState extends State<NavDrawer> {
 
   /// 搜索态下命中的组（与手动展开的 `_expanded` 分开维护）。
   final Set<String> _searchExpanded = {};
-
-  /// 一组设置是否命中当前搜索词。
-  ///
-  /// 匹配三段：组标题、组 id、索引词。**标题必须进来** —— 用户看到的是
-  /// 「终端」「安全」这几个字，最自然的输入就是照着念；索引表里漏掉标题时，
-  /// 搜「终端」会得到空态，比没有搜索框更糟。
-  ///
-  /// id 参与匹配是为了英文 locale：索引词几乎都是中文，`theme` / `font`
-  /// 这类英文词只能靠 id（`terminal` 还匹配不到 theme，见下方索引）。
-  bool _settingsGroupMatches(SettingsEntry entry) {
-    final hay = <String>[
-      entry.title,
-      entry.titleEn,
-      entry.id,
-      ...?NavDrawer.kSettingsSearchIndex[entry.id],
-    ].join(' ').toLowerCase();
-    return hay.contains(_query);
-  }
 
   /// 每张卡一个稳定的 GlobalKey，供锚定滚动：收起后把视口拉回卡头。
   ///
@@ -1267,6 +1177,7 @@ class _NavDrawerState extends State<NavDrawer> {
       padding: const EdgeInsets.only(bottom: 4),
       child: _Tap(
         onTap: () => setState(() => _changedAll = !_changedAll),
+        borderRadius: BorderRadius.circular(rSmall),
         child: Container(
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1282,30 +1193,6 @@ class _NavDrawerState extends State<NavDrawer> {
     );
   }
 
-  Widget _settingsEmptyState(ThemeColors tc, String query) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            UiText.t('没有叫「$query」的设置', 'No setting matches "$query"'),
-            style: TextStyle(fontSize: fSmall, color: tc.textSub),
-          ),
-          const SizedBox(height: 4),
-          // 不要在这里指路 Ctrl+K：抽屉是独立 route，按键不会冒泡到页面级
-          // 快捷键，用户照着按没反应，比不给提示更糟。改成告诉他能搜什么。
-          Text(
-            UiText.t(
-              '可搜组名或选项名，例如：终端、模型、超时、MCP',
-              'Search a group or option, e.g. terminal, model, timeout, MCP',
-            ),
-            style: TextStyle(fontSize: fMicro, color: tc.textMuted),
-          ),
-        ],
-      ),
-    );
-  }
 
   /// 「已修改」的一行：左名称、右当前值，点一下跳到对应组。
   Widget _changedRow(ThemeColors tc, _ChangedRow row) {
@@ -1319,6 +1206,7 @@ class _NavDrawerState extends State<NavDrawer> {
           // 这和收起锚定（_anchorIfMoved：真被挪走了才滚）是两条路。
           _anchorCard(_cardKey(row.groupId));
         },
+        borderRadius: BorderRadius.circular(rSmall),
         child: Container(
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1433,6 +1321,7 @@ class _NavDrawerState extends State<NavDrawer> {
     return _Hover(
       builder: (hovering) => _Tap(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(rSmall),
         child: Container(
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1458,6 +1347,23 @@ class _NavDrawerState extends State<NavDrawer> {
     );
   }
 
+  /// 抽屉五分区共用的搜索框（与整页设置同一组件）。
+  ///
+  /// 设置分区命中即展开（_onSettingsQuery）；其余四个分区只要重绘过滤结果。
+  /// 清空时只清查询词与搜索展开态，**不动 `_expanded`**：五个分区共用这个
+  /// 搜索框，主机/命令分区清空搜索时不该顺手收掉用户已展开的详情。
+  Widget _buildSearchField(ThemeColors tc, String hint) {
+    return SettingsSearchField(
+      controller: _search,
+      focusNode: _searchNode,
+      hint: hint,
+      onChanged: (_) => _level.section == NavDrawer.sectionSettings
+          ? _onSettingsQuery()
+          : setState(() {}),
+      onCleared: () => setState(() => _searchExpanded.clear()),
+    );
+  }
+
   Widget _cardActions(ThemeColors tc, List<(String, VoidCallback, bool)> actions) {
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -1472,60 +1378,6 @@ class _NavDrawerState extends State<NavDrawer> {
     );
   }
 
-  Widget _searchField(ThemeColors tc, String hint) {
-    OutlineInputBorder border(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(rSmall),
-          borderSide: BorderSide(color: c),
-        );
-    // 有内容时尾部给一个 ✕：设置分区的搜索会改变列表结构（未命中的组直接
-    // 消失），没有清空出口就只能一个字一个字退格。
-    final hasText = _search.text.isNotEmpty;
-    return SizedBox(
-      height: 36,
-      child: TextField(
-        controller: _search,
-        focusNode: _searchNode,
-        // 设置分区：命中即展开（_onSettingsQuery）；其余四个分区只要重绘过滤结果。
-        onChanged: (_) => _level.section == NavDrawer.sectionSettings
-            ? _onSettingsQuery()
-            : setState(() {}),
-        style: TextStyle(fontSize: fSmall, color: tc.textMain),
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: hint,
-          hintStyle: TextStyle(fontSize: fSmall, color: tc.textMuted),
-          prefixIcon: Icon(Icons.search_rounded, size: 15, color: tc.textSub),
-          prefixIconConstraints:
-              const BoxConstraints(minWidth: 32, minHeight: 32),
-          suffixIcon: hasText
-              ? GestureDetector(
-                  onTap: () {
-                    // 只清查询词与搜索展开态，**不动 `_expanded`**：五个分区
-                    // 共用这个搜索框，主机/命令分区清空搜索时不该顺手收掉
-                    // 用户已展开的详情。
-                    setState(() {
-                      _search.clear();
-                      _searchExpanded.clear();
-                    });
-                    _searchNode.requestFocus();
-                  },
-                  child:
-                      Icon(Icons.close_rounded, size: 15, color: tc.textMuted),
-                )
-              : null,
-          suffixIconConstraints:
-              const BoxConstraints(minWidth: 32, minHeight: 32),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-          filled: true,
-          fillColor: tc.surface,
-          border: border(tc.border),
-          enabledBorder: border(tc.border),
-          focusedBorder: border(tc.brand),
-        ),
-      ),
-    );
-  }
 
   /// 分组名的展示文案（'默认' → 当前语言的 Default）。
   String groupLabel(String group) => UiText.hostGroup(group);
@@ -1611,6 +1463,7 @@ class _RowCard extends StatelessWidget {
     required this.detail,
     this.trailing,
     this.titleMono = false,
+    this.leading,
   });
 
   final ThemeColors tc;
@@ -1619,6 +1472,10 @@ class _RowCard extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
   final List<Widget> detail;
+
+  /// 标题行左侧的可选图标（例如工作流的 Material 图标）。以前工作流把 emoji
+  /// 拼进 title 字符串，换成图标后 title 只留名称，搜索/无障碍文本也不带 emoji 前缀。
+  final Widget? leading;
 
   /// 标题行右侧的小标记（例如审计的「拦截 / 放行」）。折叠着也要看得见 ——
   /// 这条是不是被拦掉的，是扫列表时最先要判断的事。
@@ -1642,6 +1499,7 @@ class _RowCard extends StatelessWidget {
           children: [
             _Tap(
               onTap: onToggle,
+              borderRadius: BorderRadius.circular(rSmall),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 padding:
@@ -1649,6 +1507,10 @@ class _RowCard extends StatelessWidget {
                 color: hovering ? tc.surface : null,
                 child: Row(
                   children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1734,6 +1596,7 @@ class _MiniButton extends StatelessWidget {
     return _Hover(
       builder: (hovering) => _Tap(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(rSmall),
         child: Container(
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1750,9 +1613,13 @@ class _MiniButton extends StatelessWidget {
   }
 }
 
-/// 30×30 圆角图标按钮（设计稿 .drawer-close）。
-class _IconBox30 extends StatelessWidget {
-  const _IconBox30({
+/// 圆角图标按钮（设计稿 .drawer-close）：桌面 30×30，手机 40×40（WP5b）。
+///
+/// 分档按 viewport 宽 < [kDrawerPhoneBreakpoint]，与抽屉「占满屏宽」的手机
+/// 判定同一断点。用 [MediaQuery.sizeOf] 而不是抽屉自身的 LayoutBuilder 约束，
+/// 是因为它也用在主机行里，那里没有 LayoutBuilder 的 `c.maxWidth` 可读。
+class _IconBox extends StatelessWidget {
+  const _IconBox({
     this.node,
     required this.icon,
     required this.tooltip,
@@ -1767,24 +1634,28 @@ class _IconBox30 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
+    final isPhone = MediaQuery.sizeOf(context).width < kDrawerPhoneBreakpoint;
+    final size =
+        isPhone ? kDrawerIconBoxSizeMobile : kDrawerIconBoxSizeDesktop;
     return _Hover(
       builder: (hovering) => _Tap(
+        // 焦点节点直接挂在 _Tap 的 FAD 上，去掉内层 Focus —— 否则外层的
+        // FAD 是焦点树里另一个节点，Tab 会在同一按钮上停两次。
+        focusNode: node,
+        borderRadius: BorderRadius.circular(rSmall),
         onTap: onTap,
         tooltip: tooltip,
-        child: Focus(
-          focusNode: node,
-          child: Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(rSmall),
-              border: Border.all(
-                  color: hovering ? tc.border : Colors.transparent, width: 1),
-            ),
-            child: Icon(icon,
-                size: 15, color: hovering ? tc.textMain : tc.textSub),
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(rSmall),
+            border: Border.all(
+                color: hovering ? tc.border : Colors.transparent, width: 1),
           ),
+          child: Icon(icon,
+              size: 15, color: hovering ? tc.textMain : tc.textSub),
         ),
       ),
     );
@@ -1815,21 +1686,88 @@ class _HoverState extends State<_Hover> {
   }
 }
 
-class _Tap extends StatelessWidget {
-  const _Tap({required this.onTap, required this.child, this.tooltip});
+/// 指针 + 键盘双通道的可点击包装（WP5a）。
+///
+/// 旧实现是纯 [GestureDetector]：不在焦点树里，Tab 走不到，Enter/Space 也无法
+/// 激活。现在外面套 [FocusableActionDetector]：
+/// - 焦点环用 [DecoratedBox] 前景层自己画（2px 品牌青，见 [kFocusRingWidth]），
+///   不用 InkWell —— 抽屉面板有不透明的 `cardElevated` 底色，Material ink 会被
+///   它盖住；前景层则始终在内容之上。
+/// - `onShowFocusHighlight` 只在键盘/读屏导航（FocusHighlightMode.traditional）
+///   且聚焦时回调为 true，鼠标点击、触摸不会亮环（focus-visible 语义）。
+/// - Enter / Space 由 WidgetsApp 默认快捷键映射成 ActivateIntent，这里用
+///   [CallbackAction] 落在本节点的 [Actions] 上，只在焦点在此节点内时触发。
+/// - 保留 [GestureDetector] 的 onTap，指针点击路径与改前一致。
+class _Tap extends StatefulWidget {
+  const _Tap({
+    required this.onTap,
+    required this.child,
+    this.tooltip,
+    this.focusNode,
+    this.borderRadius = const BorderRadius.all(Radius.circular(rSmall)),
+  });
 
   final VoidCallback onTap;
   final Widget child;
   final String? tooltip;
 
+  /// 外部持有的焦点节点（如下钻/切分区后的落点）；为 null 时由 FAD 自建。
+  final FocusNode? focusNode;
+
+  /// 焦点环的圆角形状，必须与控件自身底色/描边的圆角一致（胶囊用 rFull、
+  /// 主机卡用 rMedium、行/按钮用 rSmall），否则环会浮在形体外。
+  final BorderRadiusGeometry borderRadius;
+
+  @override
+  State<_Tap> createState() => _TapState();
+}
+
+class _TapState extends State<_Tap> {
+  bool _showFocusRing = false;
+
+  void _onShowFocusHighlight(bool show) {
+    // FAD 文档说明 unmount 时不会回调；这里仍做 mounted 防护，避免销毁态 setState。
+    if (!mounted || _showFocusRing == show) return;
+    setState(() => _showFocusRing = show);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final w = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: child,
+    final tc = ThemeColors.of(context);
+    final w = FocusableActionDetector(
+      focusNode: widget.focusNode,
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: _onShowFocusHighlight,
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+          widget.onTap();
+          return null;
+        }),
+      },
+      child: Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: _showFocusRing
+                ? BoxDecoration(
+                    borderRadius: widget.borderRadius,
+                    border: Border.all(
+                      color: tc.brand,
+                      width: kFocusRingWidth,
+                    ),
+                  )
+                : const BoxDecoration(),
+            child: widget.child,
+          ),
+        ),
+      ),
     );
-    return tooltip == null ? w : Tooltip(message: tooltip!, child: w);
+    return widget.tooltip == null
+        ? w
+        : Tooltip(message: widget.tooltip!, child: w);
   }
 }
 

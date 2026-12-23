@@ -8,6 +8,8 @@ import 'package:ai_terminal/models/host_config.dart';
 import 'package:ai_terminal/services/command_executor.dart';
 import 'package:ai_terminal/services/ssh_service.dart';
 
+import 'support/e2e_ssh.dart';
+
 /// 真机 sudo 密码应答 E2E
 ///
 /// 复现用户实机（Debian，中文 locale）的故障：`sudo apt update` 卡在
@@ -45,10 +47,22 @@ const _skipReason = 'Set E2E_SUDO_HOST / E2E_SUDO_USER / '
     'E2E_SUDO_LOGIN_PASSWORD / E2E_SUDO_PASSWORD to run';
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     if (!L10n.isReady) {
       L10n.setup(AppLocalizationsZh());
+    }
+    if (_enabled) {
+      // 与其余真机 E2E 一致：真实 verifier + 内存信任库 + TOFU 接受。
+      // 不装配的话默认 verifier 因信任库未初始化在认证前就拒连，
+      // 整组用例会在 setUp 报"连接失败"，看起来像代码坏了。
+      await setUpE2EHostKeyTrust();
+    }
+  });
+
+  tearDownAll(() async {
+    if (_enabled) {
+      await tearDownE2EHostKeyTrust();
     }
   });
 
@@ -65,7 +79,13 @@ void main() {
         authType: 'password',
       );
       ssh = SSHService(config);
-      await ssh.connect(password: _loginPassword!);
+      await connectE2ESsh(
+        ssh,
+        password: _loginPassword!,
+        user: _user!,
+        host: _host!,
+        port: _port,
+      );
       expect(ssh.isConnected, isTrue, reason: 'SSH 连接失败，后面的用例没有意义');
     });
 

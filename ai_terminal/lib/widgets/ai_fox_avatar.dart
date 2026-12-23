@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -59,6 +60,13 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
   /// 本轮已完成的眨眼次数，达到 [AiFoxAvatar.maxBlinks] 后停表。
   int _blinksDone = 0;
 
+  /// 下一次眨眼的等待计时器（随机相位或周期间隔）。
+  ///
+  /// 必须是可取消的 [Timer]，不能用 `Future.delayed`：后者在 dispose 之后
+  /// 仍挂在事件循环上（R2），测试里会报 "Timer is still pending"，生产里
+  /// 也会让已卸载的头像在几秒后无谓唤醒一次回调。
+  Timer? _blinkTimer;
+
   @override
   void initState() {
     super.initState();
@@ -69,15 +77,21 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
     if (widget.animate) _startLoop();
   }
 
+  void _schedule(Duration delay, int gen) {
+    _blinkTimer?.cancel();
+    _blinkTimer = Timer(delay, () {
+      _blinkTimer = null;
+      if (mounted && widget.animate && gen == _generation) _tick(gen);
+    });
+  }
+
   void _startLoop() {
     final gen = ++_generation;
     _blinksDone = 0;
     // 随机相位：每个实例启动时间不同，避免整屏同步眨眼。
     final phaseMs =
         math.Random().nextDouble() * widget.blinkInterval.inMilliseconds;
-    Future<void>.delayed(Duration(milliseconds: phaseMs.round()), () {
-      if (mounted && widget.animate && gen == _generation) _tick(gen);
-    });
+    _schedule(Duration(milliseconds: phaseMs.round()), gen);
   }
 
   Future<void> _tick(int gen) async {
@@ -89,8 +103,7 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
     _blinksDone++;
     final limit = widget.maxBlinks;
     if (limit != null && _blinksDone >= limit) return;
-    await Future<void>.delayed(widget.blinkInterval);
-    if (mounted && gen == _generation) _tick(gen);
+    _schedule(widget.blinkInterval, gen);
   }
 
   @override
@@ -100,6 +113,8 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
         widget.blinkInterval != old.blinkInterval ||
         widget.maxBlinks != old.maxBlinks) {
       _generation++;
+      _blinkTimer?.cancel();
+      _blinkTimer = null;
       _blink.stop();
       _blink.reset();
       if (widget.animate) _startLoop();
@@ -109,6 +124,8 @@ class _AiFoxAvatarState extends State<AiFoxAvatar>
   @override
   void dispose() {
     _generation++;
+    _blinkTimer?.cancel();
+    _blinkTimer = null;
     _blink.dispose();
     super.dispose();
   }

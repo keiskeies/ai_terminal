@@ -60,7 +60,9 @@ class SettingsInlinePanel extends ConsumerStatefulWidget {
   final VoidCallback? onChanged;
 
   /// 是否渲染「重」区块（本地文件授权的目录列表与回收站统计）。
-  /// 整页设置传 true；320 宽的抽屉传 false，否则要滚三屏才到底。
+  /// 目前两处调用（抽屉 nav_drawer.dart 与整页 settings_page.dart）都传 true，
+  /// 所以两组都带本地文件授权；默认 false 只是给测试与将来可能需要的「轻量嵌入」
+  /// 留的开关，改行为前先看两处调用点。
   final bool heavy;
 
   @override

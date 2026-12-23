@@ -12,28 +12,13 @@ import '../core/ui_text.dart';
 import '../models/runbook.dart';
 import '../providers/runbook_provider.dart';
 import '../widgets/runbook_drafts_panel.dart';
+import '../widgets/runbook_icon.dart';
 import '../core/app_toast.dart';
 
 const _uuid = Uuid();
 
-// 常用 emoji 图标列表
-const List<String> _kEmojiIcons = [
-  '🩺',
-  '🛡️',
-  '💾',
-  '🌐',
-  '⚙️',
-  '🔐',
-  '🚀',
-  '📦',
-  '🔧',
-  '📋',
-  '🔥',
-  '⚠️',
-  '✅',
-  '🔍',
-  '📈',
-];
+// 图标可选项、分类默认图标与 emoji 兼容映射统一在 widgets/runbook_icon.dart
+// （单一事实源）；这里不再保留本地 emoji 列表。
 
 // 分类顺序
 const List<RunbookCategory> _kCategoryOrder = [
@@ -44,16 +29,6 @@ const List<RunbookCategory> _kCategoryOrder = [
   RunbookCategory.maintenance,
   RunbookCategory.custom,
 ];
-
-// 分类默认 emoji
-const Map<RunbookCategory, String> _kCategoryEmoji = {
-  RunbookCategory.inspection: '🩺',
-  RunbookCategory.security: '🛡️',
-  RunbookCategory.deployment: '🚀',
-  RunbookCategory.troubleshooting: '🔧',
-  RunbookCategory.maintenance: '⚙️',
-  RunbookCategory.custom: '📋',
-};
 
 String _runbookCategoryLabel(RunbookCategory cat, AppLocalizations l10n) {
   switch (cat) {
@@ -264,9 +239,12 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
       padding: const EdgeInsets.only(top: pSmall, bottom: pSmall),
       child: Row(
         children: [
-          Text(
-            _kCategoryEmoji[cat]!,
-            style: const TextStyle(fontSize: fBody),
+          Icon(
+            runbookCategoryIcon(cat),
+            // 原 emoji 是 fBody(13px) 字号；图标比文字线条视觉更轻，取 fSubtitle(14)
+            // 与相邻的 fBody w600 标题齐平。
+            size: fSubtitle,
+            color: tc.textSub,
           ),
           const SizedBox(width: pSmall),
           Text(
@@ -306,7 +284,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 左侧：emoji 图标
+              // 左侧：工作流图标（旧 emoji 与 material:xxx 都经映射层显示）
               Container(
                 width: 40,
                 height: 40,
@@ -316,10 +294,9 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
                   border: Border.all(color: tc.border),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  rb.icon.isEmpty ? '📋' : rb.icon,
-                  style: const TextStyle(fontSize: 20),
-                ),
+                // 原 emoji 字号 20；圆底上的图标取同档 20，色用 tc.textSub 与标题
+                // (textMain) 拉开层级，不再用 emoji 自带的彩色。
+                child: RunbookIcon(icon: rb.icon, size: 20, color: tc.textSub),
               ),
               const SizedBox(width: pCompact),
               // 中间：名称 + 描述
@@ -811,11 +788,13 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
       _contentController.text = rb.content;
       _type = rb.type;
       _category = rb.category;
-      _icon = rb.icon.isEmpty ? '📋' : rb.icon;
+      // 保留库里原值不动：编辑时没改图标就直接存回原值（旧 emoji 仍是旧 emoji），
+      // 自己选了新格才写入 material:xxx —— 避免一次无关注编辑顺带“静默迁移”落库。
+      _icon = rb.icon.isEmpty ? kRunbookDefaultIconValue : rb.icon;
     } else {
       _type = RunbookType.agent;
       _category = RunbookCategory.custom;
-      _icon = '📋';
+      _icon = kRunbookDefaultIconValue;
     }
   }
 
@@ -977,10 +956,13 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
     );
   }
 
-  // emoji 图标选择器：名称旁的按钮，弹出网格选择，避免占用表单纵向空间
+  // 图标选择器：名称旁的按钮，弹出 15 个 Material 图标的网格（36×36 保持原尺寸，
+  // 避免占用表单纵向空间）。保存时写入 material:<name>；老数据里的 emoji 经
+  // runbookIconOptionFor 反查到对应格仍可高亮。
   Widget _buildIconPicker() {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final selectedOption = runbookIconOptionFor(_icon);
     return PopupMenuButton<String>(
       tooltip: l10n.runbookFieldIcon,
       padding: EdgeInsets.zero,
@@ -993,11 +975,11 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
             child: Wrap(
               spacing: pSmall,
               runSpacing: pSmall,
-              children: _kEmojiIcons.map((e) {
-                final selected = e == _icon;
+              children: runbookIconOptions.map((o) {
+                final selected = o.name == selectedOption?.name;
                 return GestureDetector(
                   onTap: () {
-                    setState(() => _icon = e);
+                    setState(() => _icon = o.value);
                     Navigator.pop(context);
                   },
                   child: Container(
@@ -1011,7 +993,9 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
                         color: selected ? tc.brand : tc.border,
                       ),
                     ),
-                    child: Text(e, style: const TextStyle(fontSize: 18)),
+                    // 原 emoji 字号 18；图标取 18 保持格子里的视觉占比，选中格用 tc.brand。
+                    child: Icon(o.icon,
+                        size: 18, color: selected ? tc.brand : tc.textSub),
                   ),
                 );
               }).toList(),
@@ -1028,7 +1012,8 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
           borderRadius: BorderRadius.circular(rInput),
           border: Border.all(color: tc.border),
         ),
-        child: Text(_icon, style: const TextStyle(fontSize: 18)),
+        // 原 emoji 字号 18；按钮里的当前图标取 18 与格子一致。
+        child: RunbookIcon(icon: _icon, size: 18, color: tc.textSub),
       ),
     );
   }
@@ -1111,8 +1096,17 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
           items: _kCategoryOrder
               .map((cat) => DropdownMenuItem(
                     value: cat,
-                    child: Text(
-                        '${_kCategoryEmoji[cat]} ${_runbookCategoryLabel(cat, l10n)}'),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 图标 16：下拉行高约 24，16 与 fBody(13) 文字光学居中
+                        // （同 _buildTypeOption 里 16 的 radio 图标）；色用 textSub 让文字仍最重。
+                        Icon(runbookCategoryIcon(cat),
+                            size: 16, color: tc.textSub),
+                        const SizedBox(width: 4),
+                        Text(_runbookCategoryLabel(cat, l10n)),
+                      ],
+                    ),
                   ))
               .toList(),
           onChanged: (v) {

@@ -6,6 +6,11 @@ import '../services/daos.dart';
 /// 设计原则：证据先行、按证据分支、处置带回滚点、明确升级边界；
 /// 巡检/审计类只读出报告，故障/变更类才允许处置。
 /// 首次安装或升级时写入数据库；升级时退役已下线模板、刷新保留模板。
+///
+/// 图标仍存 emoji：这是兼容老库与老台账的值，渲染统一经
+/// `materialIconForRunbookIcon` / `RunbookIcon` 转成 Material 图标（映射表在
+/// `widgets/runbook_icon.dart`）。新选择器写入 `material:<name>`，但本文件不改值，
+/// 避免升级时 `initBuiltin()` 的 `existing.icon == rb.icon` 判断触发无谓刷新。
 class BuiltinRunbooks {
   static List<Runbook> get all => [
         Runbook.create(

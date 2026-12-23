@@ -8,6 +8,7 @@ import '../models/runbook.dart';
 import '../models/runbook_draft.dart';
 import '../providers/runbook_provider.dart';
 import '../services/daos.dart';
+import 'runbook_icon.dart';
 
 /// 工作流草案面板：展示 AI 起草、等待确认的 runbook。
 ///
@@ -173,7 +174,9 @@ class _RunbookDraftsPanelState extends ConsumerState<RunbookDraftsPanel> {
         children: [
           Row(
             children: [
-              Text(d.icon, style: const TextStyle(fontSize: 16)),
+              // 草案的 icon 来自 AI 起草/老数据，统一经 RunbookIcon 映射（emoji
+              // 与 material:xxx 都认）；原 emoji 字号 16，图标取同档 16。
+              RunbookIcon(icon: d.icon, size: 16, color: tc.textSub),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(

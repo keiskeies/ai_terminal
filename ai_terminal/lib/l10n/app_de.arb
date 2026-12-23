@@ -261,7 +261,7 @@
   "hostListAITipIntro": "Nach der Verbindung mit dem Server muss der KI-Assistent verwendet werden:",
   "hostListAITipNote": "💡 KI kann Ihnen dabei helfen, Befehle zu generieren, Ausgaben zu interpretieren und Probleme zu beheben",
   "hostListAITipStep1": "1️⃣ Klicken Sie auf die Serverkarte, um das Terminal zu betreten",
-  "hostListAITipStep2": "2️⃣ Nachdem die Verbindung erfolgreich hergestellt wurde, erscheint die AI-Schaltfläche in der unteren rechten Ecke",
+  "hostListAITipStep2": "2️⃣ Nachdem die Verbindung hergestellt wurde, tippen Sie oben in der Leiste auf ✨, um das AI-Panel zu öffnen",
   "hostListAITipStep3": "3️⃣ Klicken Sie auf die AI-Schaltfläche, um den intelligenten Befehlsassistenten zu starten",
   "hostListAITipTitle": "Tipps zur Verwendung des KI-Assistenten",
   "hostListAddFirstServer": "Fügen Sie Ihren ersten Server hinzu und starten Sie die KI-gestützte Fernverwaltung",
@@ -4743,5 +4743,12 @@
   "ut_f866bdce65": "Inhalt",
   "ut_f9e4b3286a": "Bitte überprüfen Sie die lokale Datenbank und versuchen Sie es erneut",
   "ut_fbf3fd540b": "Keine Änderungen, die zurückgesetzt werden können",
-  "ut_ff573c4cdc": "Rollback in umgekehrter Reihenfolge"
+  "ut_ff573c4cdc": "Rollback in umgekehrter Reihenfolge",
+  "ut_c76f7446d2": "Probieren Sie eines davon aus",
+  "ut_012cb165c4": "Die 10 Verzeichnisse mit dem größten Speicherverbrauch anzeigen",
+  "ut_054e462ec8": "Die Prozesse mit dem höchsten Speicherverbrauch anzeigen",
+  "ut_caa53a6b3a": "Die nginx-Konfiguration auf Syntaxfehler prüfen",
+  "ut_8478da0f87": "Weitere Kennzahlen",
+  "ut_c1aba1bd81": "Host hinzufügen",
+  "ut_bdb0647fa3": "Merken:"
 }

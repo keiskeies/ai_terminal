@@ -146,38 +146,59 @@ void main() {
       }
       sw.stop();
       final results = commandResults(events);
-      expect(results, hasLength(3));
+      // 4 条命令各有一张结果卡：预检拦截的两条虽然从未进 shell，引擎仍会发出
+      // 结构化结果事件（失败原因放在 error），否则时间线上只剩一句「(无输出)」。
+      // 见 agent_process_timeline_test「预检拦截的结果卡显示拦截原因」。
+      expect(results, hasLength(4));
+      final blockedUnclosed = results
+          .singleWhere((e) => e.command == 'echo "unclosed');
+      final blockedInteractive =
+          results.singleWhere((e) => e.command == 'tail -f /var/log/messages');
+      final executed = results
+          .where((e) => e.command != blockedUnclosed.command &&
+              e.command != blockedInteractive.command)
+          .toList();
+      expect(executed, hasLength(2));
 
       // ① 只读管道必须放行并真执行（假拦截 = 最伤的回归）
-      expect(results[0].success, isTrue, reason: results[0].error);
-      expect(results[0].output!.trim(), isNotEmpty);
-      expect(results[0].output, isNot(contains('EXITCODE')),
+      final readonly = executed[0];
+      expect(readonly.success, isTrue, reason: readonly.error);
+      expect(readonly.output!.trim(), isNotEmpty);
+      expect(readonly.output, isNot(contains('EXITCODE')),
           reason: '输出里不应泄漏完成 marker');
-      expect(results[0].output, isNot(contains('grep root')),
+      expect(readonly.output, isNot(contains('grep root')),
           reason: '命令回显必须被剥离');
 
-      // ② 未闭合引号：CommandPreflight 在下发前拦截，以 info 观测回灌
+      // ② 未闭合引号：CommandPreflight 在下发前拦截，以 info 观测回灌改写建议
       final blockInfos =
           events.where((e) => e.type == AgentEventType.info).toList();
       expect(
           blockInfos.any((e) => e.text?.contains('无法可靠执行') ?? false),
           isTrue,
           reason: '未闭合引号必须在下发前拦截并回灌改写建议');
-      expect(results.any((e) => e.command == 'echo "unclosed'), isFalse,
-          reason: '被拦命令不得产生执行结果（从未进 shell）');
+      expect(blockedUnclosed.success, isFalse,
+          reason: '被拦命令从未进 shell，结果卡必须是失败态');
+      expect(blockedUnclosed.failureKind, 'syntaxError');
+      expect(blockedUnclosed.error, contains('命令未闭合'),
+          reason: '拦截原因要落在结果卡上，不能只剩「(无输出)」');
+      expect(
+          blockedUnclosed.durationMs == null ||
+              blockedUnclosed.durationMs! < 1000,
+          isTrue,
+          reason: '拦截在下发前，不能等执行超时');
 
       // ③ 交互式命令：拦截并回灌一次性等价建议
-      final tail = results[1];
+      final tail = blockedInteractive;
       expect(tail.success, isFalse);
       expect(tail.failureKind, 'syntaxError');
       // 真机实录：事件 error 载荷是 stdout（被拦命令恒空 → '(无输出)'），
-      // failureReason 建议只进 AI 观测、不落事件（Finding ②，不改断言掩盖）
+      // 修复后拦截原因落在 error；两者取其一都说明拦截对了
       expect(tail.error, anyOf(contains('交互'), '(无输出)'));
       expect(tail.durationMs, lessThan(1000),
           reason: '拦截必须在下发前，不能等超时');
 
       // ④ 通过预检的命令真跑：随机 nonce marker 判定完成
-      final slow = results[2];
+      final slow = executed[1];
       expect(slow.success, isTrue, reason: slow.error);
       expect(slow.durationMs, greaterThanOrEqualTo(2500),
           reason: 'sleep 3 必须真等满（marker 未提前命中）');

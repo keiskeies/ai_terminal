@@ -261,7 +261,7 @@
   "hostListAITipIntro": "Trợ lý AI cần được sử dụng sau khi kết nối với máy chủ:",
   "hostListAITipNote": "💡 AI có thể giúp bạn tạo lệnh, diễn giải đầu ra và khắc phục sự cố",
   "hostListAITipStep1": "1️⃣ Bấm vào thẻ máy chủ để vào terminal",
-  "hostListAITipStep2": "2️⃣ Sau khi kết nối thành công, nút AI sẽ xuất hiện ở góc dưới bên phải",
+  "hostListAITipStep2": "2️⃣ Sau khi kết nối thành công, nhấn ✨ trên thanh trên cùng để mở bảng AI",
   "hostListAITipStep3": "3️⃣ Nhấp vào nút AI để khởi động trợ lý lệnh thông minh",
   "hostListAITipTitle": "Mẹo sử dụng trợ lý AI",
   "hostListAddFirstServer": "Thêm máy chủ đầu tiên của bạn và bắt đầu quản lý từ xa với sự hỗ trợ của AI",
@@ -4743,5 +4743,12 @@
   "ut_f866bdce65": "Nội dung",
   "ut_f9e4b3286a": "Vui lòng kiểm tra cơ sở dữ liệu cục bộ và thử lại",
   "ut_fbf3fd540b": "Không có thay đổi nào có thể được khôi phục",
-  "ut_ff573c4cdc": "Quay ngược lại theo thứ tự ngược lại"
+  "ut_ff573c4cdc": "Quay ngược lại theo thứ tự ngược lại",
+  "ut_c76f7446d2": "Hãy thử một trong số này",
+  "ut_012cb165c4": "Hiển thị 10 thư mục dùng dung lượng đĩa nhiều nhất",
+  "ut_054e462ec8": "Hiển thị các tiến trình ngốn nhiều bộ nhớ nhất",
+  "ut_caa53a6b3a": "Kiểm tra cấu hình nginx xem có lỗi cú pháp không",
+  "ut_8478da0f87": "Thêm số liệu",
+  "ut_c1aba1bd81": "Thêm máy chủ",
+  "ut_bdb0647fa3": "Ghi nhớ:"
 }

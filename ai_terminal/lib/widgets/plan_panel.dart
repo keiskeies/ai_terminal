@@ -38,6 +38,14 @@ class PlanPanel extends StatefulWidget {
   /// 贴底/遗留流里保留默认的 8px 下边距。
   final EdgeInsetsGeometry margin;
 
+  /// 贴底栈预算（WP2 R-B）：手机竖屏底部常驻层多，清单初次出现时只留
+  /// 一行头部（标题 + 进度 + 当前步 · 步骤名），由用户点击展开。
+  ///
+  /// 折叠起步时不做「自动展开」：手机上展开一份 7 步清单约 210px，会在
+  /// 用户输入途中把输入框顶出可见区；收起行已带当前步标题，信息不丢。
+  /// 默认 false = 保持桌面行为（≤8 步自动展开）。
+  final bool initiallyCollapsed;
+
   const PlanPanel({
     super.key,
     required this.steps,
@@ -47,6 +55,7 @@ class PlanPanel extends StatefulWidget {
     this.maxHeight,
     this.pulseInProgress = false,
     this.margin = const EdgeInsets.only(bottom: 8),
+    this.initiallyCollapsed = false,
   });
 
   @override
@@ -56,14 +65,17 @@ class PlanPanel extends StatefulWidget {
 class _PlanPanelState extends State<PlanPanel> {
   static const _collapsedLimit = 12;
 
-  late bool _expanded = widget.initiallyExpanded ?? widget.steps.length <= 8;
+  late bool _expanded = widget.initiallyCollapsed
+      ? false
+      : (widget.initiallyExpanded ?? widget.steps.length <= 8);
   bool _showAll = false;
 
   @override
   void didUpdateWidget(covariant PlanPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.steps.length != widget.steps.length &&
-        widget.initiallyExpanded == null) {
+        widget.initiallyExpanded == null &&
+        !widget.initiallyCollapsed) {
       // 计划首次出现/增长时自动展开，但用户手动收起后不强制打断
       if (widget.steps.length <= 8) _expanded = true;
     }

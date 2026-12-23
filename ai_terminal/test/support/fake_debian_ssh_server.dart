@@ -38,6 +38,11 @@ class FakeDebianSshServer {
   static const _pySource = r'''
 import argparse, re, socket, threading, time
 import paramiko
+from paramiko.transport import MSG_CHANNEL_SUCCESS, MSG_CHANNEL_FAILURE
+
+# 通道请求应答的消息号（RFC 4254 §5.4：99 成功 / 100 失败）。直接取 paramiko 的常量，
+# 别手写——最初手写成 91/92 是通道打开类消息号，应答永远认不出来。
+_REPLY_TYPES = (MSG_CHANNEL_SUCCESS, MSG_CHANNEL_FAILURE)
 
 # Debian 真机的建连登录信息（PAM 在 bash 之前写进 pty 的那一段）。正文故意用裸换行
 # 分隔、结尾故意留悬挂回车：真 motd 就是两种行尾混用，补发时必须补齐成 CRLF，否则
@@ -53,10 +58,47 @@ LOGIN_INFO = ("\r\nLinux i78750k 6.12.115+deb13.1-amd64 #1 SMP PREEMPT_DYNAMIC D
 PROMPT = "tester@fakebox:~$ "
 
 
+class _ReplyAwareTransport(paramiko.Transport):
+    """在通道请求应答（CHANNEL_SUCCESS/FAILURE）真正写出后通知等待方。
+
+    paramiko 的传输线程在 ServerInterface 回调返回后才发应答，而回调里/刚 accept 出来的
+    处理线程若抢在前面写输出或关通道，应答就会落在关闭之后，客户端收到
+    "Channel closed before receiving request reply"（实测约 1/3）。
+    paramiko 没有暴露应答已发送的钩子，这里包一层 _send_user_message：
+    返回时字节已写入 socket，此刻 set 的事件才可信。
+    """
+
+    def __init__(self, sock):
+        super().__init__(sock)
+        self._replies_lock = threading.Lock()
+        self._reply_events = {}
+
+    def expect_request_reply(self, remote_chanid):
+        ev = threading.Event()
+        with self._replies_lock:
+            self._reply_events[remote_chanid] = ev
+        return ev
+
+    def _send_user_message(self, data):
+        super()._send_user_message(data)
+        try:
+            raw = data.asbytes()
+        except Exception:
+            return
+        if len(raw) >= 5 and raw[0] in _REPLY_TYPES:
+            chan = int.from_bytes(raw[1:5], "big")
+            with self._replies_lock:
+                ev = self._reply_events.pop(chan, None)
+            if ev is not None:
+                ev.set()
+
+
 class Server(paramiko.ServerInterface):
-    def __init__(self):
+    def __init__(self, transport):
         self.lock = threading.Lock()
         self.kinds = {}
+        self.replies = {}
+        self.transport = transport
 
     def check_auth_password(self, username, password):
         if username == "tester" and password == "pw":
@@ -71,16 +113,26 @@ class Server(paramiko.ServerInterface):
                                   pixelwidth, pixelheight, modes):
         return True
 
-    def _mark(self, chanid, kind):
+    def _track(self, chanid, kind, channel):
         with self.lock:
             self.kinds[chanid] = kind
+            self.replies[chanid] = self.transport.expect_request_reply(
+                channel.remote_chanid)
+
+    def wait_reply(self, chanid, timeout=3.0):
+        with self.lock:
+            ev = self.replies.pop(chanid, None)
+        # 看不到应答（将来 paramiko 改了内部消息形态）不卡死夹具，按旧行为放行
+        if ev is None:
+            return True
+        return ev.wait(timeout)
 
     def check_channel_shell_request(self, channel):
-        self._mark(channel.chanid, "shell")
+        self._track(channel.chanid, "shell", channel)
         return True
 
     def check_channel_exec_request(self, channel, command):
-        self._mark(channel.chanid, "exec")
+        self._track(channel.chanid, "exec", channel)
         threading.Thread(target=self._run_exec, args=(channel, command),
                          daemon=True).start()
         return True
@@ -96,8 +148,10 @@ class Server(paramiko.ServerInterface):
             time.sleep(0.02)
         return None
 
-    @staticmethod
-    def _run_exec(channel, command):
+    def _run_exec(self, channel, command):
+        # 等 exec 的 CHANNEL_SUCCESS 写出后再回结果并关通道
+        if not self.wait_reply(channel.chanid):
+            return
         try:
             text = command.decode("utf-8", "replace")
             if "uname" in text:
@@ -113,6 +167,9 @@ def handle(chan, server):
     # 登录信息只属于交互 shell：exec 探测通道的输出会被 parse 成 _osInfo，串进去就把
     # 建连探测搞坏了。
     if server.kind_of(chan.chanid) != "shell":
+        return
+    # 等 shell 的 CHANNEL_SUCCESS 写出再推登录信息，避免应答落在输出之后被拒
+    if not server.wait_reply(chan.chanid):
         return
     try:
         chan.sendall(LOGIN_INFO.encode())
@@ -153,11 +210,11 @@ def main():
             conn, _ = srv.accept()
         except Exception:
             return
-        transport = paramiko.Transport(conn)
+        transport = _ReplyAwareTransport(conn)
         transport.add_server_key(key)
         # 每条连接一个 Server：kinds 按 chanid 记通道类型，chanid 只在单条连接内唯一，
         # 共用一个实例会把上一条连接的记录算到这一条头上。
-        server = Server()
+        server = Server(transport)
         transport.start_server(server=server)
         while transport.is_active():
             try:

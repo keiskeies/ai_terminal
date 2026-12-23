@@ -53,4 +53,28 @@ void main() {
       expect(s.subtitle.trim(), isNotEmpty);
     }
   });
+
+  test('每个分组都有非空搜索关键词（数据驱动，不靠手写索引）', () {
+    // 关键词曾是一张手写 map，新增选项忘了补词就搜不到、且编译器不报错。
+    // 现在跟着 SettingsEntry 走，这条断言守住「新增一组必须写关键词」。
+    for (final entry in kSettingsEntries) {
+      expect(entry.keywords, isNotEmpty,
+          reason: '分组「${entry.id}」缺 keywords —— 抽屉和整页的搜索都会搜不到它');
+      expect(entry.keywords.every((k) => k.trim().isNotEmpty), isTrue,
+          reason: '分组「${entry.id}」有关键词是空串');
+    }
+  });
+
+  test('filterSettingsEntries 空查询返回全部，按标题/关键词/英文都能命中', () {
+    expect(filterSettingsEntries(kSettingsEntries, ''), same(kSettingsEntries));
+    expect(filterSettingsEntries(kSettingsEntries, '   '), same(kSettingsEntries));
+
+    expect(filterSettingsEntries(kSettingsEntries, '超时').map((e) => e.id),
+        contains('agent'));
+    expect(filterSettingsEntries(kSettingsEntries, 'mcp').map((e) => e.id),
+        contains('mcp'));
+    expect(filterSettingsEntries(kSettingsEntries, 'scrollback').map((e) => e.id),
+        contains('terminal'));
+    expect(filterSettingsEntries(kSettingsEntries, 'zzz不存在'), isEmpty);
+  });
 }

@@ -53,10 +53,29 @@ void main() {
           greaterThanOrEqualTo(0.008));
     });
 
-    test('最弱一档灰字在卡片和面板上仍够 4:1', () {
-      expect(_contrast(cTextMuted, cCard), greaterThanOrEqualTo(4.0));
-      expect(_contrast(cTextMuted, cCardElevated), greaterThanOrEqualTo(4.0));
-      expect(_contrast(cTextSub, cCardElevated), greaterThanOrEqualTo(4.5));
+    test('深色全表面小字号对比度：三档灰字在最亮控件底上仍 ≥4.5:1', () {
+      // 与浅色组同构的收紧契约（WP1）：小字号集中在 11px（过程证据/徽标），
+      // cSurface 是抽屉未选中标签、卡片 hover、AgentGoalBanner 的底色。旧值
+      // sub/muted 在 cSurface 上只有 4.13 / 3.56，低于 WCAG AA 4.5:1。
+      // 契约：正文三档灰字对全部深色表面都不低于 4.5。
+      final surfaces = {
+        'bg': cBg,
+        'card': cCard,
+        'cardElevated': cCardElevated,
+        'surface': cSurface,
+        'dataCard': cCardData,
+      };
+      final inks = {
+        'textBody': cTextBody,
+        'textSub': cTextSub,
+        'textMuted': cTextMuted,
+      };
+      for (final ink in inks.entries) {
+        for (final s in surfaces.entries) {
+          expect(_contrast(ink.value, s.value), greaterThanOrEqualTo(4.5),
+              reason: '${ink.key} on ${s.key}');
+        }
+      }
     });
 
     test('AI 回答卡片改透明填充后，文字在面板底色上仍够读', () {
@@ -66,7 +85,7 @@ void main() {
       // 最容易退化的一环——11px 小字在面板底色上的对比度。
       expect(_contrast(cTextBody, cCard), greaterThanOrEqualTo(4.5));
       expect(_contrast(cTextSub, cCard), greaterThanOrEqualTo(4.5));
-      expect(_contrast(cTextMuted, cCard), greaterThanOrEqualTo(4.0));
+      expect(_contrast(cTextMuted, cCard), greaterThanOrEqualTo(4.5));
     });
   });
 

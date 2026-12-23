@@ -55,6 +55,7 @@ class SftpEntry {
     return (isDirectory ? 'd' : '-') + owner + group + other;
   }
 
+  /// 完整修改时间 `YYYY-MM-DD HH:MM`（固定 16 字符）：语义值 + 列表 tooltip 文本。
   String get displayModifiedTime {
     if (modifiedTime == null) return '--';
     final d = modifiedTime!;
@@ -62,9 +63,36 @@ class SftpEntry {
         '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
 
+  /// 窄面板（默认 320 宽）用的紧凑修改时间（见 [formatModifiedTimeCompact]）：
+  /// 同年 `MM-DD HH:MM`（11 字符），跨年 `YYYY-MM-DD`（10 字符），空值 `--`。
+  /// 语义值/完整串始终走 [displayModifiedTime]（作为 tooltip）。
+  String get displayModifiedTimeCompact =>
+      formatModifiedTimeCompact(modifiedTime);
+
   String _permChar(int mode, int bit, String char) =>
       (mode & (1 << bit)) != 0 ? char : '-';
   String _execChar(int mode, int bit) => (mode & (1 << bit)) != 0 ? 'x' : '-';
+}
+
+/// 把修改时间格式化成文件列表的紧凑展示串（纯函数，`now` 可注入以便单测固定年份）。
+///
+/// - `time == null` → `'--'`（与 [SftpEntry.displayModifiedTime] 一致）
+/// - 与 [now]（默认本地当前时间）同一年 → `MM-DD HH:MM`（11 字符）
+/// - 跨年 → `YYYY-MM-DD`（10 字符）
+///
+/// 跨年为什么用「日期」而不是 `MM-DD HH:MM`：对一年以上的旧文件，「哪一年」
+/// 比「几点几分」更能区分新旧，且 10 字符比 11 字符更窄，不会撑破紧凑列宽。
+String formatModifiedTimeCompact(DateTime? time, {DateTime? now}) {
+  if (time == null) return '--';
+  final ref = now ?? DateTime.now();
+  final month = time.month.toString().padLeft(2, '0');
+  final day = time.day.toString().padLeft(2, '0');
+  if (time.year == ref.year) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$month-$day $hour:$minute';
+  }
+  return '${time.year}-$month-$day';
 }
 
 /// 目录上传结果

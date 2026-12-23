@@ -198,10 +198,15 @@ class _HostListPageState extends ConsumerState<HostListPage> {
           ),
         ],
       ),
+      // WP4：FAB 归位为真正的主操作「添加主机」。原来的 Icons.smart_toy
+      // 打开四步文字提示，是屏幕上最显眼的按钮却什么都不做；AI 引导降级为
+      // 空态里的文字入口（见 _buildEmptyState）。AppBar 的添加按钮保留：
+      // 桌面端顺手点标题栏，手机端顺手点 FAB。
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _showTipDialog(context),
+        onPressed: () => context.push('/host/edit'),
         backgroundColor: tc.brand,
-        child: Icon(Icons.smart_toy, color: tc.onAccent),
+        tooltip: UiText.t('添加主机', 'Add host'),
+        child: Icon(Icons.add, color: tc.onAccent),
       ),
     );
   }
@@ -252,7 +257,9 @@ class _HostListPageState extends ConsumerState<HostListPage> {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
     return Center(
-      child: Padding(
+      // WP4：多了一行 AI 提示入口，内容变高；外层套可滚动视图，
+      // 高度不足（如上下分屏）时滚动而不是溢出。内容放得下时仍居中。
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(pStandard * 2),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -282,6 +289,24 @@ class _HostListPageState extends ConsumerState<HostListPage> {
               onPressed: () => context.push('/host/edit'),
               icon: const Icon(Icons.add),
               label: Text(l10n.addServer),
+            ),
+            // WP4：「AI 怎么用」的引导仍在，但不再占住主按钮。只在无主机
+            // 空态给一行低权重文字入口，点开仍是原来的 _showTipDialog。
+            // 不压 VisualDensity：保留 Material 默认命中高度，不为省 8px
+            // 把手机上的触控目标缩到 40 以下。
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => _showTipDialog(context),
+              icon: const Icon(Icons.lightbulb_outline, size: 14),
+              style: TextButton.styleFrom(
+                foregroundColor: tc.textSub,
+                // ButtonStyle.textStyle 会整份替换主题 labelLarge（那里带
+                // kFontFamily），所以这里必须显式带上字体族，否则按钮文字
+                // 回退到系统字体，和同屏其它文字不是一套字。
+                textStyle: const TextStyle(
+                    fontSize: fSmall, fontFamily: kFontFamily),
+              ),
+              label: Text(l10n.hostListAITipTitle),
             ),
           ],
         ),

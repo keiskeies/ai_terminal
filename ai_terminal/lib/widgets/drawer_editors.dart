@@ -7,6 +7,7 @@ import '../core/ui_text.dart';
 import '../models/command_snippet.dart';
 import '../models/runbook.dart';
 import 'inline_form.dart';
+import 'runbook_icon.dart';
 
 const _uuid = Uuid();
 
@@ -178,24 +179,6 @@ class RunbookEditorForm extends StatefulWidget {
 }
 
 class _RunbookEditorFormState extends State<RunbookEditorForm> {
-  static const _icons = <String>[
-    '🩺',
-    '🛡️',
-    '💾',
-    '🌐',
-    '⚙️',
-    '🔐',
-    '🚀',
-    '📦',
-    '🔧',
-    '📋',
-    '🔥',
-    '⚠️',
-    '✅',
-    '🔍',
-    '📈',
-  ];
-
   late final _name = TextEditingController(text: widget.initial?.name ?? '');
   late final _description =
       TextEditingController(text: widget.initial?.description ?? '');
@@ -204,8 +187,11 @@ class _RunbookEditorFormState extends State<RunbookEditorForm> {
   late RunbookType _type = widget.initial?.type ?? RunbookType.agent;
   late RunbookCategory _category =
       widget.initial?.category ?? RunbookCategory.custom;
-  late String _icon =
-      widget.initial?.icon.isEmpty == false ? widget.initial!.icon : '📋';
+  /// 编辑老数据时原样保留库里的值（emoji 仍是 emoji），选了新格才写
+  /// `material:<name>` —— 与整页编辑器同一口径，不做静默迁移。
+  late String _icon = widget.initial?.icon.isEmpty == false
+      ? widget.initial!.icon
+      : kRunbookDefaultIconValue;
   String? _error;
   bool _saving = false;
 
@@ -269,26 +255,37 @@ class _RunbookEditorFormState extends State<RunbookEditorForm> {
         Text(UiText.t('图标', 'Icon'),
             style: TextStyle(fontSize: fMicro, color: tc.textSub)),
         const SizedBox(height: 4),
+        // 与整页编辑器（runbooks_page.dart）共用 runbookIconOptions 一份图标表：
+        // 以前这里另抄了一套 15 个 emoji，整页换了 Material 图标而抽屉没换，
+        // 同一份工作流在两个入口保存出来的 icon 格式会不一样。选中态用
+        // runbookIconOptionFor 反查，老 emoji 也能高亮对应格。
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final e in _icons)
-              GestureDetector(
-                onTap: _isBuiltin ? null : () => setState(() => _icon = e),
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: e == _icon ? tc.brandBg : tc.surface,
-                    borderRadius: BorderRadius.circular(rSmall),
-                    border:
-                        Border.all(color: e == _icon ? tc.brand : tc.border),
+            for (final o in runbookIconOptions)
+              Builder(builder: (context) {
+                final selected = runbookIconOptionFor(_icon)?.name == o.name;
+                return GestureDetector(
+                  onTap: _isBuiltin ? null : () => setState(() => _icon = o.value),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected ? tc.brandBg : tc.surface,
+                      borderRadius: BorderRadius.circular(rSmall),
+                      border:
+                          Border.all(color: selected ? tc.brand : tc.border),
+                    ),
+                    // 原 emoji 字号 15（32px 格内）；图标 15 保持同一占比，
+                    // 选中格用 tc.brand，其余 textSub（与整页 36px 格 18 的
+                    // 图标/格比例 0.5 一致）。
+                    child: Icon(o.icon,
+                        size: 15, color: selected ? tc.brand : tc.textSub),
                   ),
-                  child: Text(e, style: const TextStyle(fontSize: 15)),
-                ),
-              ),
+                );
+              }),
           ],
         ),
         InlineField(

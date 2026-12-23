@@ -24,6 +24,7 @@ class SettingsEntry {
     required this.title,
     required this.titleEn,
     required this.route,
+    this.keywords = const [],
   });
 
   /// 与 [SettingsInlinePanel] 的 settingsId、`/settings/<id>` 路由保持一致
@@ -44,6 +45,16 @@ class SettingsEntry {
   /// 定位用的路由（`/settings/<id>`）。这条路由现在渲染的还是同一次 [SettingsPage]，
   /// 只是进来时把对应的组滚到视野里 —— 不再有独立的二级设置页面。
   final String route;
+
+  /// 该组可被搜到的词（中文 + 英文同义词）。
+  ///
+  /// 搜索框必须能搜到**组里的选项**，而不是只搜组名 —— 用户想改超时时间，
+  /// 心里想的是「超时」，不知道它在「Agent」组里。关键词跟着分组走，新增
+  /// 选项时直接改这里；`settings_catalog_test.dart` 会守住每组非空。
+  ///
+  /// 中英词都放：界面切到英文后，用户看到的是 `Timeout`，不会想到去搜
+  /// 「超时」。组标题、英文标题与 id 由 [filterSettingsEntries] 直接拼入。
+  final List<String> keywords;
 
   /// 当前状态读数。数据源都在缓存里，读不到时给「还没有…」而不是空白。
   String get subtitle {
@@ -187,37 +198,107 @@ const List<SettingsEntry> kSettingsEntries = [
       id: 'terminal',
       title: '终端',
       titleEn: 'Terminal',
-      route: '/settings/terminal'),
+      route: '/settings/terminal',
+      keywords: [
+        '回滚缓冲', '缓冲', '行数', '自动会话日志', '会话日志',
+        '终端快捷键', '快捷键', '选中即复制',
+        'scrollback', 'buffer', 'session log', 'keybinding', 'shortcut',
+        'copy on select',
+        // 主题 / 配色 / 字号已移到顶栏外观浮层，不参与设置搜索；
+        // 但旧用户可能按「外观」找，留个兜底词能落到本组而不是空态。
+        '外观', 'appearance', 'theme', 'font', 'palette',
+      ]),
   SettingsEntry(
-      id: 'ai', title: 'AI 模型', titleEn: 'AI model', route: '/settings/ai'),
+      id: 'ai',
+      title: 'AI 模型',
+      titleEn: 'AI model',
+      route: '/settings/ai',
+      keywords: [
+        '模型', '当前使用的模型', '端点', '接口地址', 'api key',
+        '添加端点', '编辑端点', '删除端点',
+        'model', 'endpoint', 'api', 'key', 'add', 'edit', 'delete',
+      ]),
   SettingsEntry(
-      id: 'agent', title: 'Agent', titleEn: 'Agent', route: '/settings/agent'),
+      id: 'agent',
+      title: 'Agent',
+      titleEn: 'Agent',
+      route: '/settings/agent',
+      keywords: [
+        '最大执行步数', '步数', '单步响应超时', '超时', '命令超时倍数',
+        '自定义提示词', '提示词', '主机记忆', '注入预算',
+        'step', 'steps', 'timeout', 'multiplier', 'prompt', 'system prompt',
+        'host memory', 'memory', 'budget',
+      ]),
   SettingsEntry(
       id: 'security',
       title: '安全',
       titleEn: 'Security',
-      route: '/settings/security'),
+      route: '/settings/security',
+      keywords: [
+        '应用锁', '生物识别', '面容', '指纹', '凭据存储', '高危命令',
+        '二次确认', '清除本机数据', '清除数据',
+        'app lock', 'biometric', 'face', 'fingerprint', 'credential',
+        'dangerous', 'confirm', 'clear', 'wipe', 'reset',
+      ]),
   SettingsEntry(
       id: 'mcp',
       title: 'MCP 服务器',
       titleEn: 'MCP servers',
-      route: '/settings/mcp'),
+      route: '/settings/mcp',
+      keywords: [
+        '服务器', '启用', '添加服务器', '工具',
+        'mcp', 'server', 'enable', 'add', 'tool', 'tools',
+      ]),
   SettingsEntry(
       id: 'web_search',
       title: '联网搜索',
       titleEn: 'Web search',
-      route: '/settings/web_search'),
+      route: '/settings/web_search',
+      keywords: [
+        '联网', '联网搜索', '后端', '返回条数', '搜索',
+        'web', 'search', 'backend', 'provider', 'results',
+      ]),
   SettingsEntry(
       id: 'knowledge_rules',
       title: '内部规范',
       titleEn: 'House rules',
-      route: '/settings/knowledge_rules'),
+      route: '/settings/knowledge_rules',
+      keywords: [
+        '规范', '规则', '添加规则', '内部规范',
+        'rule', 'rules', 'convention', 'add',
+      ]),
   SettingsEntry(
       id: 'notification',
       title: '通知',
       titleEn: 'Notifications',
-      route: '/settings/notification'),
+      route: '/settings/notification',
+      keywords: [
+        '提醒', '任务完成提醒', '什么时候提醒', 'webhook', '通知',
+        'notify', 'notification', 'reminder', 'trigger', 'always', 'failure',
+      ]),
 ];
+
+/// 按搜索词过滤设置分组（抽屉与整页共用）。
+///
+/// 命中范围：`title + titleEn + id + keywords`，全部小写后做 `contains`。
+/// 标题必须进来 —— 用户看到的是「终端」「安全」这几个字，最自然的输入就是
+/// 照着念；id 进来是为了英文 locale 能搜 `mcp` / `agent`。
+///
+/// 空查询（含纯空白）返回全部，保持原顺序。
+List<SettingsEntry> filterSettingsEntries(
+    List<SettingsEntry> all, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return all;
+  return all.where((entry) {
+    final hay = <String>[
+      entry.title,
+      entry.titleEn,
+      entry.id,
+      ...entry.keywords,
+    ].join(' ').toLowerCase();
+    return hay.contains(q);
+  }).toList();
+}
 
 /// 设置页里的「管理类」入口：不是开关，点进去是独立的 CRUD 页面。
 ///

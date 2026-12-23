@@ -13,6 +13,26 @@ import '../services/sftp_service.dart';
 import '../core/app_toast.dart';
 import '../core/route_observer.dart';
 import '../core/l10n_holder.dart';
+import 'sftp_file_row.dart';
+
+// ===== SFTP 头部工具栏尺寸 =====
+// 桌面保持紧凑密度（设计稿 .sftp-act 26×26 的桌面微调版），手机按触控下限放大。
+/// 头部操作按钮边长：桌面 28（原 26，随 16px 图标中心对齐略放宽 1px 边距）。
+const double kSftpHeaderActSizeDesktop = 28;
+/// 头部操作按钮边长：手机 36（触控目标 ≥36，见设计稿 WP5b/WP6）。
+const double kSftpHeaderActSizeMobile = 36;
+/// 工具栏高：桌面 36（按钮 28 + 上下各 4），手机 44（按钮 36 + 上下各 4）。
+const double kSftpToolbarHeightDesktop = 36;
+const double kSftpToolbarHeightMobile = 44;
+
+// ===== SFTP 路径栏尺寸（WP5b）=====
+// 桌面保持原值（30 高 / 22×22 图标按钮），像素级不变；手机复用上面的
+// 工具栏档位（高度 kSftpToolbarHeightMobile、命中区 kSftpHeaderActSizeMobile），
+// 不再新增单独的魔法数。
+/// 路径栏高度（桌面）：原值 30，仅够 22 的整排图标按钮垂直居中。
+const double kSftpPathBarHeightDesktop = 30;
+/// 路径栏图标按钮命中区（桌面）：原值 22，紧贴返回按钮的紧凑密度。
+const double kSftpPathBarActSizeDesktop = 22;
 
 /// 可复用的 SFTP 面板组件，既可用于独立页面也可嵌入终端右侧
 class SftpPanel extends ConsumerStatefulWidget {
@@ -44,6 +64,16 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
   // desktop_drop 仅桌面平台有插件实现；移动端直接不构建 DropTarget
   static final bool _dropSupported =
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
+  // 手机形态判定（与 _dropSupported 同一静态先例）：决定行高与工具栏触控尺寸。
+  // 注意 flutter test 跑在桌面宿主上恒为 false，手机分支由 SftpFileRow 的
+  // mobile 参数在 widget 测试里单独覆盖。
+  static final bool _isMobile = Platform.isAndroid || Platform.isIOS;
+
+  double get _toolbarHeight =>
+      _isMobile ? kSftpToolbarHeightMobile : kSftpToolbarHeightDesktop;
+  double get _headerActSize =>
+      _isMobile ? kSftpHeaderActSizeMobile : kSftpHeaderActSizeDesktop;
 
   late final SftpController _controller;
 
@@ -610,63 +640,6 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
     );
   }
 
-  IconData _getFileIcon(SftpEntry entry) {
-    if (entry.isDirectory) return Icons.folder;
-    final ext = p.extension(entry.name).toLowerCase();
-    switch (ext) {
-      case '.txt':
-      case '.md':
-      case '.log':
-        return Icons.description;
-      case '.py':
-      case '.js':
-      case '.ts':
-      case '.dart':
-      case '.java':
-      case '.go':
-      case '.rs':
-      case '.c':
-      case '.cpp':
-      case '.h':
-      case '.sh':
-      case '.bash':
-      case '.zsh':
-        return Icons.code;
-      case '.json':
-      case '.yaml':
-      case '.yml':
-      case '.xml':
-      case '.toml':
-      case '.ini':
-      case '.conf':
-      case '.cfg':
-        return Icons.settings;
-      case '.jpg':
-      case '.jpeg':
-      case '.png':
-      case '.gif':
-      case '.svg':
-      case '.webp':
-        return Icons.image;
-      case '.zip':
-      case '.tar':
-      case '.gz':
-      case '.bz2':
-      case '.xz':
-      case '.7z':
-      case '.rar':
-        return Icons.archive;
-      default:
-        return Icons.insert_drive_file;
-    }
-  }
-
-  Color _getFileIconColor(BuildContext context, SftpEntry entry) {
-    // 设计稿 .sftp-ic：目录统一金色，文件统一品牌色（不再按扩展名分色）
-    final tc = ThemeColors.of(context);
-    return entry.isDirectory ? tc.gold : tc.brand;
-  }
-
   @override
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
@@ -787,8 +760,9 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
   }
 
   Widget _buildToolbar(ThemeColors tc) {
+    final actSize = _headerActSize;
     return Container(
-      height: 34,
+      height: _toolbarHeight,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: tc.hairline)),
@@ -804,30 +778,57 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
             const SizedBox(width: 6),
             // 主机名做成胶囊（设计稿 .sftp-host）：面板可以开多个，标题行
             // 要一眼分清是哪个主机的。
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              constraints: const BoxConstraints(maxWidth: 140),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(rFull),
-                border: Border.all(color: tc.border),
-              ),
-              child: Text(
-                _controller.hostName!,
-                style: TextStyle(fontSize: fMicro, color: tc.textSub),
-                overflow: TextOverflow.ellipsis,
+            //
+            // 宽度预算（320 宽嵌入面板，按钮放大后）：
+            // 内宽 = 320 − 1(左边框) − 16(左右 padding) = 303；
+            // 固定项 = SFTP 29 + 间距 6 + 排序 28 + 4 个按钮 4×28 + 3 个间距 12 = 187，
+            // 胶囊最多只能拿 116（旧 maxWidth 140 在长主机名下会直接溢出 Row）。
+            // 用 Expanded + Align 让胶囊按剩余宽度收缩并以 140 封顶，窄面板不再溢出。
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(rFull),
+                    border: Border.all(color: tc.border),
+                  ),
+                  child: Text(
+                    _controller.hostName!,
+                    style: TextStyle(fontSize: fMicro, color: tc.textSub),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
               ),
             ),
-          ],
-          const Spacer(),
+          ] else
+            const Spacer(),
           // 排序按钮
+          //
+          // 注意：PopupMenuButton.constraints 在 Flutter 里是「弹出菜单」的尺寸约束，
+          // 不是按钮本身（旧代码传 minWidth/minHeight 26 实际只压了菜单）。
+          // 按钮边长走 style / iconSize，与 5 个头部操作按钮同尺寸。
           PopupMenuButton<String>(
             icon: Icon(Icons.sort,
                 size: 16,
                 color: _controller.isConnected ? tc.textSub : tc.textMuted),
             tooltip: UiText.t('排序', 'Sort'),
+            iconSize: 16,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            style: IconButton.styleFrom(
+              minimumSize: Size(actSize, actSize),
+              maximumSize: Size(actSize, actSize),
+              padding: EdgeInsets.zero,
+              // 尺寸已显式给定，关掉 M3 的 48dp 外扩垫片以免撑出工具栏
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(rSmall)),
+            ),
             onSelected: _controller.toggleSort,
+            // 菜单自身的尺寸约束（不是按钮）：跟随按钮尺寸，保持原约束语义
+            constraints: BoxConstraints(minWidth: actSize, minHeight: actSize),
             itemBuilder: (ctx) => [
               PopupMenuItem(
                 value: SftpSortFields.name,
@@ -921,8 +922,10 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
     );
   }
 
-  /// 头部操作按钮（设计稿 .sftp-act）：26×26 圆角块，surface 底色 + 透明边框，
-  /// hover 时边框显现、图标提亮到正文色
+  /// 头部操作按钮（设计稿 .sftp-act）：圆角块，surface 底色 + 透明边框，
+  /// hover 时边框显现、图标提亮到正文色。
+  ///
+  /// 尺寸：桌面 28×28（原 26），手机 36×36（kSftpHeaderActSize* 见文件顶部）。
   Widget _headerActButton(
     ThemeColors tc, {
     required String id,
@@ -946,8 +949,8 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
         child: GestureDetector(
           onTap: onPressed,
           child: Container(
-            width: 26,
-            height: 26,
+            width: _headerActSize,
+            height: _headerActSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: tc.surface,
@@ -968,8 +971,14 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
   }
 
   Widget _buildPathBar(ThemeColors tc) {
+    // 手机：整条路径栏抬到工具栏同高（44），图标按钮命中区 36（与头部按钮
+    // 同档）；桌面保持 30 高 / 22×22，像素与改前一致（WP5b）。
+    final barHeight =
+        _isMobile ? kSftpToolbarHeightMobile : kSftpPathBarHeightDesktop;
+    final actSize =
+        _isMobile ? kSftpHeaderActSizeMobile : kSftpPathBarActSizeDesktop;
     return Container(
-      height: 30,
+      height: barHeight,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       color: tc.card,
       child: Row(
@@ -977,14 +986,14 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
           // 返回按钮
           IconButton(
             icon: Icon(Icons.arrow_back,
-                size: 14,
+                size: _isMobile ? 16 : 14,
                 color: _controller.pathHistory.isNotEmpty
                     ? tc.brand
                     : tc.textMuted),
             onPressed:
                 _controller.pathHistory.isNotEmpty ? _controller.goBack : null,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+            constraints: BoxConstraints(minWidth: actSize, minHeight: actSize),
           ),
           // 路径紧贴返回按钮
           Expanded(
@@ -993,18 +1002,20 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
           // 编辑路径按钮
           if (!_isPathEditing)
             IconButton(
-              icon: Icon(Icons.edit_outlined, size: 13, color: tc.textMuted),
+              icon: Icon(Icons.edit_outlined,
+                  size: _isMobile ? 16 : 13, color: tc.textMuted),
               onPressed: _startPathEditing,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+              constraints: BoxConstraints(minWidth: actSize, minHeight: actSize),
               tooltip: UiText.t('输入路径', 'Enter path'),
             ),
           // 根目录按钮（右侧）
           IconButton(
-            icon: Icon(Icons.home_outlined, size: 14, color: tc.brand),
+            icon: Icon(Icons.home_outlined,
+                size: _isMobile ? 16 : 14, color: tc.brand),
             onPressed: () => _controller.navigateTo('/'),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+            constraints: BoxConstraints(minWidth: actSize, minHeight: actSize),
             tooltip: UiText.t('根目录', 'Root folder'),
           ),
         ],
@@ -1014,7 +1025,7 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
 
   Widget _buildPathInput() {
     final tc = ThemeColors.of(context);
-    return TextField(
+    final field = TextField(
       controller: _pathController,
       focusNode: _pathFocusNode,
       style: TextStyle(
@@ -1024,7 +1035,11 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
           color: tc.textMain),
       decoration: InputDecoration(
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        // 手机：上下留白放大，让输入框本身也够到 kSftpHeaderActSizeMobile 高，
+        // 避免「按钮 36、输入框 22」的混搭；桌面保持原值。
+        contentPadding: _isMobile
+            ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+            : const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(rInput), gapPadding: 0),
         focusedBorder: OutlineInputBorder(
@@ -1036,6 +1051,8 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
       ),
       onSubmitted: (_) => _submitPath(),
     );
+    if (!_isMobile) return field;
+    return SizedBox(height: kSftpHeaderActSizeMobile, child: field);
   }
 
   Widget _buildBreadcrumbPath() {
@@ -1082,20 +1099,29 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
 
   Widget _pathSegment(String name, VoidCallback onTap) {
     final tc = ThemeColors.of(context);
+    final text = Text(
+      name,
+      style: TextStyle(
+        fontFamily: 'JetBrainsMono', fontFamilyFallback: kMonoFontFallback,
+        fontSize: fMicro,
+        // 设计稿 .sftp-crumb：常态灰、悬停才品牌色（hover 由父级
+        // InkWell 的 textColor 状态属性驱动）
+        color: tc.textSub,
+        height: 1.2,
+      ),
+    );
+    // 手机：面包屑每一段也是一个可点目标（回上层目录），撑到头部按钮同档
+    // 高度，避免 13px 文字高度当命中区；桌面保持原样（WP5b）。
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(3),
-      child: Text(
-        name,
-        style: TextStyle(
-          fontFamily: 'JetBrainsMono', fontFamilyFallback: kMonoFontFallback,
-          fontSize: fMicro,
-          // 设计稿 .sftp-crumb：常态灰、悬停才品牌色（hover 由父级
-          // InkWell 的 textColor 状态属性驱动）
-          color: tc.textSub,
-          height: 1.2,
-        ),
-      ),
+      borderRadius: BorderRadius.circular(_isMobile ? rSmall : 3),
+      child: _isMobile
+          ? ConstrainedBox(
+              constraints:
+                  const BoxConstraints(minHeight: kSftpHeaderActSizeMobile),
+              child: Center(widthFactor: 1, child: text),
+            )
+          : text,
     );
   }
 
@@ -1168,101 +1194,51 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
-      itemCount: _controller.entries.length,
-      itemBuilder: (context, index) {
-        final entry = _controller.entries[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: _buildFileItem(entry, index),
+    // 按列表可用宽度决定时间列用完整串还是紧凑串（阈值推导见
+    // kSftpFullTimeMinPanelWidth）。LayoutBuilder 放在有子项的列表外层，
+    // 空态/错误态不参与。
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fullTime = sftpUseFullTimeForWidth(constraints.maxWidth);
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
+          itemCount: _controller.entries.length,
+          itemBuilder: (context, index) {
+            final entry = _controller.entries[index];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: _buildFileItem(entry, index, fullTime: fullTime),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildFileItem(SftpEntry entry, int index) {
+  Widget _buildFileItem(SftpEntry entry, int index, {required bool fullTime}) {
     final tc = ThemeColors.of(context);
-    // 右侧信息: 大小、修改时间（设计稿网格 1fr/58/76，无权限列）
-    final sizeStr = entry.isDirectory ? '--' : entry.displaySize;
-    final timeStr = entry.displayModifiedTime;
     final isHovered = _hoveredFileIndex == index;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hoveredFileIndex = index),
-      onExit: (_) {
-        if (_hoveredFileIndex == index) setState(() => _hoveredFileIndex = -1);
+    return SftpFileRow(
+      entry: entry,
+      tc: tc,
+      fullTime: fullTime,
+      mobile: _isMobile,
+      hovered: isHovered,
+      onHover: (inside) {
+        if (inside) {
+          setState(() => _hoveredFileIndex = index);
+        } else if (_hoveredFileIndex == index) {
+          setState(() => _hoveredFileIndex = -1);
+        }
       },
-      child: InkWell(
-        onTap: () {
-          if (entry.isDirectory) {
-            _controller.navigateTo(entry.path);
-          } else {
-            _showEntryActions(entry);
-          }
-        },
-        onLongPress: () => _showEntryActions(entry),
-        borderRadius: BorderRadius.circular(rSmall),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 30),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          // 设计稿 .sftp-row：行本身是圆角块，hover 上控件底色；
-          // 不再用 0.3px 分隔线切行。
-          decoration: BoxDecoration(
-            color: isHovered ? tc.surface : null,
-            borderRadius: BorderRadius.circular(rSmall),
-          ),
-          child: Row(
-            children: [
-              Icon(_getFileIcon(entry),
-                  size: 15, color: _getFileIconColor(context, entry)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  entry.name,
-                  style: TextStyle(
-                    fontSize: fMicro,
-                    color: tc.textBody,
-                    fontWeight:
-                        entry.isDirectory ? FontWeight.w500 : FontWeight.normal,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 4),
-              // 大小（设计稿 58px）
-              SizedBox(
-                width: 58,
-                child: Text(
-                  sizeStr,
-                  style: TextStyle(
-                      fontSize: fMicro,
-                      color: tc.textMuted,
-                      fontFamily: 'JetBrainsMono',
-                      fontFamilyFallback: kMonoFontFallback),
-                  textAlign: TextAlign.right,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 6),
-              // 修改时间
-              SizedBox(
-                width: 76,
-                child: Text(
-                  timeStr,
-                  style: TextStyle(
-                      fontSize: fMicro,
-                      color: tc.textMuted,
-                      fontFamily: 'JetBrainsMono',
-                      fontFamilyFallback: kMonoFontFallback),
-                  textAlign: TextAlign.right,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      onTap: () {
+        if (entry.isDirectory) {
+          _controller.navigateTo(entry.path);
+        } else {
+          _showEntryActions(entry);
+        }
+      },
+      onLongPress: () => _showEntryActions(entry),
     );
   }
 

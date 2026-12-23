@@ -262,7 +262,7 @@
   "hostListAITipIntro": "AI assistant is available after connecting to a server:",
   "hostListAITipNote": "💡 AI can help you generate commands, explain output, and troubleshoot issues",
   "hostListAITipStep1": "1️⃣  Tap a server card to open the terminal",
-  "hostListAITipStep2": "2️⃣  After connecting, the AI button appears in the bottom right",
+  "hostListAITipStep2": "2️⃣  After connecting, tap ✨ in the top bar to open the AI panel",
   "hostListAITipStep3": "3️⃣  Tap the AI button to start the smart command assistant",
   "hostListAITipTitle": "AI assistant usage tips",
   "hostListAddFirstServer": "Add your first server to start AI-assisted remote management",
@@ -4743,5 +4743,12 @@
   "ut_f866bdce65": "Content",
   "ut_f9e4b3286a": "Check the local database and try again",
   "ut_fbf3fd540b": "Nothing to roll back",
-  "ut_ff573c4cdc": "Roll back"
+  "ut_ff573c4cdc": "Roll back",
+  "ut_c76f7446d2": "Try one of these",
+  "ut_012cb165c4": "Show top 10 directories by disk usage",
+  "ut_054e462ec8": "Show the top memory-consuming processes",
+  "ut_caa53a6b3a": "Check the nginx config for syntax errors",
+  "ut_8478da0f87": "More metrics",
+  "ut_c1aba1bd81": "Add host",
+  "ut_bdb0647fa3": "Remember:"
 }
