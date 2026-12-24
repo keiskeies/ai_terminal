@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.9-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.10-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.9</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.10</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">访问官网</a>
 </p>
@@ -53,6 +53,19 @@
 ## 一眼看懂
 
 `5 个平台` · `14 种界面语言` · `22 个 AI 供应商` · `90+ 预设模型` · `27 个内置工具` · `8 个斜杠命令` · `11 种联网搜索后端`
+
+## 1.5.10 新增
+
+这一版把界面从「能用」打磨到「好读、好点、看得见焦点」：AI 回答正文升到 13px 并统一 Markdown 层级，深色主题三档灰字对全部表面达到 4.5:1；手机底栏有了层叠预算，空会话给出可点的示例；窄面板的指标条先显示进度与上下文占用，其余收进「更多指标」；触控目标与键盘焦点也按可达性要求补齐。
+
+- **正文更好读** — AI 回答的 Markdown 层级收口到一套 `buildAgentMarkdownStyle`（正文 `fAgentBody` 从 10px 提升到 13px）；深色主题 `textMuted` / `textSub` 三档小字在全部表面达到 ≥4.5:1，并走了浅色主题截图
+- **底栏有了层叠预算** — 新增 `resolveBottomStack` 纯规则：手机竖屏常驻层不超过 2 层、收成单行、同一信息不重复汇报，其余收进可展开清单；桌面布局不变
+- **空会话可行动** — AI 空态给出 3 个可点的示例任务（点一下填入输入框，不自动发送）；主机列表 FAB 回归主操作「添加主机」，AI 引导降级为空态文字入口
+- **指标条不再横向藏** — 窄面板只保留轮/步与上下文占用环，其余指标进「更多指标」浮层，高度恒定；极窄时退回原滚动布局
+- **焦点看得见** — 主题按钮焦点环、抽屉与顶栏动作、可点区的语义与 `ActivateIntent`，键盘 Tab 有迹可循
+- **手机触控目标补齐** — 顶栏动作、抽屉图标盒、SFTP 头部 / 路径栏 / 行都提升到 40dp 下限
+- **设置能搜、图标统一** — 设置整页加上与抽屉同款搜索（含空态）；运行手册 emoji 图标换成 Material 图标并保留旧值映射；SFTP 行信息按面板宽度切换完整时间；删掉未使用的 `tab_bar_widget.dart`
+- **测试** — 新增 12 个 UI 契约测试，全量 3270 通过；顺带修了假 SSH 服务器建连期通道关闭竞态、sudo 真机测试的主机密钥信任与 demo 扫描断言
 
 ## 1.5.9 新增
 
@@ -291,11 +304,11 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 
 | 平台 | 文件 |
 |---|---|
-| macOS | `AI_Terminal_v1.5.9_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.9_iOS.ipa`（未签名） |
-| Android | `AI_Terminal_v1.5.9_Android.apk` |
-| Windows | `AI_Terminal_v1.5.9_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.9_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.10_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.10_iOS.ipa`（未签名） |
+| Android | `AI_Terminal_v1.5.10_Android.apk` |
+| Windows | `AI_Terminal_v1.5.10_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.10_Linux_x64.tar.gz` |
 
 macOS 首次打开如提示“无法验证开发者”，可执行：
 

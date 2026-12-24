@@ -210,20 +210,20 @@ jobs:
 
             AI Terminal 是一款将 AI 助手与 SSH / 本地终端深度集成的跨平台应用。无论你是刚买服务器的小白、不想记命令的开发者、还是需要批量管理服务器的运维人员——打开它，用中文告诉 AI 你要干什么，它帮你连服务器、跑命令、装软件、查问题。全程安全可控。
 
-            ### 🆕 v1.5.9 台账读得懂、回滚有账，14 种语言对齐
+            ### 🆕 v1.5.10 界面好读、底栏有预算、焦点看得见
 
-            这一版把变更台账从命令流水升级成可审计的视图：每条记录说清命令在做什么、影响了谁、能不能退、退成没成；查询下沉到 SQL 分页并按主机聚合，90 天保留期先脱敏导出再裁剪。同时对齐 14 种语言文案，收掉手机端几处手感问题。
+            这一版把界面从能用到好读：AI 回答正文 13px、Markdown 层级收口，深色三档灰字对全部表面 ≥4.5:1；手机底栏定了层叠预算，空会话给出可点的示例，指标条不再横向藏，触控目标与键盘焦点也按可达性补齐。
 
-            - **每条记录说人话**：卡片直接给出命令解释、影响范围与回滚方式（按命令文本现算，只读记录不挂「不可回滚」徽标，判不准就明说）；支持类型/状态/关键字筛选（搜索防抖）与分页「加载更多」，取消 200 条静默截断
-            - **回滚结果落账**：`rolledBack` 单布尔扩成成功 / 失败 / 跳过 / 未处理（含时间与错误），任务级回滚逐项结果回写到记录
-            - **执行证据与结构化目标**：写入时快照退出码、耗时、脱敏截断输出摘要、命令来源、结构化目标与 diff 行数，旧记录仍可读
-            - **为十万级台账设计**：默认按主机聚合总览（条数、最近变更、回滚失败数、可撤销数），点入单主机明细；筛选/排序/分页全在 SQL 层完成，切换主机首帧不闪旧数据；超 90 天记录按月导出 NDJSON（命令/回滚/输出/目标全脱敏，追加幂等）后裁剪
-            - **14 种语言对齐**：补齐并修复缺失/串位译文，占位符与符号按模板校验；提取、翻译、合并管线脚本纳入版本管理
-            - **手机端修复**：权限按钮改 30×30 正圆；底部弹层避开状态栏与手势导航条；手机端隐藏「切换 AI 面板位置」（竖屏固定底部、横屏固定右侧）；抽屉宽度改比例上限
-            - **其它**：模型配置默认值开箱可用（256K/32K、推理 max、FC 开）；日志与磁盘探测迁出 `~/Documents`（消除 macOS 启动 TCC 询问）；修复 macOS「添加目录」按钮无响应；Node 侧 `agent_core` 继续对齐 Dart 行为
+            - **正文更好读**：AI 回答 Markdown 层级收口到 `buildAgentMarkdownStyle`，正文 `fAgentBody` 由 10px 升到 13px；深色 `textMuted` / `textSub` 对全部表面 ≥4.5:1，浅色主题截图走查
+            - **底栏层叠预算**：`resolveBottomStack` 纯规则让手机竖屏常驻层不超过 2 层、收单行、同一信息不重复汇报，其余收进可展开清单；桌面布局不变
+            - **空会话可行动**：AI 空态 3 个示例任务（点击只填入输入框）；主机列表 FAB 改回「添加主机」，AI 引导降为空态文字入口
+            - **指标条不再横向藏**：窄面板先显示轮/步与上下文占用环，其余进「更多指标」浮层，高度恒定，极窄退回原滚动布局
+            - **焦点与触控**：主题按钮焦点环、抽屉与顶栏动作、可点区语义与 `ActivateIntent`；顶栏动作、抽屉图标盒、SFTP 头部/路径栏/行 40dp 下限
+            - **设置与清理**：整页设置加上同款搜索与空态；运行手册 emoji 图标换 Material 映射；SFTP 行按面板宽切换完整时间；删掉未用的 `tab_bar_widget.dart`；新增 12 个 UI 契约测试，全量 3270 通过
 
             #### 📁 继续包含
 
+            - v1.5.9 的「台账读得懂、回滚有账，14 种语言对齐」：变更台账每条记录给出命令解释、影响范围、回滚方式与结果（成功/失败/跳过/未处理，含时间与错误）；执行证据与结构化目标写入快照；按主机总览 + SQL 筛选排序分页；90 天先脱敏导出 NDJSON 再裁剪；14 语言对齐，手机端权限按钮、底部弹层、AI 面板位置与抽屉宽度修复
             - v1.5.8 的「记得住服务器的 AI」：主机记忆（三级作用域 + TTL + 预算注入）、连接与工作流草案（审阅确认才落库、凭据不经模型）、注入边界防伪造、可逆性证据化与失败任务逐项回滚、送模型全链路脱敏、空闲渲染不再烧帧
             - v1.5.7 的「先预演、可回滚、有证据」：写操作前出计划卡（真实 diff + dry-run、校验不过回灌修配置），一次任务一个整体快照逆序回滚并逐项给证据，七类验证门（未验证不放行）；主机画像、托管长任务、多机灰度发布、定时巡检 Runbook、长会话压缩重做（80% 触发 / 90% 兜底、关键事实确定性抽取）、手机固定竖屏
             - v1.5.6 的安卓本地终端与 SSH 静默失效治理：内置 Termux userland 让安卓不 SSH、不 root 即可本机执行命令，手机终端按拇指够得着的位置重做，登录横幅按屏宽整块重建，建连那一段的输出先缓存再重放，空闲连接 20s 主动探活，连接池改按引用计数回收，resize 合并让真机单帧构建 1838µs → 1072µs，终端选中即复制
@@ -304,20 +304,20 @@ jobs:
 
             AI Terminal is a cross-platform app that deeply integrates an AI assistant with SSH and local terminals. Whether you're a beginner who just rented a VPS, a developer tired of googling commands, or a DevOps engineer managing dozens of servers — open it, tell the AI what you want in plain English (or Chinese), and it handles the rest. Safe, transparent, and under your control.
 
-            ### 🆕 What's New in v1.5.9 · A Ledger You Can Read, Rollbacks on the Record
+            ### 🆕 What's New in v1.5.10 · Readable UI, a Bottom-Stack Budget, Visible Focus
 
-            This release turns the change ledger from a command stream into an auditable view: every record says what the command meant, what it touched, whether it can be rolled back and what happened when it was — with SQL-side filtering and paging, a per-host overview, and a 90-day retention policy that redacts and exports before it deletes. The 14-language UI is realigned and the phone build loses its rough edges.
+            This release takes the interface from usable to readable: AI answer prose moves to 13px under one Markdown hierarchy, the three dark secondary grays clear 4.5:1 on every surface, the phone bottom stack gets a layering budget, empty sessions offer clickable examples, the metrics bar stops hiding sideways, and touch targets and keyboard focus are brought up to accessibility requirements.
 
-            - **Records that explain themselves** — each change card computes a plain-language explanation, affected scope and rollback method from the command text (read-only rows never wear a "not reversible" badge; uncertain verdicts say so); filter by type/status/keyword and load more in pages, with no silent 200-row ceiling
-            - **Rollback outcomes on the record** — the single `rolledBack` flag becomes success / failed / skipped / pending with timestamp and error, and task-level rollback writes each item's result back to its record
-            - **Execution evidence and structure** — exit code, duration, a redacted truncated output excerpt, command source, structured targets and diff line counts are snapshotted at write time, with old rows still readable
-            - **Built for a large ledger** — opens on a per-host overview (record count, latest change, rollback failures, reversible count) and drills into one host; filtering, sorting and paging run in SQL, switching hosts never flashes the previous host's rows; records older than 90 days are exported month by month to NDJSON (secrets redacted, appends idempotent) before pruning
-            - **14 languages back in line** — missing or drifted translations are repaired with placeholder/symbol validation; the extract, translate and merge pipeline scripts are now versioned
-            - **Phone polish** — the permission pill is a true 30×30 circle, bottom sheets clear the status bar and gesture bar, "Move AI panel" is hidden on phones (portrait puts it at the bottom, landscape on the right), and drawer width follows a ratio cap
-            - **Also in this release** — out-of-the-box model defaults (256K/32K context, reasoning max, function calling on), logs and disk probing moved out of `~/Documents` (no more macOS TCC prompt), macOS "Add directory" fixed, and Node-side `agent_core` parity work
+            - **Prose that reads** — AI answer Markdown levels go through one `buildAgentMarkdownStyle` (body `fAgentBody` 10px → 13px); dark `textMuted` / `textSub` clear 4.5:1 on every surface, with a light-theme screenshot review
+            - **A bottom-stack budget** — the pure `resolveBottomStack` rule keeps at most two persistent layers on a phone in portrait, one line each, no duplicate reporting, with the rest in a collapsible list; desktop layout is unchanged
+            - **An empty session you can act on** — three clickable example tasks in the AI empty state (they fill the input, never send); the host list FAB is "Add host" again and the AI tip becomes an empty-state text link
+            - **Metrics stop hiding sideways** — a narrow panel shows rounds/steps and the context ring first, tucks the rest behind a "More metrics" overlay at constant height, and falls back to scrolling when very narrow
+            - **Focus and touch** — theme-button focus rings, drawer and top-bar actions, hit-region semantics and `ActivateIntent`; 40dp floors for top-bar actions, drawer icon boxes and the SFTP header / path bar / rows
+            - **Settings and cleanup** — the full settings page gets the same search and empty state; runbook emoji icons map to Material icons; SFTP row time switches to full form by panel width; the unused `tab_bar_widget.dart` is gone; 12 new UI contract tests, 3,270 passing
 
             #### 📁 Still included
 
+            - The v1.5.9 "a ledger you can read, rollbacks on the record" release: every change record explains the command, its scope, its rollback method and outcome (success / failed / skipped / pending with timestamp and error); execution evidence and structured targets snapshotted at write time; per-host overview plus SQL filtering, sorting and paging; records older than 90 days exported redacted to NDJSON before pruning; 14-language UI realigned and phone fixes for the permission pill, bottom sheets, AI panel position and drawer width
             - The v1.5.8 "the agent remembers the server" release: host memory (three scopes + TTL + budgeted injection), connection and workflow drafts (review before write, credentials never through the model), forgery-proof memory injection, demonstrated reversibility with per-item rollback evidence, redaction on every path to the model, and no idle rendering burn
             - The v1.5.7 "rehearse before, roll back after, finish with evidence" release: a plan card with real diff and dry-run before any write, one snapshot per task rolled back in reverse with per-item evidence, a seven-kind verification gate (no proof, no green); host profiles, managed long jobs, batched multi-host rollouts with a canary, scheduled runbook inspection, long-session compaction redone (80% trigger / 90% fuse, deterministic fact extraction), and phones locked to portrait
             - The v1.5.6 Android local terminal and silent-failure program: a bundled Termux userland so Android executes commands with no SSH and no root, the phone terminal rebuilt around thumb reach, the login banner redrawn as one block at the real column count, pre-connect output buffered and replayed, idle connections probed every 20s, reference-counted pool reaping, resize coalescing taking per-frame build time from 1838µs to 1072µs, and copy-on-select

@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.9-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.10-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.9</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.10</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">Visit the website</a>
 </p>
@@ -53,6 +53,19 @@ A chat assistant tells you what to run. AI Terminal runs it on your servers and 
 ## At a glance
 
 `5 platforms` · `14 UI languages` · `22 AI providers` · `90+ preset models` · `27 built-in tools` · `8 slash commands` · `11 web search backends`
+
+## New in 1.5.10
+
+This release takes the interface from usable to readable: AI answer prose moves up to 13px under one Markdown hierarchy, the three secondary gray tones clear 4.5:1 on every dark surface, the phone bottom stack gets a layering budget, empty sessions offer clickable examples, and the narrow metrics bar shows progress and context first with the rest behind "More metrics". Touch targets and keyboard focus are brought up to accessibility requirements too.
+
+- **Prose that reads** — AI answer Markdown levels now go through a single `buildAgentMarkdownStyle` (body `fAgentBody` moves from 10px to 13px); the three dark-theme secondary gray tones clear 4.5:1 on every surface, with a light-theme screenshot review
+- **A budget for the bottom stack** — the new pure `resolveBottomStack` rule keeps at most two persistent layers on a phone in portrait, folds them to one line, stops duplicate reporting, and moves the rest into a collapsible list; desktop layout is unchanged
+- **An empty session you can act on** — the AI empty state offers three clickable example tasks (they fill the input, never send); the host list FAB is the real "Add host" action again, and the AI tip becomes a text link in the empty state
+- **Metrics stop hiding sideways** — a narrow panel keeps rounds/steps and the context ring visible, tucks the rest behind a "More metrics" overlay at constant height, and falls back to the old scroll layout when very narrow
+- **Focus you can see** — theme-button focus rings, drawer and top-bar actions, semantic hit regions and `ActivateIntent` make keyboard Tab visible
+- **Phone touch targets** — top-bar actions, drawer icon boxes and SFTP header / path bar / rows all get a 40dp floor
+- **Searchable settings, one icon set** — the full settings page gets the same search as the drawer (with an empty state); runbook emoji icons become Material icons with an old-value mapping; SFTP row time switches to full form by panel width; the unused `tab_bar_widget.dart` is gone
+- **Tests** — 12 new UI contract tests and 3,270 passing in total, plus fixes to the fake SSH server's connect-time channel race, host-key trust in the sudo E2E test, and the demo sweep assertions
 
 ## New in 1.5.9
 
@@ -291,11 +304,11 @@ Get the latest build from [GitHub Releases](https://github.com/keiskeies/ai_term
 
 | Platform | File |
 |---|---|
-| macOS | `AI_Terminal_v1.5.9_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.9_iOS.ipa` (unsigned) |
-| Android | `AI_Terminal_v1.5.9_Android.apk` |
-| Windows | `AI_Terminal_v1.5.9_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.9_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.10_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.10_iOS.ipa` (unsigned) |
+| Android | `AI_Terminal_v1.5.10_Android.apk` |
+| Windows | `AI_Terminal_v1.5.10_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.10_Linux_x64.tar.gz` |
 
 If macOS reports that the developer cannot be verified:
 
