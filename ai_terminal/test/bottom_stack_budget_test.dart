@@ -342,7 +342,7 @@ void main() {
       expect(r.memory, isTrue);
     });
 
-    test('批准条最高优先：出现时其余常驻层让位，指标条保留', () {
+    test('批准条最高优先：其余常驻层让位，但运行条保留（WP5 批准态可暂停/停止），指标条保留', () {
       final r = resolve(
         approvalPending: true,
         reconnecting: true,
@@ -354,11 +354,24 @@ void main() {
       );
       expect(r.approvalBar, isTrue);
       expect(r.reconnecting, isFalse);
-      expect(r.liveOperation, isFalse);
+      // WP5：批准态下任务仍在跑（waitingConfirm），必须留着唯一能暂停/停止的
+      // 运行条；批准条本身不占高层名额，高层数仍 ≤ 2。
+      expect(r.liveOperation, isTrue);
       expect(r.plan, isFalse);
       expect(r.goal, isFalse);
       expect(r.memory, isFalse);
       expect(r.metrics, isTrue);
+    });
+
+    test('WP5：批准态但没有当前任务（手动播放）时运行条不出现', () {
+      final r = resolve(
+        approvalPending: true,
+        liveOperation: false,
+        hasTask: false,
+      );
+      expect(r.approvalBar, isTrue);
+      expect(r.liveOperation, isFalse);
+      expect(r.metrics, isFalse);
     });
 
     test('没有任务时不显示指标条；无内存候选/目标时对应层不出现', () {
@@ -452,10 +465,12 @@ void main() {
       expect(find.textContaining('rm -rf /var/log/old/*.log'), findsWidgets,
           reason: '批准条要钉在底栏且永远可见');
       expect(find.byType(AgentMetricsBar), findsOneWidget);
-      // 批准条让位后：其余高层不渲染
-      expect(find.byType(LiveOperationBar), findsNothing);
+      // WP5：批准态下仍要能暂停/停止 → 运行条保留（唯一高层名额）；
+      // 其余高层仍然让位
+      expect(find.byType(LiveOperationBar), findsOneWidget);
       expect(find.byType(PlanPanel), findsNothing);
       expect(find.byType(MemoryCandidateCard), findsNothing);
+      expect(find.byType(AgentGoalBanner), findsNothing);
 
       final bar = _bottomBarRect(tester);
       // 验收口径：批准条 + 输入框 + 指标条 ≤ 视口 − 100（聊天视口至少留 100px）。

@@ -11,132 +11,77 @@
 #include <string>
 #include <vector>
 #include <cstring>
+#include <cerrno>
+#include <sys/random.h>
+#include <utility>
+#include <libsecret/secret.h>
 
-// SHA-256 实现（避免外部依赖）
 namespace {
-struct Sha256Ctx {
-  uint32_t state[8];
-  uint64_t bitlen;
-  uint8_t data[64];
-  uint32_t datalen;
+
+// 主密钥保存在 libsecret Secret Service（gnome-keyring/ kwallet 等）中：
+// 首次使用 CSPRNG 随机生成 32 字节，之后只从安全存储读取。
+// 不再使用 /etc/machine-id + 固定 salt 派生，也绝不回退到源码内常量。
+static const SecretSchema kMasterKeySchema = {
+  "com.keiskei.aiterminal.MasterKey", SECRET_SCHEMA_NONE,
+  { { "purpose", SECRET_SCHEMA_ATTRIBUTE_STRING }, { nullptr, 0 } }
 };
 
-static const uint32_t k[64] = {
-  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-};
-
-#define ROTR(x,n) (((x) >> (n)) | ((x) << (32-(n))))
-#define EP0(x) (ROTR(x,2) ^ ROTR(x,13) ^ ROTR(x,22))
-#define EP1(x) (ROTR(x,6) ^ ROTR(x,11) ^ ROTR(x,25))
-#define SIG0(x) (ROTR(x,7) ^ ROTR(x,18) ^ ((x) >> 3))
-#define SIG1(x) (ROTR(x,17) ^ ROTR(x,19) ^ ((x) >> 10))
-
-void sha256_init(Sha256Ctx* ctx) {
-  ctx->datalen = 0;
-  ctx->bitlen = 0;
-  ctx->state[0] = 0x6a09e667; ctx->state[1] = 0xbb67ae85;
-  ctx->state[2] = 0x3c6ef372; ctx->state[3] = 0xa54ff53a;
-  ctx->state[4] = 0x510e527f; ctx->state[5] = 0x9b05688c;
-  ctx->state[6] = 0x1f83d9ab; ctx->state[7] = 0x5be0cd19;
-}
-
-void sha256_transform(Sha256Ctx* ctx, const uint8_t* data) {
-  uint32_t a,b,c,d,e,f,g,h,t1,t2,m[64];
-  for (int i = 0, j = 0; i < 16; i++, j += 4)
-    m[i] = (data[j]<<24)|(data[j+1]<<16)|(data[j+2]<<8)|(data[j+3]);
-  for (int i = 16; i < 64; i++)
-    m[i] = SIG1(m[i-2]) + m[i-7] + SIG0(m[i-15]) + m[i-16];
-  a=ctx->state[0];b=ctx->state[1];c=ctx->state[2];d=ctx->state[3];
-  e=ctx->state[4];f=ctx->state[5];g=ctx->state[6];h=ctx->state[7];
-  for (int i = 0; i < 64; i++) {
-    t1 = h + EP1(e) + ((e&f)^((~e)&g)) + k[i] + m[i];
-    t2 = EP0(a) + ((a&b)^(a&c)^(b&c));
-    h=g;g=f;f=e;e=d+t1;d=c;c=b;b=a;a=t1+t2;
-  }
-  ctx->state[0]+=a;ctx->state[1]+=b;ctx->state[2]+=c;ctx->state[3]+=d;
-  ctx->state[4]+=e;ctx->state[5]+=f;ctx->state[6]+=g;ctx->state[7]+=h;
-}
-
-void sha256_update(Sha256Ctx* ctx, const uint8_t* data, size_t len) {
-  for (size_t i = 0; i < len; i++) {
-    ctx->data[ctx->datalen++] = data[i];
-    if (ctx->datalen == 64) {
-      sha256_transform(ctx, ctx->data);
-      ctx->bitlen += 512;
-      ctx->datalen = 0;
+static bool RandomBytes(uint8_t* out, size_t len) {
+  size_t filled = 0;
+  while (filled < len) {
+    ssize_t n = getrandom(out + filled, len - filled, 0);
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      return false;
     }
+    filled += static_cast<size_t>(n);
   }
+  return true;
 }
 
-std::vector<uint8_t> sha256_final(Sha256Ctx* ctx) {
-  uint32_t i = ctx->datalen;
-  if (ctx->datalen < 56) {
-    ctx->data[i++] = 0x80;
-    while (i < 56) ctx->data[i++] = 0;
-  } else {
-    ctx->data[i++] = 0x80;
-    while (i < 64) ctx->data[i++] = 0;
-    sha256_transform(ctx, ctx->data);
-    memset(ctx->data, 0, 56);
+static bool GetOrCreateMasterKey(std::vector<uint8_t>* out, std::string* error) {
+  GError* err = nullptr;
+  gchar* stored = secret_password_lookup_sync(
+      &kMasterKeySchema, nullptr, &err,
+      "purpose", "database-master-key", nullptr);
+  if (err != nullptr) {
+    *error = std::string("读取 libsecret 主密钥失败: ") + err->message;
+    g_error_free(err);
+    return false;
   }
-  ctx->bitlen += ctx->datalen * 8;
-  ctx->data[63] = ctx->bitlen;
-  ctx->data[62] = ctx->bitlen >> 8;
-  ctx->data[61] = ctx->bitlen >> 16;
-  ctx->data[60] = ctx->bitlen >> 24;
-  ctx->data[59] = ctx->bitlen >> 32;
-  ctx->data[58] = ctx->bitlen >> 40;
-  ctx->data[57] = ctx->bitlen >> 48;
-  ctx->data[56] = ctx->bitlen >> 56;
-  sha256_transform(ctx, ctx->data);
-
-  std::vector<uint8_t> hash(32);
-  for (i = 0; i < 4; i++) {
-    hash[i]    = (ctx->state[0] >> (24-i*8)) & 0xFF;
-    hash[i+4]  = (ctx->state[1] >> (24-i*8)) & 0xFF;
-    hash[i+8]  = (ctx->state[2] >> (24-i*8)) & 0xFF;
-    hash[i+12] = (ctx->state[3] >> (24-i*8)) & 0xFF;
-    hash[i+16] = (ctx->state[4] >> (24-i*8)) & 0xFF;
-    hash[i+20] = (ctx->state[5] >> (24-i*8)) & 0xFF;
-    hash[i+24] = (ctx->state[6] >> (24-i*8)) & 0xFF;
-    hash[i+28] = (ctx->state[7] >> (24-i*8)) & 0xFF;
-  }
-  return hash;
-}
-
-// 从 /etc/machine-id 派生 32 字节主密钥
-std::vector<uint8_t> GetMasterKeyFromMachineId() {
-  std::ifstream file("/etc/machine-id");
-  std::string machine_id;
-  if (file) {
-    std::getline(file, machine_id);
-  }
-  if (machine_id.empty()) {
-    // 回退：/var/lib/dbus/machine-id
-    std::ifstream file2("/var/lib/dbus/machine-id");
-    if (file2) std::getline(file2, machine_id);
-  }
-  if (machine_id.empty()) {
-    // 最终回退：固定值（不理想，但比源码硬编码好——至少绑定到安装）
-    machine_id = "ai-terminal-fallback-key-do-not-use-in-production";
+  if (stored != nullptr) {
+    gsize decoded_len = 0;
+    guchar* decoded = g_base64_decode(stored, &decoded_len);
+    g_free(stored);
+    if (decoded != nullptr && decoded_len == 32) {
+      out->assign(decoded, decoded + decoded_len);
+      g_free(decoded);
+      return true;
+    }
+    g_free(decoded);
+    *error = "libsecret 中的主密钥长度异常（期望 32 字节）";
+    return false;
   }
 
-  // SHA-256(machine_id + app_salt) 生成 32 字节密钥
-  std::string salt = "A1Terminal::2024::LinuxMasterKey";
-  Sha256Ctx ctx;
-  sha256_init(&ctx);
-  sha256_update(&ctx, reinterpret_cast<const uint8_t*>(machine_id.data()),
-                machine_id.size());
-  sha256_update(&ctx, reinterpret_cast<const uint8_t*>(salt.data()),
-                salt.size());
-  return sha256_final(&ctx);
+  std::vector<uint8_t> fresh(32);
+  if (!RandomBytes(fresh.data(), fresh.size())) {
+    *error = std::string("getrandom 生成主密钥失败: ") + g_strerror(errno);
+    return false;
+  }
+  gchar* encoded = g_base64_encode(fresh.data(), fresh.size());
+  gboolean stored_ok = secret_password_store_sync(
+      &kMasterKeySchema, SECRET_COLLECTION_DEFAULT,
+      "AI Terminal database master key", encoded, nullptr, &err,
+      "purpose", "database-master-key", nullptr);
+  g_free(encoded);
+  if (!stored_ok) {
+    *error = std::string("写入 libsecret 主密钥失败: ") +
+             (err != nullptr ? err->message : "unknown");
+    if (err != nullptr) g_error_free(err);
+    return false;
+  }
+  *out = std::move(fresh);
+  return true;
 }
 
 // MethodChannel 回调：返回主密钥
@@ -146,9 +91,16 @@ void security_method_call_handler(FlMethodChannel* channel,
                                   gpointer user_data) {
   const gchar* method = fl_method_call_get_name(method_call);
   if (g_strcmp0(method, "getMasterKey") == 0) {
-    auto key = GetMasterKeyFromMachineId();
-    g_autoptr(FlValue) result = fl_value_new_uint8_list(key.data(), key.size());
-    fl_method_call_respond_success(method_call, result, nullptr);
+    std::vector<uint8_t> key;
+    std::string error;
+    if (GetOrCreateMasterKey(&key, &error)) {
+      g_autoptr(FlValue) result = fl_value_new_uint8_list(key.data(), key.size());
+      fl_method_call_respond_success(method_call, result, nullptr);
+    } else {
+      g_autoptr(FlValue) details = fl_value_new_string(error.c_str());
+      fl_method_call_respond_error(method_call, "KEY_ERROR", error.c_str(),
+                                   details, nullptr);
+    }
   } else {
     fl_method_call_respond_not_implemented(method_call, nullptr);
   }
@@ -224,7 +176,7 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
-  // 注册安全插件（machine-id 派生主密钥）
+  // 注册安全插件（libsecret 主密钥）
   {
     FlBinaryMessenger* messenger = fl_engine_get_binary_messenger(
         fl_view_get_engine(view));

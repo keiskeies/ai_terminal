@@ -1,4 +1,10 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+
 import 'l10n_holder.dart';
+import 'ui_text_formats_index.dart';
 import 'ui_text_index.dart';
 
 /// Runtime localization helper for strings that live outside the
@@ -73,6 +79,67 @@ class UiText {
       }
     }
     return zh ? '$n $zhUnit' : '$n $enUnit';
+  }
+
+  /// Parameterized counterpart of [t].
+  ///
+  /// [zhTemplate] and [enTemplate] use ARB placeholder syntax (`{name}`).
+  /// The ARB key is derived from the pair exactly like [t]:
+  /// `ut_ + sha1(zh + "\\x1f" + en).hex.substring(0, 10)`.
+  /// [uiTextFormat] (generated from the ARBs) dispatches the key to the
+  /// locale-specific generated getter, so the placeholders are filled by
+  /// Flutter for all 14 locales.
+  ///
+  /// If the key is missing from the ARB (or an argument is missing), the zh
+  /// template is filled by hand and reported once via [debugPrint]; the text
+  /// is never dropped silently.
+  static String form(
+    String zhTemplate,
+    String enTemplate,
+    Map<String, Object?> args,
+  ) {
+    final digest = sha1.convert(utf8.encode('$zhTemplate\x1f$enTemplate')).toString();
+    final key = 'ut_${digest.substring(0, 10)}';
+    String? formatted;
+    try {
+      formatted = uiTextFormat(key, _withRepeatedPlaceholders(zhTemplate, args));
+    } catch (e) {
+      _warnMissingFormat(key, 'bad args: $e');
+    }
+    if (formatted != null && formatted.isNotEmpty) return formatted;
+    _warnMissingFormat(key, 'no ARB template');
+    return zhTemplate.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) {
+      final v = args[m.group(1)];
+      return v == null ? m.group(0)! : '$v';
+    });
+  }
+
+  /// `flutter gen-l10n` names repeated placeholders `name`, `name2`, ...
+  /// in first-appearance order. Callers pass the value once under `name`, so
+  /// expand the base argument to those generated parameter names.
+  static Map<String, Object?> _withRepeatedPlaceholders(
+      String template, Map<String, Object?> args) {
+    final seen = <String, int>{};
+    final out = <String, Object?>{};
+    for (final m in RegExp(r'\{([A-Za-z_][A-Za-z0-9_]*)\}').allMatches(template)) {
+      final base = m.group(1)!;
+      final n = (seen[base] ?? 0) + 1;
+      seen[base] = n;
+      final name = n == 1 ? base : '$base$n';
+      if (args.containsKey(base)) out[name] = args[base];
+    }
+    args.forEach((k, v) {
+      out.putIfAbsent(k, () => v);
+    });
+    return out;
+  }
+
+  static final Set<String> _warnedFormatKeys = <String>{};
+
+  static void _warnMissingFormat(String key, String reason) {
+    if (_warnedFormatKeys.add(key)) {
+      debugPrint('UiText.form: $reason for $key; using zh template fallback');
+    }
   }
 
   static String hostGroup(String group) =>

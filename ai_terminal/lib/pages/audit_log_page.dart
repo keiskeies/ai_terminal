@@ -218,13 +218,7 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
                       const SizedBox(width: 5),
                       Expanded(
                         child: Text(
-                          UiText.t(
-                            '超出保留期（${AuditLogsDao.retention.inDays} 天）的旧审计已导出到 '
-                                '${AuditLogsDao.lastExportPath}，原始记录未丢失。',
-                            'Audit records older than the retention period '
-                                '(${AuditLogsDao.retention.inDays} days) were exported to '
-                                '${AuditLogsDao.lastExportPath}.',
-                          ),
+                          UiText.form('超出保留期（{inDays} 天）的旧审计已导出到 {lastExportPath}，原始记录未丢失。', 'Audit records older than the retention period ({inDays} days) were exported to {lastExportPath}.', {'inDays': AuditLogsDao.retention.inDays, 'lastExportPath': AuditLogsDao.lastExportPath}),
                           style: TextStyle(color: tc.textSub, fontSize: fMicro),
                         ),
                       ),

@@ -154,9 +154,15 @@ class _PortForwardDialogState extends State<PortForwardDialog> {
                                   fontFamily: 'JetBrainsMono')),
                           subtitle: Text(
                             rule.error ??
-                                UiText.t(
-                                    '${rule.direction == ForwardDirection.local ? "本地" : "远程"}转发 · 已转发 ${rule.connections} 个连接',
-                                    '${rule.direction == ForwardDirection.local ? "Local" : "Remote"} · ${rule.connections} connections'),
+                                UiText.form(
+                                    '{direction}转发 · 已转发 {connections} 个连接',
+                                    '{direction} · {connections} connections',
+                                    {
+                                      'direction': UiText.zh
+                                          ? (rule.direction == ForwardDirection.local ? '本地' : '远程')
+                                          : (rule.direction == ForwardDirection.local ? 'Local' : 'Remote'),
+                                      'connections': rule.connections,
+                                    }),
                             style: TextStyle(
                                 fontSize: fMicro,
                                 color:

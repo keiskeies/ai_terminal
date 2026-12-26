@@ -126,7 +126,7 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
       await ManagedJobService().refresh(job, executor: conn.executor);
       await _load();
     } catch (e) {
-      _toast(UiText.t('刷新失败: $e', 'Refresh failed: $e'));
+      _toast(UiText.form('刷新失败: {e}', 'Refresh failed: {e}', {'e': e}));
     } finally {
       if (mounted) setState(() => _busy.remove(job.id));
     }
@@ -183,7 +183,7 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
         ),
       );
     } catch (e) {
-      _toast(UiText.t('读取日志失败: $e', 'Failed to read logs: $e'));
+      _toast(UiText.form('读取日志失败: {e}', 'Failed to read logs: {e}', {'e': e}));
     } finally {
       if (mounted) setState(() => _busy.remove(job.id));
     }
@@ -198,10 +198,7 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
         title: Text(UiText.t('取消作业', 'Cancel job'),
             style: TextStyle(color: tc.textMain, fontSize: fBody)),
         content: Text(
-          UiText.t(
-            '将终止 ${job.id}（pid=${job.pid ?? '?'}）及其子进程，已产生的部分结果不会回滚。继续？',
-            'This terminates ${job.id} (pid=${job.pid ?? '?'}) and its children. Partial results are not rolled back. Continue?',
-          ),
+          UiText.form('将终止 {id}（pid={v2}）及其子进程，已产生的部分结果不会回滚。继续？', 'This terminates {id} (pid={v2}) and its children. Partial results are not rolled back. Continue?', {'id': job.id, 'v2': job.pid ?? '?'}),
           style: TextStyle(color: tc.textSub, fontSize: fSmall),
         ),
         actions: [
@@ -235,7 +232,7 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
     } on ManagedJobException catch (e) {
       _toast(e.message);
     } catch (e) {
-      _toast(UiText.t('取消失败: $e', 'Cancel failed: $e'));
+      _toast(UiText.form('取消失败: {e}', 'Cancel failed: {e}', {'e': e}));
     } finally {
       if (mounted) setState(() => _busy.remove(job.id));
     }

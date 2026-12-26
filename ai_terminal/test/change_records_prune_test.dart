@@ -164,8 +164,11 @@ void main() {
     expect(ChangeRecordsDao.exportNoticePending, isFalse);
   });
 
-  test('本机还原记录（localRestoreFrom 非空）超期也不删；localRestoreFrom 为空串按普通行处理',
+  test('本机还原记录（localRestoreFrom 非空）超期同样先导出再裁剪；空串按普通行处理',
       () async {
+    // WP2 语义统一：本机可还原记录不再被永久排除在裁剪外 —— 否则超期后
+    // 台账里仍留着指向已删恢复文件的「可还原」入口。现在所有超期行一律
+    // 先导出 NDJSON 再删；空串 localRestoreFrom 等同 null。
     final now = DateTime(2026, 12, 19, 12);
     final old = DateTime(2026, 7, 1, 8);
 
@@ -191,17 +194,15 @@ void main() {
 
     final removed = await ChangeRecordsDao.pruneExpired(now: now);
 
-    expect(removed, 2);
-    expect((await ChangeRecordsDao.getAll()).map((r) => r.id).toList(),
-        ['local-keep'],
-        reason: '回收站反查依赖 localRestoreFrom，超期也不能删');
+    expect(removed, 3, reason: '超期的本机还原行也参与裁剪');
+    expect(await ChangeRecordsDao.getAll(), isEmpty,
+        reason: '全部超期行先导出再删，不再留下失效的还原入口');
 
     final exported = readNdjson('change-2026-07.ndjson')
         .map((r) => r['id'])
         .toList();
-    expect(exported, ['normal-drop', 'empty-local'],
-        reason: '保留的本机还原行不导出；空串等同 null，照常导出并裁剪');
-    expect(exported, isNot(contains('local-keep')));
+    expect(exported, ['local-keep', 'normal-drop', 'empty-local'],
+        reason: '按 timestamp ASC 导出，本机还原行同样先留底再删');
   });
 
   test('导出失败（导出路径不可创建）：一条都不删，返回 0，不置导出状态', () async {
@@ -228,7 +229,9 @@ void main() {
         reason: '不能把作为路障的普通文件写坏');
   });
 
-  test('单轮最多裁剪 maxTrimPerRun 条；下一轮继续裁；同月导出文件按追加写', () async {
+  test('一轮内按 maxTrimPerRun 分批循环直到无超期行；同月导出按追加且不重复', () async {
+    // WP2 新语义：maxTrimPerRun 只是批大小，不再是一轮的上限 —— 旧行
+    // 累积超过 2000 时，要在一轮里继续分批评下，否则永远追不上。
     final now = DateTime(2026, 12, 19, 12);
     final start = DateTime(2026, 8, 10); // 远超 90 天，且 2001 秒跨度都在 2026-08 内
     const total = ChangeRecordsDao.maxTrimPerRun + 1;
@@ -248,7 +251,7 @@ void main() {
       });
     }
     await batch.commit(noResult: true);
-    // 未超期行：裁剪两轮都不应波及
+    // 未超期行：裁剪不应波及
     await seed([
       {
         'id': 'fresh',
@@ -263,31 +266,24 @@ void main() {
 
     final exportFile = File('${exportDir.path}/change-2026-08.ndjson');
 
-    // 第一轮：按 timestamp ASC 取最早的 maxTrimPerRun 条
+    // 一轮：2001 条超期行分两批（2000 + 1）全部裁掉
     final first = await ChangeRecordsDao.pruneExpired(now: now);
-    expect(first, ChangeRecordsDao.maxTrimPerRun,
-        reason: '单轮上限护住启动 I/O 峰值');
-    expect(await remainingIds(), {idOf(2000), 'fresh'},
-        reason: '只删最早 2000 条，第 2001 条超期行留待下一轮');
+    expect(first, total, reason: '批大小 2000，循环到没有超期行才停');
+    expect(await remainingIds(), {'fresh'}, reason: '未超期行不受影响');
     final firstLines = exportFile.readAsLinesSync();
-    expect(firstLines, hasLength(ChangeRecordsDao.maxTrimPerRun));
+    expect(firstLines, hasLength(total),
+        reason: '两批都写入同月 NDJSON，按追加写，行数 = 超期行数');
     expect((jsonDecode(firstLines.first) as Map)['id'], idOf(0));
-    expect((jsonDecode(firstLines.last) as Map)['id'], idOf(1999));
+    expect((jsonDecode(firstLines.last) as Map)['id'], idOf(2000));
+    expect(firstLines.map((l) => (jsonDecode(l) as Map)['id']).toSet().length,
+        total,
+        reason: '两批拼接后的 id 不能重复（既有导出按 id 去重）');
     expect(ChangeRecordsDao.lastExportPath, exportDir.path);
     expect(ChangeRecordsDao.exportNoticePending, isTrue);
 
-    // 第二轮：裁掉剩下的 1 条超期行；同月追加，不能覆盖第一轮的 2000 行
-    final second = await ChangeRecordsDao.pruneExpired(now: now);
-    expect(second, 1);
-    expect(await remainingIds(), {'fresh'});
-    final allLines = exportFile.readAsLinesSync();
-    expect(allLines, hasLength(2001),
-        reason: '同月 NDJSON 必须 append，重复运行不能把上一轮导出截断');
-    expect((jsonDecode(allLines.last) as Map)['id'], idOf(2000));
-
-    // 第三轮：已无超期行 → 0，不再写文件
+    // 第二轮：已无超期行 → 0，不再写文件
     expect(await ChangeRecordsDao.pruneExpired(now: now), 0);
-    expect(exportFile.readAsLinesSync(), hasLength(2001));
+    expect(exportFile.readAsLinesSync(), hasLength(total));
   });
 
   test('retention 可配置：缩短保留期后原本保留的行也先导出再裁剪', () async {

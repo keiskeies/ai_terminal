@@ -373,8 +373,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
   /// 同时覆盖活跃与非活跃 tab。
   bool _hasRunningAgentForHost(String hostId) {
     for (final scopeId in _registry.scopesForHost(hostId)) {
-      if (_isEngineBusy(_registry.getEngine(scopeId))) return true;
-      if (_isStateBusy(_registry.getState(scopeId))) return true;
+      if (_isScopeBusy(scopeId)) return true;
     }
     return false;
   }
@@ -383,6 +382,16 @@ class AgentNotifier extends StateNotifier<AgentState> {
   /// 另一个 tab 在这期间拿同一会话跑新任务。
   bool _isEngineBusy(AgentEngine? engine) =>
       engine != null && (engine.isRunning || engine.isPaused);
+
+  /// WP3：scope 是否占着会话（运行中 / 暂停中 / 等待确认 / 仍在启动窗口）。
+  /// 会重置会话或重建状态的入口统一走这里，不得再只判断 isRunning（漏 paused）。
+  bool _isScopeBusy(String scopeId) {
+    final engine = _registry.getEngine(scopeId) ??
+        (_registry.activeScopeId == scopeId ? _engine : null);
+    return _startingScopes.contains(scopeId) ||
+        _isEngineBusy(engine) ||
+        _isStateBusy(_stateForScope(scopeId));
+  }
 
   bool _isStateBusy(AgentState? state) =>
       state != null &&
@@ -667,6 +676,10 @@ class AgentNotifier extends StateNotifier<AgentState> {
 
   @visibleForTesting
   AgentHostRegistry get registryForTesting => _registry;
+
+  /// WP3：UI 终态经 resolveUiStatus 收口的决策次数（诊断/测试）。
+  @visibleForTesting
+  int get uiTerminalStatusDecisionsForTesting => _uiTerminationGuard.uiStatusCount;
 
   @visibleForTesting
   bool hasRunningAgentForHostForTesting(String hostId) =>
@@ -964,7 +977,9 @@ class AgentNotifier extends StateNotifier<AgentState> {
           scopeId,
           (s) => s.copyWith(
                 currentTask: task,
-                status: task.status,
+                status: isTerminal
+                    ? _uiTerminationGuard.resolveUiStatus(task.status)
+                    : task.status,
                 pendingConfirmCommand: engine.pendingConfirmCommand,
                 pendingChangePlan: engine.pendingChangePlan,
                 clearPendingChangePlan: engine.pendingChangePlan == null,
@@ -1236,12 +1251,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
   /// 指定 tab 是否正在执行 Agent 任务。
   /// 关闭后台 tab 时不能只看活跃 tab 的 state，否则会静默取消另一个 tab 的任务。
   bool isRunningFor(String tabId) {
-    if (_startingScopes.contains(tabId)) return true;
-    if (_registry.activeScopeId == tabId) {
-      return _isStateBusy(state) || _isEngineBusy(_engine);
-    }
-    return _isEngineBusy(_registry.getEngine(tabId)) ||
-        _isStateBusy(_registry.getState(tabId));
+    return _isScopeBusy(tabId);
   }
 
   /// 设置最大步骤数（对所有 host 的引擎立即生效，与超时设置语义一致）
@@ -1345,7 +1355,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
 
     // 防重复发送：小白用户可能快速点击多次发送按钮
     // 必须在持久化之前同步检查，否则会产生孤儿消息（用户消息重复但无 AI 回复）
-    if (_engine != null && (_engine!.isRunning || _engine!.isPaused)) {
+    if (_isEngineBusy(_engine)) {
       state = state.copyWith(error: 'Agent 正在执行任务，请等待完成');
       return;
     }
@@ -2119,8 +2129,9 @@ class AgentNotifier extends StateNotifier<AgentState> {
   Future<void> newSession() async {
     final scopeId = _registry.activeScopeId;
     if (scopeId == null) return;
-    // 运行中/正在启动任务时新建会话会让任务失去落盘目标，直接拒绝比静默串台安全
-    if (_engine?.isRunning == true || _startingScopes.contains(scopeId)) {
+    // WP3：统一 busy 口径（运行 / 暂停 / 等待确认 / 启动窗口），在任何状态修改前拒绝。
+    // 运行中/正在启动任务时新建会话会让任务失去落盘目标，直接拒绝比静默串台安全。
+    if (_isScopeBusy(scopeId)) {
       state = state.copyWith(error: 'Agent 正在执行任务，请先停止后再新建会话');
       return;
     }
@@ -2160,9 +2171,10 @@ class AgentNotifier extends StateNotifier<AgentState> {
     final scopeId = _registry.activeScopeId;
     if (scopeId == null) return;
     final hostId = _registry.getHostId(scopeId) ?? state.hostId ?? 'local';
-    // 本 tab 自己的启动窗口内不能切会话
-    if (_startingScopes.contains(scopeId)) {
-      state = state.copyWith(error: 'Agent 正在启动任务，请稍后再切换会话');
+    // WP3：本 tab 运行 / 暂停 / 等待确认 / 启动窗口内都不能切会话；
+    // 守卫先于任何状态修改与落库。
+    if (_isScopeBusy(scopeId)) {
+      state = state.copyWith(error: 'Agent 正在执行任务，请先停止后再切换会话');
       return;
     }
     // 同一会话正被另一个 tab 执行时不能切过去：本 tab 一旦发任务就会
@@ -2516,7 +2528,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
     if (!shouldKickGoalRound(
       goalActive: true,
       isForegroundHost: isForegroundHost,
-      engineRunning: _engine?.isRunning ?? false,
+      engineRunning: _isEngineBusy(_engine),
       connectionAlive: connectionAlive,
     )) {
       // 已经有任务在跑：它终局时会自己接上续跑，这里不抢
@@ -2527,7 +2539,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
     scheduleMicrotask(() {
       if (_goals[hostId]?.isActive != true) return;
       if (_registry.activeScopeId != resumeScope) return;
-      if (_engine != null && _engine!.isRunning) return;
+      if (_isEngineBusy(_engine)) return;
       startTask(prompt, isGoalRound: true);
     });
     return true;
@@ -2626,7 +2638,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
       goal: decision.goal,
       finishingTaskId: taskId,
       alreadyContinuedTaskId: _continuedFromTaskId,
-      engineRunning: engine.isRunning,
+      engineRunning: _isEngineBusy(engine),
     )) {
       return;
     }
@@ -2638,7 +2650,7 @@ class AgentNotifier extends StateNotifier<AgentState> {
       // 排队期间用户可能按了暂停、切了 tab，也可能自己发了消息：都得重查
       if (_goals[hostId]?.isActive != true) return;
       if (_registry.activeScopeId != scopeId) return;
-      if (_engine != engine || engine.isRunning) return;
+      if (_engine != engine || _isEngineBusy(engine)) return;
       startTask(prompt, isGoalRound: true);
     });
   }

@@ -195,11 +195,14 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
       if (reasons.isNotEmpty && messenger != null && messenger.mounted) {
         messenger.showSnackBar(SnackBar(
           content: Text(
-            UiText.t(
-              '已写入 ${result.written} 条；${reasons.length} 条未写入：'
-              '${reasons.join('；')}',
-              'Saved ${result.written}; ${reasons.length} rejected: '
-                  '${reasons.join('; ')}',
+            UiText.form(
+              '已写入 {written} 条；{count} 条未写入：{reasonsText}',
+              'Saved {written}; {count} rejected: {reasonsText}',
+              {
+                'written': result.written,
+                'count': reasons.length,
+                'reasonsText': UiText.zh ? reasons.join('；') : reasons.join('; '),
+              },
             ),
           ),
         ));
@@ -288,8 +291,7 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
                         height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(UiText.t(
-                        '写入所选（$_selectedCount）', 'Save selected ($_selectedCount)')),
+                    : Text(UiText.form('写入所选（{selectedCount}）', 'Save selected ({selectedCount})', {'selectedCount': _selectedCount})),
               ),
             ],
           ),
@@ -360,8 +362,7 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
           ),
           const SizedBox(width: 2),
           _denseButton(
-            tooltip: UiText.t(
-                '写入所选（${candidates.length}）', 'Save selected (${candidates.length})'),
+            tooltip: UiText.form('写入所选（{length}）', 'Save selected ({length})', {'length': candidates.length}),
             color: tc.brand,
             icon: Icons.check,
             busy: _submitting,
@@ -420,11 +421,7 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
         ),
         Expanded(
           child: Text(
-            UiText.t(
-              '共享到分组「$group」（组内所有主机可见；默认只记住这台主机）',
-              'Share to group "$group" (visible to every host in the group; '
-                  'off = this host only)',
-            ),
+            UiText.form('共享到分组「{group}」（组内所有主机可见；默认只记住这台主机）', 'Share to group "{group}" (visible to every host in the group; off = this host only)', {'group': group}),
             style: TextStyle(color: tc.textSub, fontSize: fSmall, height: 1.35),
           ),
         ),

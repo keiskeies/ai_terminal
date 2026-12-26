@@ -4750,5 +4750,1155 @@
   "ut_caa53a6b3a": "التحقق من وجود أخطاء نحوية في إعدادات nginx",
   "ut_8478da0f87": "مزيد من المقاييس",
   "ut_c1aba1bd81": "إضافة مضيف",
-  "ut_bdb0647fa3": "تذكّر:"
+  "ut_bdb0647fa3": "تذكّر:",
+  "ut_436c253b06": "{pending} need setup",
+  "@ut_436c253b06": {
+    "placeholders": {
+      "pending": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_14443d10a4": "Audit records older than the retention period ({inDays} days) were exported to {lastExportPath}.",
+  "@ut_14443d10a4": {
+    "placeholders": {
+      "inDays": {
+        "type": "Object"
+      },
+      "lastExportPath": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_057c032aef": "Last failure: {lastError}",
+  "@ut_057c032aef": {
+    "placeholders": {
+      "lastError": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_df2a1f4bb9": "{reverted} step(s) reverted",
+  "@ut_df2a1f4bb9": {
+    "placeholders": {
+      "reverted": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_37be4f1b4b": "{skippedIrreversible} irreversible step(s) skipped",
+  "@ut_37be4f1b4b": {
+    "placeholders": {
+      "skippedIrreversible": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_8c223cfe78": "{skippedUserModified} step(s) edited by you; left untouched",
+  "@ut_8c223cfe78": {
+    "placeholders": {
+      "skippedUserModified": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b67eded604": "{skippedAlreadyRolledBack} already rolled back",
+  "@ut_b67eded604": {
+    "placeholders": {
+      "skippedAlreadyRolledBack": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7bec2c6a86": "{unverified} step(s) rolled back without verifying current state",
+  "@ut_7bec2c6a86": {
+    "placeholders": {
+      "unverified": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_455c9fad7f": "{remaining} step(s) not processed",
+  "@ut_455c9fad7f": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0b79dda68d": "…{length} steps in total",
+  "@ut_0b79dda68d": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_e8fff0e6e1": "Records older than {days} days were exported to {path}",
+  "@ut_e8fff0e6e1": {
+    "placeholders": {
+      "days": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_2db2dc2d2e": "{length} host(s)",
+  "@ut_2db2dc2d2e": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ecb213be11": "{v1} records in total",
+  "@ut_ecb213be11": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a52e8cea9b": "Last change {v1}",
+  "@ut_a52e8cea9b": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0464da8f80": "Rollback failed {rollbackFailed}",
+  "@ut_0464da8f80": {
+    "placeholders": {
+      "rollbackFailed": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_156f251f93": "Rollbackable {rollbackable}",
+  "@ut_156f251f93": {
+    "placeholders": {
+      "rollbackable": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ad38e892e9": "{v1} total",
+  "@ut_ad38e892e9": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f793cf94df": "Host{sep}{hostName}",
+  "@ut_f793cf94df": {
+    "placeholders": {
+      "sep": {
+        "type": "Object"
+      },
+      "hostName": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0b2432c174": "Showing {length} of {v2}",
+  "@ut_0b2432c174": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      },
+      "v2": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_1a6fa9f148": "Reason: {reason}",
+  "@ut_1a6fa9f148": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d66db73e0b": "Snapshot manually first: {manualHint}",
+  "@ut_d66db73e0b": {
+    "placeholders": {
+      "manualHint": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f2e7227703": "Exit code {exitCode}",
+  "@ut_f2e7227703": {
+    "placeholders": {
+      "exitCode": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f5dca0ca76": "Duration {v1}",
+  "@ut_f5dca0ca76": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7e7f547bbb": "Roll back this task ({length})",
+  "@ut_7e7f547bbb": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_1164e7921e": "Last rollback failure: {rollbackError}",
+  "@ut_1164e7921e": {
+    "placeholders": {
+      "rollbackError": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7e24652212": "Change history · {hostId}",
+  "@ut_7e24652212": {
+    "placeholders": {
+      "hostId": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_fedea5dff2": "Delete \"{title}\"? The AI will stop following this rule.",
+  "@ut_fedea5dff2": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_e826b9c4a9": "Refresh failed: {e}",
+  "@ut_e826b9c4a9": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3506538210": "Failed to read logs: {e}",
+  "@ut_3506538210": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f934886ee4": "This terminates {id} (pid={v2}) and its children. Partial results are not rolled back. Continue?",
+  "@ut_f934886ee4": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      },
+      "v2": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0bc9f6f28f": "Cancel failed: {e}",
+  "@ut_0bc9f6f28f": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f34252abf7": "Delete the schedule and run history for \"{v1}\"?",
+  "@ut_f34252abf7": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f6fe90082c": "Run failed: {e}",
+  "@ut_f6fe90082c": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a8a15afdd0": "Single-write content too large ({length} bytes > {maxChunkSize} bytes). Write in chunks: first mode=write with the leading 8KB, then mode=append for the rest. Tip: split the content into blocks < 8KB locally, base64-encode each block, then call this tool per block.",
+  "@ut_a8a15afdd0": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      },
+      "maxChunkSize": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6abff9600d": "Original file too large ({fileSize} bytes > {maxBackupSize} bytes), cannot back up automatically. Back it up manually first (e.g. cp {path} {path2}.manual.bak), then call this tool with backup: false.",
+  "@ut_6abff9600d": {
+    "placeholders": {
+      "fileSize": {
+        "type": "Object"
+      },
+      "maxBackupSize": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "path2": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_efb0437f8a": "file_patch write failed: {e}\nAutomatically rolled back: the original file was restored from backup {backupPath}.",
+  "@ut_efb0437f8a": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      },
+      "backupPath": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0d98f684d0": "Command cannot be executed reliably: {syntaxReason}",
+  "@ut_0d98f684d0": {
+    "placeholders": {
+      "syntaxReason": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_eaba8d188a": "MCP server \"{serverName}\" is not connected",
+  "@ut_eaba8d188a": {
+    "placeholders": {
+      "serverName": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_991093faeb": "The tool declares \"{name}\" but the command it runs is \"{name2}\": {note}",
+  "@ut_991093faeb": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "name2": {
+        "type": "Object"
+      },
+      "note": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_82d80dfa20": " and {length} in total",
+  "@ut_82d80dfa20": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_196ba15c03": "Runs on {length} hosts: {head}{tail}",
+  "@ut_196ba15c03": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      },
+      "head": {
+        "type": "Object"
+      },
+      "tail": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_decc8a3418": "Explain the following terminal output. Point out the key information, risks, and recommended next steps:\n```\n{v1}\n```",
+  "@ut_decc8a3418": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_4e659972b5": "What does this terminal error mean? Give the cause, impact, and fix steps:\n```\n{v1}\n```",
+  "@ut_4e659972b5": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0db074348d": "Below is one command with its full output (inside the ```` fence; the first line is usually the command). First state what the command does, then say whether it succeeded; if it failed, give the cause and the fix:\n````\n{v1}\n````",
+  "@ut_0db074348d": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_fc9c3260e5": "Snapshot manually first: {manualHint}",
+  "@ut_fc9c3260e5": {
+    "placeholders": {
+      "manualHint": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_2048ce2045": "Base URL replaced by the preset. Previous: {previousBaseUrl}",
+  "@ut_2048ce2045": {
+    "placeholders": {
+      "previousBaseUrl": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a9c09b845b": "{label} failed: {e}",
+  "@ut_a9c09b845b": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c2d945510f": "Version history · {memKey}",
+  "@ut_c2d945510f": {
+    "placeholders": {
+      "memKey": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cbe74aa294": "Record a shortcut for \"{v1}\"",
+  "@ut_cbe74aa294": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_e04db2a603": "Save selected ({selectedCount})",
+  "@ut_e04db2a603": {
+    "placeholders": {
+      "selectedCount": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d837653d17": "Save selected ({length})",
+  "@ut_d837653d17": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_53d970aa32": "Share to group \"{group}\" (visible to every host in the group; off = this host only)",
+  "@ut_53d970aa32": {
+    "placeholders": {
+      "group": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_bf6cefbd5e": "Passed {passedCount} · Failed {failed} · Unsupported {unsupported}",
+  "@ut_bf6cefbd5e": {
+    "placeholders": {
+      "passedCount": {
+        "type": "Object"
+      },
+      "failed": {
+        "type": "Object"
+      },
+      "unsupported": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_db5c91add3": "{checkpointEntryCount} pre-change states captured; roll back all in reverse order",
+  "@ut_db5c91add3": {
+    "placeholders": {
+      "checkpointEntryCount": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_aa1bb9c28a": "Saved workflow \"{name}\"",
+  "@ut_aa1bb9c28a": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d571652c5d": "Last crash: {v1}",
+  "@ut_d571652c5d": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_4587f8580b": "Version {v1} available — tap to open",
+  "@ut_4587f8580b": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_39837a349f": "Delete \"{name}\"? This cannot be undone.",
+  "@ut_39837a349f": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c6c0bfc3b7": "Imported: {added} added, {revoked} revoked, {skipped} skipped",
+  "@ut_c6c0bfc3b7": {
+    "placeholders": {
+      "added": {
+        "type": "Object"
+      },
+      "revoked": {
+        "type": "Object"
+      },
+      "skipped": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_35ccd74646": "Generated; {length} skipped",
+  "@ut_35ccd74646": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f773d2b491": "Line {line}",
+  "@ut_f773d2b491": {
+    "placeholders": {
+      "line": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a249d72984": "{verb} {path} ({length} bytes)...",
+  "@ut_a249d72984": {
+    "placeholders": {
+      "verb": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b891d1a7d0": "{verb}: {path} ({length} bytes)",
+  "@ut_b891d1a7d0": {
+    "placeholders": {
+      "verb": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a9e00840a5": "{verb} ({method}): {path} ({bytes} bytes)",
+  "@ut_a9e00840a5": {
+    "placeholders": {
+      "verb": {
+        "type": "Object"
+      },
+      "method": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "bytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6c33ee532e": "هل تريد استبدال نماذج {length} الحالية بالنموذج الافتراضي \"{name}\"؟",
+  "@ut_6c33ee532e": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_61f963efbf": "{n} hosts · {ok} succeeded{failedPart}{notRunPart}",
+  "@ut_61f963efbf": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      },
+      "ok": {
+        "type": "Object"
+      },
+      "failedPart": {
+        "type": "Object"
+      },
+      "notRunPart": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3db5e7039d": "The agent needs to {modeLabel} files in this local folder and its subfolders:\n{path}\n\nReason: {reason}\n\n{createHint}This grant applies only to the current task and expires shortly. Pausing, cancelling, or completing the task revokes it immediately. It is not added to the persistent allowlist.",
+  "@ut_3db5e7039d": {
+    "placeholders": {
+      "modeLabel": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "reason": {
+        "type": "Object"
+      },
+      "createHint": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3f3ecaeb1b": "Saved {written}; {count} rejected: {reasonsText}",
+  "@ut_3f3ecaeb1b": {
+    "placeholders": {
+      "written": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      },
+      "reasonsText": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d65709c34e": "{direction} · {connections} connections",
+  "@ut_d65709c34e": {
+    "placeholders": {
+      "direction": {
+        "type": "Object"
+      },
+      "connections": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f7d0e8a417": "Drop upload complete: {uploaded} item(s){failedSuffix}",
+  "@ut_f7d0e8a417": {
+    "placeholders": {
+      "uploaded": {
+        "type": "Object"
+      },
+      "failedSuffix": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c843eb7b96": "Host {host} is not connected; rollback cannot run",
+  "@ut_c843eb7b96": {
+    "placeholders": {
+      "host": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_2048d31d3d": "Rolling back {count} items in reverse order; stops on first failure:",
+  "@ut_2048d31d3d": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_8ccc2918dd": "… and {count} more",
+  "@ut_8ccc2918dd": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6a6dd78c85": "Succeeded {ok} · Failed {failed} · Skipped {skipped}",
+  "@ut_6a6dd78c85": {
+    "placeholders": {
+      "ok": {
+        "type": "Object"
+      },
+      "failed": {
+        "type": "Object"
+      },
+      "skipped": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3bcc1ca52d": "\"{query}\" matched several models: {names}\nUse the full name",
+  "@ut_3bcc1ca52d": {
+    "placeholders": {
+      "query": {
+        "type": "Object"
+      },
+      "names": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_47d5bc722b": "⌨️ Command awaiting input: {prompt}",
+  "@ut_47d5bc722b": {
+    "placeholders": {
+      "prompt": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_5cbac56b56": "⌨️ Input sent: {answer}",
+  "@ut_5cbac56b56": {
+    "placeholders": {
+      "answer": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0da2259107": "⚠️ Plan still has {left} unfinished item(s); asking to review each one before finishing ({retry}/{maxRetry})",
+  "@ut_0da2259107": {
+    "placeholders": {
+      "left": {
+        "type": "Object"
+      },
+      "retry": {
+        "type": "Object"
+      },
+      "maxRetry": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_412dc82ab0": "⛔ Reached the per-task hard limit ({steps} steps). This is not your configured value — the engine always keeps an absolute ceiling so a runaway loop cannot burn quota unattended. Split the task if it genuinely needs more steps.",
+  "@ut_412dc82ab0": {
+    "placeholders": {
+      "steps": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_63dd5428cf": "{skipped} additional commands exceeded the per-turn limit ({max}) and were skipped. Submit them in smaller batches.",
+  "@ut_63dd5428cf": {
+    "placeholders": {
+      "skipped": {
+        "type": "Object"
+      },
+      "max": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ae4f62d9f9": "⛔ Change dry-run failed; command was not run.\nValidator: {command}\n{output}",
+  "@ut_ae4f62d9f9": {
+    "placeholders": {
+      "command": {
+        "type": "Object"
+      },
+      "output": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d506ecf308": "{icon} {level} needs confirmation ({mode} mode): `{command}`\nRisk: {reason}",
+  "@ut_d506ecf308": {
+    "placeholders": {
+      "icon": {
+        "type": "Object"
+      },
+      "level": {
+        "type": "Object"
+      },
+      "mode": {
+        "type": "Object"
+      },
+      "command": {
+        "type": "Object"
+      },
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b1d6887433": "⛔ Change dry-run failed; tool {tool} was not run.\nValidator: {command}\n{output}",
+  "@ut_b1d6887433": {
+    "placeholders": {
+      "tool": {
+        "type": "Object"
+      },
+      "command": {
+        "type": "Object"
+      },
+      "output": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6e20b308a8": "Background job still running: {id}",
+  "@ut_6e20b308a8": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7eb9e01fb4": "⚠️ Context pressure: {parts}. Original text remains in the session log.",
+  "@ut_7eb9e01fb4": {
+    "placeholders": {
+      "parts": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_fd2f17885a": "Delete \"{name}\" and its {count} models?",
+  "@ut_fd2f17885a": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f033e22656": "Delete \"{name}\"? Its headers/env/token on this machine are removed too.",
+  "@ut_f033e22656": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ff09672119": "Delete \"{title}\"? The AI stops following it.",
+  "@ut_ff09672119": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d608b1fecd": "Group · {group}",
+  "@ut_d608b1fecd": {
+    "placeholders": {
+      "group": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_db23df2118": "Host · {host}",
+  "@ut_db23df2118": {
+    "placeholders": {
+      "host": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b2dbbd38a8": "{name} instance",
+  "@ut_b2dbbd38a8": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_36e9331e07": "{total} results · {ok} ok · {failed} failed",
+  "@ut_36e9331e07": {
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      },
+      "ok": {
+        "type": "Object"
+      },
+      "failed": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_28a75fe7d1": "No setting matches \"{query}\"",
+  "@ut_28a75fe7d1": {
+    "placeholders": {
+      "query": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_4432102edf": "Delete \"{name}\"? The headers/env/token saved on this machine will also be removed.",
+  "@ut_4432102edf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c5b8671cb3": "Delete failed: {error}",
+  "@ut_c5b8671cb3": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cefb538b0e": "This clears all local data (hosts, conversations, audit logs, credentials, workflows, etc.). This cannot be undone.",
+  "@ut_cefb538b0e": {
+    "placeholders": {}
+  },
+  "ut_fa2fd3a5fa": "Plain HTTP is only allowed for loopback MCP servers (localhost / 127.0.0.1 / ::1). Use HTTPS for all other hosts.",
+  "@ut_fa2fd3a5fa": {
+    "placeholders": {}
+  },
+  "ut_5885ce9f3a": "Static pre-flight checks: unclosed quotes/parens/heredoc, interactive commands (top / tail -f), and pipelines or background jobs with unreliable exit codes. Blocked commands never reach the terminal; the AI is asked to rewrite them. Turn off if a valid command is falsely flagged.",
+  "@ut_5885ce9f3a": {
+    "placeholders": {}
+  },
+  "ut_2e34a63980": "Changes are undone in reverse order (last step first). Files you edited afterwards are skipped, irreversible steps are skipped and listed — we never pretend everything was rolled back.",
+  "@ut_2e34a63980": {
+    "placeholders": {}
+  },
+  "ut_f160cc71ce": "Host deleted, but credentials or some data could not be cleared. Check the log and clean up manually.",
+  "@ut_f160cc71ce": {
+    "placeholders": {}
+  },
+  "ut_f044c1cc35": "Connect to this host before refreshing its profile",
+  "@ut_f044c1cc35": {
+    "placeholders": {}
+  },
+  "ut_699bdc93a0": "Ask the agent to call host_profile after connecting, or connect the host and refresh here.",
+  "@ut_699bdc93a0": {
+    "placeholders": {}
+  },
+  "ut_eebe8e88c7": "Record the conventions of your environment, e.g. \"always use the internal mirror\", \"edit nginx via conf.d only, never the main config\".\nThe AI follows them when running commands.",
+  "@ut_eebe8e88c7": {
+    "placeholders": {}
+  },
+  "ut_40fcfc0212": "Ask the agent to use job_start for long tasks (backup/build). Jobs run independently and show their exit code here.",
+  "@ut_40fcfc0212": {
+    "placeholders": {}
+  },
+  "ut_80fdc6c8f4": "MCP tools are exposed to the Agent through Function Calling. Only readOnly tools are enabled by default; destructive tools require your confirmation, and non-readonly tools are blocked in read-only mode. stdio is desktop-only.",
+  "@ut_80fdc6c8f4": {
+    "placeholders": {}
+  },
+  "ut_bc5f0e9d68": "Enable MCP (master switch). Turning it off disconnects every server and hides MCP tools from the Agent; per-server settings are kept and connections are restored when you turn it back on.",
+  "@ut_bc5f0e9d68": {
+    "placeholders": {}
+  },
+  "ut_b0923cf0b5": "Add a remote Streamable HTTP / legacy SSE server, or a local stdio server. Tools / resources / prompts are discovered automatically after connecting.",
+  "@ut_b0923cf0b5": {
+    "placeholders": {}
+  },
+  "ut_a92dc12a0e": "Node.js must be installed locally. On Windows, npx/pnpm/yarn/uvx automatically resolve .cmd shims.\nfilesystem: npx -y @modelcontextprotocol/server-filesystem <allowed folder>; pass multiple folders as separate arguments.\ncontext7: npx -y @upstash/context7-mcp; works without a key, set CONTEXT7_API_KEY for a higher quota.\nThe first npx run downloads the package, so it may be slow.",
+  "@ut_a92dc12a0e": {
+    "placeholders": {}
+  },
+  "ut_73c2f5a2a1": "When enabled, tools the server reports as read-only become usable in read-only mode, and tools it reports as non-destructive run without per-call confirmation. These annotations are declared by the server itself and cannot be verified locally — enabling means you trust its provider. Tools it reports as destructive are still confirmed.",
+  "@ut_73c2f5a2a1": {
+    "placeholders": {}
+  },
+  "ut_207ecd439b": "MCP servers can return tool descriptions and external content, so prompt injection is a risk. Start with the read-only policy to confirm behavior. Headers/env/secret are stored in the local encrypted credential store; this editor shows their current values.",
+  "@ut_207ecd439b": {
+    "placeholders": {}
+  },
+  "ut_9a354b35cb": "Schedules run while the app is open (desktop first). Keep it running for unattended jobs. Read-only commands run automatically; write commands wait for approval by default.",
+  "@ut_9a354b35cb": {
+    "placeholders": {}
+  },
+  "ut_f448480d87": "⚠ Full auto: write commands run without approval. Only use for runbooks you fully trust.",
+  "@ut_f448480d87": {
+    "placeholders": {}
+  },
+  "ut_f43835800f": "Auto-cancelled if not confirmed within 10 minutes (that is not a rejection); you can start it again afterwards.",
+  "@ut_f43835800f": {
+    "placeholders": {}
+  },
+  "ut_d0fa1f4438": "⌨️ Input cancelled or timed out; command will be interrupted",
+  "@ut_d0fa1f4438": {
+    "placeholders": {}
+  },
+  "ut_216917ca20": "The command changed during streaming. Further execution was stopped to avoid unintended or duplicate commands. Trust the earlier execution result.",
+  "@ut_216917ca20": {
+    "placeholders": {}
+  },
+  "ut_420ac24b4c": "content is empty. For text, write it on one line using \\n for newlines, or use a heredoc: content: <<EOF then the body then a lone EOF line; for byte-exact content use content_b64. Write aborted, file unchanged.",
+  "@ut_420ac24b4c": {
+    "placeholders": {}
+  },
+  "ut_d17e50ef2b": "Ask the AI to \"add host xx\"; it drafts a connection for you to complete with credentials and save.",
+  "@ut_d17e50ef2b": {
+    "placeholders": {}
+  },
+  "ut_1c7672796c": "After a deploy or troubleshooting task the AI will propose facts; you can also ask it to record with memory_remember.",
+  "@ut_1c7672796c": {
+    "placeholders": {}
+  },
+  "ut_3d4ee2a063": "Keys the shell itself uses (Ctrl+A/C/D/H) are deliberately not rebindable — taking them would only cost you shell bindings.",
+  "@ut_3d4ee2a063": {
+    "placeholders": {}
+  },
+  "ut_d0a9d45da3": "Sensitive paths (~/.ssh, .env, keys) remain blocked. Execute access is not an OS sandbox; commands may still reach outside this folder. Allow only trusted commands.",
+  "@ut_d0a9d45da3": {
+    "placeholders": {}
+  },
+  "ut_51ec461351": "Node.js is required. filesystem takes allowed folders (multiple allowed); context7 works without a key.",
+  "@ut_51ec461351": {
+    "placeholders": {}
+  },
+  "ut_eb270b6df2": "Tool descriptions from MCP servers are external content. Start read-only; headers/env live in the local encrypted credential store.",
+  "@ut_eb270b6df2": {
+    "placeholders": {}
+  },
+  "ut_b3890d6dc8": "From this task’s successful actions; suggested as long-term host memory.",
+  "@ut_b3890d6dc8": {
+    "placeholders": {}
+  },
+  "ut_c32414feb9": "The content contains commands that disable a firewall or open up permissions. Saving does not run it, but later manual or scheduled runs will execute it as written.\n\nSave anyway?",
+  "@ut_c32414feb9": {
+    "placeholders": {}
+  },
+  "ut_2e65bd6460": "After a reusable deploy or inspection, the AI will propose a workflow template.",
+  "@ut_2e65bd6460": {
+    "placeholders": {}
+  },
+  "ut_8dd15d9f51": "Removes hosts and passwords, AI model config, chats, snippets and all settings. This cannot be undone.",
+  "@ut_8dd15d9f51": {
+    "placeholders": {}
+  },
+  "ut_b43d3967a2": "Public instances (including searx.be) usually disable format=json and only return HTML, so host your own: docker run -d -p 8080:8080 searxng/searxng, then enable search.formats: [html, json] in settings.yml.",
+  "@ut_b43d3967a2": {
+    "placeholders": {}
+  },
+  "ut_a8ae87c55d": "Search a group or option, e.g. terminal, model, timeout, MCP",
+  "@ut_a8ae87c55d": {
+    "placeholders": {}
+  },
+  "ut_435c1cece7": "Imports address, port, user and jump host only. Passwords and private keys must be added after import.",
+  "@ut_435c1cece7": {
+    "placeholders": {}
+  },
+  "ut_0470afce74": "The host key has changed. The server may have been reinstalled, or this connection may be impersonated. Verify the new fingerprint through an independent trusted channel.",
+  "@ut_0470afce74": {
+    "placeholders": {}
+  },
+  "ut_7e6f2fcd7b": "Verify the host before its first connection. Check this fingerprint through an independent trusted channel; trusting only what this connection shows cannot prevent a man-in-the-middle attack.",
+  "@ut_7e6f2fcd7b": {
+    "placeholders": {}
+  },
+  "ut_7718c9b3f6": "Cancellation or timeout rejects the connection. Revoked keys cannot be reauthorized here.",
+  "@ut_7718c9b3f6": {
+    "placeholders": {}
+  },
+  "ut_9c81e20cef": "This address and key type will be rejected and cannot be reauthorized through the confirmation dialog.",
+  "@ut_9c81e20cef": {
+    "placeholders": {}
+  },
+  "ut_6fd55baff9": "Only explicitly pasted content is imported; .ssh is never read automatically. Conflicts are not overwritten.",
+  "@ut_6fd55baff9": {
+    "placeholders": {}
+  },
+  "ut_a6faeff3b8": "[\n  {lb}\n    \"name\": \"Disk Inspection\",\n    \"icon\": \"🩺\",\n    \"type\": \"agent\",\n    \"category\": \"inspection\",\n    \"description\": \"Check disk usage on {lb}{lb}host{rb}{rb}\",\n    \"content\": \"Check disk usage on {lb}{lb}host{rb}{rb} and suggest improvements\"\n  {rb}\n]",
+  "@ut_a6faeff3b8": {
+    "placeholders": {
+      "lb": {
+        "type": "Object"
+      },
+      "lb2": {
+        "type": "Object"
+      },
+      "lb3": {
+        "type": "Object"
+      },
+      "rb": {
+        "type": "Object"
+      },
+      "rb2": {
+        "type": "Object"
+      },
+      "lb4": {
+        "type": "Object"
+      },
+      "lb5": {
+        "type": "Object"
+      },
+      "rb3": {
+        "type": "Object"
+      },
+      "rb4": {
+        "type": "Object"
+      },
+      "rb5": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_bec622d9ba": "Invalid argument format: pass MCP tool arguments as a single-line JSON object, e.g. `json: {lb}\"query\":\"flutter\"{rb}`",
+  "@ut_bec622d9ba": {
+    "placeholders": {
+      "lb": {
+        "type": "Object"
+      },
+      "rb": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_72253d406b": "Use {lb}{lb}host{rb}{rb}, {lb}{lb}user{rb}{rb}…",
+  "@ut_72253d406b": {
+    "placeholders": {
+      "lb": {
+        "type": "Object"
+      },
+      "lb2": {
+        "type": "Object"
+      },
+      "rb": {
+        "type": "Object"
+      },
+      "rb2": {
+        "type": "Object"
+      },
+      "lb3": {
+        "type": "Object"
+      },
+      "lb4": {
+        "type": "Object"
+      },
+      "rb3": {
+        "type": "Object"
+      },
+      "rb4": {
+        "type": "Object"
+      }
+    }
+  }
 }

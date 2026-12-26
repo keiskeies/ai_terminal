@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/daos.dart';
+import '../services/host_deletion_service.dart';
 import '../core/credentials_store.dart';
 import '../models/host_config.dart';
 import '../models/ai_model_config.dart';
 import '../models/ai_endpoint.dart';
 import '../services/ai_model_selection_service.dart';
-import '../services/agent_logger.dart';
 import '../models/command_snippet.dart';
 import '../models/chat_session.dart';
 
@@ -41,22 +41,15 @@ class HostsNotifier extends StateNotifier<AsyncValue<List<HostConfig>>> {
     await loadHosts();
   }
 
-  /// 删除主机并级联清理其记忆。
+  /// 删除主机并级联清理其凭据、记忆、会话、台账等全部归属数据。
   ///
-  /// 返回 false 表示主机已删除、但记忆清理失败（孤儿记忆需要手动清）。
-  /// 记忆失败不阻断删主机（主机已删，回滚更糟），但必须让调用方知道 ——
-  /// 只 debugPrint 等于告诉用户"记忆已随主机清理"而实际没清（R8）。
+  /// 数据库级联在事务里完成；返回 false 表示库已清完，但凭据清理失败
+  /// （需要在 UI 提示用户手动清理）。数据库事务失败会直接抛出，由调用方
+  /// 显示「删除失败」，不会假报成功（R8）。
   Future<bool> deleteHost(String id) async {
-    await HostsDao.delete(id);
-    var memoryCleaned = true;
-    try {
-      await HostMemoriesDao.deleteByHost(id);
-    } catch (e) {
-      agentLogger.warn('Hosts', '删除主机 $id 的记忆失败，需手动清理: $e');
-      memoryCleaned = false;
-    }
+    final result = await HostDeletionService.deleteHost(id);
     await loadHosts();
-    return memoryCleaned;
+    return !result.hasWarnings;
   }
 
   Map<String, List<HostConfig>> getHostsByGroup() {

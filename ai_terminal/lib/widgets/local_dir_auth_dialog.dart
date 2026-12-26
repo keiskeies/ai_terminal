@@ -46,18 +46,17 @@ Future<bool> showLocalDirAuthDialog(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            UiText.t(
-              'Agent 需要$modeLabel以下本机目录及其子目录：\n$path\n\n'
-                  '原因：$reason\n\n'
-                  '${willCreate ? '该目录不存在，允许后将创建。\n' : ''}'
-                  '授权仅对当前任务生效，并会在短时间后过期；'
-                  '任务暂停、取消或完成时立即撤销，不写入长期白名单。',
-              'The agent needs to $modeLabel files in this local folder and its subfolders:\n$path\n\n'
-                  'Reason: $reason\n\n'
-                  '${willCreate ? 'The folder does not exist and will be created.\n' : ''}'
-                  'This grant applies only to the current task and expires shortly. '
-                  'Pausing, cancelling, or completing the task revokes it immediately. '
-                  'It is not added to the persistent allowlist.',
+            UiText.form(
+              'Agent 需要{modeLabel}以下本机目录及其子目录：\n{path}\n\n原因：{reason}\n\n{createHint}授权仅对当前任务生效，并会在短时间后过期；任务暂停、取消或完成时立即撤销，不写入长期白名单。',
+              'The agent needs to {modeLabel} files in this local folder and its subfolders:\n{path}\n\nReason: {reason}\n\n{createHint}This grant applies only to the current task and expires shortly. Pausing, cancelling, or completing the task revokes it immediately. It is not added to the persistent allowlist.',
+              {
+                'modeLabel': modeLabel,
+                'path': path,
+                'reason': reason,
+                'createHint': willCreate
+                    ? (UiText.zh ? '该目录不存在，允许后将创建。\n' : 'The folder does not exist and will be created.\n')
+                    : '',
+              },
             ),
             style: TextStyle(color: tc.textSub, fontSize: fSmall, height: 1.5),
           ),

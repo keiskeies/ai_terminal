@@ -3903,8 +3903,22 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed: () {
+                // WP5：「主机不存在」的「返回」就是返回上一页（服务器列表），
+                // 不能退回本地终端——那会在用户以为还连着原来那台主机时
+                // 悄悄开出一台本机终端，命令可能跑错机器。
+                // 有可弹的路由就 pop；深链直接打开（无上一页）时回服务器列表；
+                // 两者都没有（裸 Navigator 测试环境）才只清掉提示。
+                final nav = Navigator.of(context);
+                if (nav.canPop()) {
+                  nav.maybePop();
+                  return;
+                }
+                final router = GoRouter.maybeOf(context);
+                if (router != null) {
+                  router.go('/hosts');
+                  return;
+                }
                 setState(() => _placeholderError = null);
-                _connectLocalTerminal();
               },
               style: OutlinedButton.styleFrom(
                 foregroundColor: tc.textSub,
@@ -4046,7 +4060,14 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
           // 胶囊），切换方位/收起按钮也只给桌面端，手机上这 38dp 纯粹是装饰。
           if (!_isMobile) _buildAiPanelHead(),
           // 等待确认的常驻条（§8.2/E-1）
-          if (agentState.isWaitingConfirm)
+          //
+          // WP5：手机竖屏下批准条已经钉在底栏（同一命令 + 取消/确认），再加上
+          // 运行条的暂停/停止和 40dp 按钮后，顶部这条同义横幅会让 AI 面板
+          // 溢出 53px（360×780 实测），聊天视口被挤到 100px 以下。底部批准条
+          // 在场时（_pendingConfirmForBar 非空，与 layers.approvalBar 同口径）
+          // 就不画顶部这条；桌面端与没有底部批准条的场景不变。
+          if (agentState.isWaitingConfirm &&
+              !(_isMobile && _pendingConfirmForBar(agentState, tab) != null))
             _buildConfirmWaitBar(agentState, tc),
           // 目标横幅已下移到输入框之上（见 _buildBottomBar），与参考图顺序一致：
           // 清单 → 目标 → 输入 → 底边指标。这里不再渲染，避免同屏两条目标行。
@@ -4128,10 +4149,16 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                   ),
                 ),
               ),
-              GestureDetector(
+              // WP5：改用 _clickable，Tab 可聚焦、Enter/Space 可激活；
+              // 命中区 ≥ 40dp（README.md:66）。原来只是裸 GestureDetector +
+              // 小内边距（约 22px 高），键盘走不到。
+              _clickable(
                 onTap: _scrollChatToBottomManual,
+                borderRadius: BorderRadius.circular(rXSmall),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  constraints: const BoxConstraints(minHeight: 40),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
                     color: tc.warn.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(rXSmall),
@@ -4863,8 +4890,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       }
       if (targetTab == null) {
         _showOperationMessage(
-          UiText.t('主机 ${targetHost == 'local' ? '本地' : targetHost} 未连接，无法执行回滚',
-              'Host ${targetHost == 'local' ? 'local' : targetHost} is not connected; rollback cannot run'),
+          UiText.form('主机 {host} 未连接，无法执行回滚', 'Host {host} is not connected; rollback cannot run', {'host': targetHost == 'local' ? UiText.t('本地', 'local') : targetHost}),
           isError: true,
         );
         return;
@@ -5046,8 +5072,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       }
       if (targetTab == null) {
         _showOperationMessage(
-          UiText.t('主机 $targetHost 未连接，无法执行回滚',
-              'Host $targetHost is not connected; rollback cannot run'),
+          UiText.form('主机 {host} 未连接，无法执行回滚', 'Host {host} is not connected; rollback cannot run', {'host': targetHost}),
           isError: true,
         );
         return;
@@ -5067,9 +5092,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                UiText.t(
-                    '将按变更的逆序回滚 ${entries.length} 项，任一步失败即停止：',
-                    'Rolling back ${entries.length} items in reverse order; stops on first failure:'),
+                UiText.form('将按变更的逆序回滚 {count} 项，任一步失败即停止：', 'Rolling back {count} items in reverse order; stops on first failure:', {'count': entries.length}),
                 style: TextStyle(color: tc.textMain, fontSize: fSmall),
               ),
               const SizedBox(height: 8),
@@ -5109,8 +5132,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                 ),
               if (entries.length > preview.length)
                 Text(
-                  UiText.t('… 其余 ${entries.length - preview.length} 项',
-                      '… and ${entries.length - preview.length} more'),
+                  UiText.form('… 其余 {count} 项', '… and {count} more', {'count': entries.length - preview.length}),
                   style: TextStyle(color: tc.textMuted, fontSize: fMicro),
                 ),
               const SizedBox(height: 8),
@@ -5198,10 +5220,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  UiText.t(
-                    '成功 ${report.successCount} · 失败 ${report.failureCount} · 跳过 ${report.skippedCount}',
-                    'Succeeded ${report.successCount} · Failed ${report.failureCount} · Skipped ${report.skippedCount}',
-                  ),
+                  UiText.form('成功 {ok} · 失败 {failed} · 跳过 {skipped}', 'Succeeded {ok} · Failed {failed} · Skipped {skipped}', {'ok': report.successCount, 'failed': report.failureCount, 'skipped': report.skippedCount}),
                   style: TextStyle(
                       color: report.hasFailure ? tc.warn : tc.ok,
                       fontSize: fSmall,
@@ -6479,8 +6498,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       return true;
     }
     if (candidates.length > 1) {
-      _showGoalHint(UiText.t('「$rest」匹配到多个模型：${candidates.join('、')}\n请用完整名称',
-          '"$rest" matched several models: ${candidates.join(", ")}\nUse the full name'));
+      _showGoalHint(UiText.form('「{query}」匹配到多个模型：{names}\n请用完整名称', '"{query}" matched several models: {names}\nUse the full name', {'query': rest, 'names': candidates.join(UiText.zh ? '、' : ', ')}));
       return true;
     }
     final target =
@@ -6966,8 +6984,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                   setState(() => _pendingConfirmCommand = null);
                 }
               },
+              // WP5：批准条按钮命中区 ≥ 40dp（README.md:66 手机触控目标下限）。
+              // _clickable 不扩命中区，高度只能由 child 自己给。
               child: Container(
-                height: 28,
+                height: 40,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
@@ -6992,7 +7012,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                 }
               },
               child: Container(
-                height: 28,
+                // 同上：确认执行也必须 ≥ 40dp 命中区（WP5）。
+                height: 40,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(

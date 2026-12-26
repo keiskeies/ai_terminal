@@ -52,7 +52,7 @@ ai_terminal/build/
 *.g.dart
 *.freezed.dart
 
-# Flutter gen_l10n 生成的国际化文件
+# Flutter gen_l10n 生成的国际化文件（生成物，不提交；干净 checkout 先运行 flutter gen-l10n --no-pub）
 ai_terminal/lib/l10n/app_localizations*.dart
 
 # macOS

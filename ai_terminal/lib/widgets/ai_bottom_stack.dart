@@ -117,14 +117,20 @@ BottomStackLayers resolveBottomStack({
     );
   }
 
-  // 批准条最高优先：它出现说明任务卡在「等你点头」上，其余常驻层本次让位。
-  // 只是不渲染，不丢状态：批准处理后下一帧自动回来。指标条（单行数字）保留 ——
-  // 验收要求「批准条 + 输入 + 指标条 ≤ 视口 − 100」，它不挤聊天视口。
+  // 批准条最高优先：它出现说明任务卡在「等你点头」上，计划 / 目标 / 记忆 / 重连
+  // 本次让位。只是不渲染，不丢状态：批准处理后下一帧自动回来。
+  //
+  // WP5：批准态下仍必须能暂停 / 停止（任务卡在 waitingConfirm 上还是活任务，
+  // 不能逼用户只能「确认」或「取消」）。因此运行条保留为唯一的高层名额 ——
+  // 它是暂停 / 停止动作的唯一入口。批准条本身不计高层名额（R-A），所以这里
+  // 不破坏「高层至多 2 个」；批准条 + 运行条 + 输入框 + 指标条仍然满足
+  // 「批准条 + 输入 + 指标条 ≤ 视口 − 100」的验收预算（360×780 实测见
+  // bottom_stack_budget_test.dart）。
   if (approvalPending) {
     return BottomStackLayers(
       approvalBar: true,
       reconnecting: false,
-      liveOperation: false,
+      liveOperation: liveOperation,
       plan: false,
       goal: false,
       goalDense: false,

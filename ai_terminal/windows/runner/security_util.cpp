@@ -2,32 +2,47 @@
 
 #include <windows.h>
 #include <wincrypt.h>
+#include <bcrypt.h>
 #include <shlobj.h>
 #include <string>
 #include <fstream>
 #include <filesystem>
 
 #pragma comment(lib, "Crypt32.lib")
+#pragma comment(lib, "bcrypt.lib")
 
 namespace {
 
 // 获取密钥文件路径：%APPDATA%/ai_terminal/masterkey.bin
-std::wstring GetKeyFilePath() {
+bool GetKeyFilePath(std::wstring* out, std::string* error) {
   PWSTR app_data_path = nullptr;
-  if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr,
-                                     &app_data_path))) {
-    std::wstring path(app_data_path);
-    CoTaskMemFree(app_data_path);
-    path += L"\\ai_terminal";
-    CreateDirectoryW(path.c_str(), nullptr);
-    path += L"\\masterkey.bin";
-    return path;
+  HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr,
+                                    &app_data_path);
+  if (FAILED(hr) || app_data_path == nullptr) {
+    if (error) *error = "SHGetKnownFolderPath failed: " + std::to_string(hr);
+    if (app_data_path) CoTaskMemFree(app_data_path);
+    return false;
   }
-  return L"masterkey.bin";
+  std::wstring path(app_data_path);
+  CoTaskMemFree(app_data_path);
+  path += L"\\ai_terminal";
+  if (!CreateDirectoryW(path.c_str(), nullptr)) {
+    DWORD err = GetLastError();
+    if (err != ERROR_ALREADY_EXISTS) {
+      if (error) {
+        *error = "CreateDirectoryW failed: " + std::to_string(err);
+      }
+      return false;
+    }
+  }
+  path += L"\\masterkey.bin";
+  *out = path;
+  return true;
 }
 
-// DPAPI 加密
-std::vector<uint8_t> ProtectData(const uint8_t* data, size_t len) {
+// DPAPI 加密。失败返回空并设置 error。
+std::vector<uint8_t> ProtectData(const uint8_t* data, size_t len,
+                                 std::string* error) {
   DATA_BLOB input;
   input.cbData = static_cast<DWORD>(len);
   input.pbData = const_cast<BYTE*>(data);
@@ -39,11 +54,13 @@ std::vector<uint8_t> ProtectData(const uint8_t* data, size_t len) {
     LocalFree(output.pbData);
     return result;
   }
+  if (error) *error = "CryptProtectData failed: " + std::to_string(GetLastError());
   return {};
 }
 
-// DPAPI 解密
-std::vector<uint8_t> UnprotectData(const uint8_t* data, size_t len) {
+// DPAPI 解密。失败返回空并设置 error。
+std::vector<uint8_t> UnprotectData(const uint8_t* data, size_t len,
+                                   std::string* error) {
   DATA_BLOB input;
   input.cbData = static_cast<DWORD>(len);
   input.pbData = const_cast<BYTE*>(data);
@@ -55,33 +72,35 @@ std::vector<uint8_t> UnprotectData(const uint8_t* data, size_t len) {
     LocalFree(output.pbData);
     return result;
   }
+  if (error) {
+    *error = "CryptUnprotectData failed: " + std::to_string(GetLastError());
+  }
   return {};
 }
 
-// 生成 32 字节随机密钥
-std::vector<uint8_t> GenerateRandomKey() {
-  std::vector<uint8_t> key(32);
-  HCRYPTPROV hProv = 0;
-  if (CryptAcquireContextW(&hProv, nullptr, nullptr, PROV_RSA_FULL,
-                           CRYPT_VERIFYCONTEXT)) {
-    CryptGenRandom(hProv, 32, key.data());
-    CryptReleaseContext(hProv, 0);
-  } else {
-    // 极端回退：用时间戳
-    LARGE_INTEGER counter;
-    QueryPerformanceCounter(&counter);
-    srand(static_cast<unsigned>(counter.QuadPart % UINT_MAX));
-    for (int i = 0; i < 32; i++) {
-      key[i] = static_cast<uint8_t>(rand() & 0xFF);
-    }
+// 生成 32 字节密码学随机密钥；失败返回 false。
+bool GenerateRandomKey(std::vector<uint8_t>* out, std::string* error) {
+  out->assign(32, 0);
+  NTSTATUS status = BCryptGenRandom(nullptr, out->data(),
+                                    static_cast<ULONG>(out->size()),
+                                    BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+  if (!BCRYPT_SUCCESS(status)) {
+    if (error) *error = "BCryptGenRandom failed: " + std::to_string(status);
+    out->assign(32, 0);
+    return false;
   }
-  return key;
+  return true;
 }
 
 }  // namespace
 
-std::vector<uint8_t> GetOrCreateMasterKey() {
-  auto key_path = GetKeyFilePath();
+bool GetOrCreateMasterKey(std::vector<uint8_t>* out, std::string* error) {
+  if (out == nullptr) return false;
+  out->clear();
+  if (error) error->clear();
+
+  std::wstring key_path;
+  if (!GetKeyFilePath(&key_path, error)) return false;
 
   // 1. 尝试读取已存在的密钥文件
   std::ifstream file(std::filesystem::path(key_path), std::ios::binary);
@@ -91,28 +110,66 @@ std::vector<uint8_t> GetOrCreateMasterKey() {
         std::istreambuf_iterator<char>());
     file.close();
 
-    if (!encrypted.empty()) {
-      // DPAPI 解密
-      auto decrypted = UnprotectData(encrypted.data(), encrypted.size());
-      if (decrypted.size() == 32) {
-        return decrypted;
+    if (encrypted.empty()) {
+      if (error) *error = "master key file is empty";
+      return false;
+    }
+    std::string decrypt_error;
+    auto decrypted = UnprotectData(encrypted.data(), encrypted.size(),
+                                   &decrypt_error);
+    if (decrypted.size() != 32) {
+      if (error) {
+        *error = "master key file cannot be decrypted with current user "
+                 "DPAPI: " + decrypt_error;
       }
+      return false;
     }
+    *out = std::move(decrypted);
+    return true;
   }
 
-  // 2. 生成新密钥
-  auto key = GenerateRandomKey();
+  // 2. 生成新密钥（CSPRNG；失败必须抛错，绝不回退到时间戳/rand）
+  if (!GenerateRandomKey(out, error)) return false;
 
-  // 3. DPAPI 加密后写入文件
-  auto protected_key = ProtectData(key.data(), key.size());
-  if (!protected_key.empty()) {
-    std::ofstream out(std::filesystem::path(key_path), std::ios::binary);
-    if (out) {
-      out.write(reinterpret_cast<const char*>(protected_key.data()),
-                protected_key.size());
-      out.close();
-    }
+  // 3. DPAPI 加密后原子写入文件
+  std::string protect_error;
+  auto protected_key = ProtectData(out->data(), out->size(), &protect_error);
+  if (protected_key.empty()) {
+    if (error) *error = protect_error;
+    out->assign(32, 0);
+    out->clear();
+    return false;
   }
 
-  return key;
+  std::wstring temp_path = key_path + L".tmp";
+  {
+    std::ofstream temp_file(std::filesystem::path(temp_path),
+                            std::ios::binary | std::ios::trunc);
+    if (!temp_file) {
+      if (error) *error = "cannot open temp master key file for writing";
+      out->assign(32, 0);
+      out->clear();
+      return false;
+    }
+    temp_file.write(reinterpret_cast<const char*>(protected_key.data()),
+                    protected_key.size());
+    temp_file.flush();
+    if (!temp_file.good()) {
+      if (error) *error = "failed to write temp master key file";
+      out->assign(32, 0);
+      out->clear();
+      return false;
+    }
+  }
+  if (!MoveFileExW(temp_path.c_str(), key_path.c_str(),
+                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    if (error) {
+      *error = "MoveFileExW failed: " + std::to_string(GetLastError());
+    }
+    DeleteFileW(temp_path.c_str());
+    out->assign(32, 0);
+    out->clear();
+    return false;
+  }
+  return true;
 }

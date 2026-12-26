@@ -101,7 +101,7 @@ class _HostMemoryPanelState extends State<HostMemoryPanel> {
     try {
       await op();
     } catch (e) {
-      _snack(UiText.t('$label失败：$e', '$label failed: $e'));
+      _snack(UiText.form('{label}失败：{e}', '{label} failed: {e}', {'label': label, 'e': e}));
     }
   }
 
@@ -462,8 +462,7 @@ class _HostMemoryPanelState extends State<HostMemoryPanel> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: tc.cardElevated,
-        title: Text(UiText.t('版本历史 · ${m.memKey}',
-            'Version history · ${m.memKey}')),
+        title: Text(UiText.form('版本历史 · {memKey}', 'Version history · {memKey}', {'memKey': m.memKey})),
         content: SizedBox(
           width: 560,
           child: ListView.separated(

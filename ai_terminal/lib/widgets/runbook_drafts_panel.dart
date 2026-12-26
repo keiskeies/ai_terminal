@@ -92,8 +92,7 @@ class _RunbookDraftsPanelState extends ConsumerState<RunbookDraftsPanel> {
     await _load();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(UiText.t(
-            '已保存工作流「${d.name}」', 'Saved workflow "${d.name}"'))),
+        SnackBar(content: Text(UiText.form('已保存工作流「{name}」', 'Saved workflow "{name}"', {'name': d.name}))),
       );
     }
   }

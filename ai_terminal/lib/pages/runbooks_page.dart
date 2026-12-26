@@ -1227,28 +1227,7 @@ class _RunbookImportDialogState extends State<_RunbookImportDialog> {
                 border: Border.all(color: tc.border),
               ),
               child: SelectableText(
-                UiText.t(
-                  '[\n'
-                      '  {\n'
-                      '    "name": "磁盘巡检",\n'
-                      '    "icon": "🩺",\n'
-                      '    "type": "agent",\n'
-                      '    "category": "inspection",\n'
-                      '    "description": "检查 {{host}} 磁盘使用情况",\n'
-                      '    "content": "检查 {{host}} 的磁盘使用情况并给出建议"\n'
-                      '  }\n'
-                      ']',
-                  '[\n'
-                      '  {\n'
-                      '    "name": "Disk Inspection",\n'
-                      '    "icon": "🩺",\n'
-                      '    "type": "agent",\n'
-                      '    "category": "inspection",\n'
-                      '    "description": "Check disk usage on {{host}}",\n'
-                      '    "content": "Check disk usage on {{host}} and suggest improvements"\n'
-                      '  }\n'
-                      ']',
-                ),
+                UiText.form('[\n  {lb}\n    "name": "磁盘巡检",\n    "icon": "🩺",\n    "type": "agent",\n    "category": "inspection",\n    "description": "检查 {lb}{lb}host{rb}{rb} 磁盘使用情况",\n    "content": "检查 {lb}{lb}host{rb}{rb} 的磁盘使用情况并给出建议"\n  {rb}\n]', '[\n  {lb}\n    "name": "Disk Inspection",\n    "icon": "🩺",\n    "type": "agent",\n    "category": "inspection",\n    "description": "Check disk usage on {lb}{lb}host{rb}{rb}",\n    "content": "Check disk usage on {lb}{lb}host{rb}{rb} and suggest improvements"\n  {rb}\n]', {'lb': '{', 'rb': '}'}),
                 style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontFamilyFallback: kMonoFontFallback,

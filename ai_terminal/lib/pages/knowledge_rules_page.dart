@@ -142,8 +142,7 @@ class _KnowledgeRulesPageState extends ConsumerState<KnowledgeRulesPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(UiText.t('删除规范', 'Delete rule')),
-        content: Text(UiText.t('确定删除「${rule.title}」？删除后 AI 不再遵循这条约定。',
-            'Delete "${rule.title}"? The AI will stop following this rule.')),
+        content: Text(UiText.form('确定删除「{title}」？删除后 AI 不再遵循这条约定。', 'Delete "{title}"? The AI will stop following this rule.', {'title': rule.title})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

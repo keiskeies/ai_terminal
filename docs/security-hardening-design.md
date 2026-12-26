@@ -1,8 +1,8 @@
 # AI Terminal 安全加固详细设计
 
-> 状态：设计提案，尚未实现  
+> 状态：实施中（部分落实，2026-12-26）——数据库启动 fail-closed、平台主密钥去硬编码等见 `docs/quality-hardening-plan.md` WP1；§7.3/7.4 为权威目标，其余章节仍属设计提案  
 > 审计基线：`main@a2cd8f5`  
-> 日期：2026-11-25  
+> 日期：2026-11-25（状态更新：2026-12-26）  
 > 范围：除软件签名、公证和发布制品签名外的所有安全相关问题  
 > 关联：`AGENTS.md` R1–R9、`docs/agent-permission-mode-design.md`、`docs/agent-local-exec-design.md`、`docs/mcp-client-design.md`、`docs/ssh-disconnect-resilience-design.md`
 

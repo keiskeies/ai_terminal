@@ -524,15 +524,38 @@ class ConversationsDao {
     _activeConversation = null;
   }
 
+  /// 启动时只加载「最近窗口」的会话，不再全表读整段 messages JSON。
+  ///
+  /// 窗口推导：会话行带完整消息/事件/日志 JSON（单条可达数十 KB），全表加载
+  /// 会让启动内存与 JSON 解析随历史线性增长。历史列表 UI（会议记录弹窗）没有
+  /// 分页且同步读缓存（getCachedByHost），所以窗口太大会拖慢启动、太小会让
+  /// 旧会话从列表里消失。取 200：与审计缓存最近的量级（1000）相比单行更重，
+  /// 但仍足以覆盖常见的近期使用；更旧会话可按 id 走 async getById 读库。
+  /// 另加载「每个 host 的 active 行」：getActiveSession 是同步 API，active
+  /// 恢复失败会让下一次 createSession 在 DB 留下多个 active 行。
+  static const int cacheWindow = 200;
+
   static Future<void> loadCache() async {
+    // 先等已排队写入落盘，避免重载清链后旧快照又写回（调用方通常是启动）。
+    await waitForPendingWrites();
     _cache.clear();
     _deletedConversations.clear();
     _deleteChains.clear();
     _activeIntents.clear();
     _hostWriteChains.clear();
-    final rows = await _db.query('conversations');
-    for (final r in rows) {
+    final windowRows = await _db.query(
+      'conversations',
+      orderBy: 'updatedAt DESC, id DESC',
+      limit: cacheWindow,
+    );
+    final activeRows = await _db.query(
+      'conversations',
+      where: 'isActive = 1',
+    );
+    final seen = <String>{};
+    for (final r in [...windowRows, ...activeRows]) {
       final c = _fromRow(r);
+      if (!seen.add(c.id)) continue;
       _cache[c.id] = c;
       if (c.isActive) {
         _activeIntents[c.hostId] = (id: c.id, token: Object());
@@ -1283,12 +1306,12 @@ class ChangeRecordsDao {
 
   /// 按保留期裁剪超期台账：**先导出 NDJSON，导出失败则本轮不删**。
   ///
-  /// 口径与审计日志（[AuditLogsDao.trimByRetention]）一致：单轮最多
-  /// [maxTrimPerRun] 条、从旧到新。本机还原记录（localRestoreFrom 非空）
-  /// 不参与裁剪 —— 回收站靠它反查回收区条目，删掉会让仍留在磁盘上的备份
-  /// 文件变成无主孤儿。
+  /// 口径与审计日志（[AuditLogsDao.trimByRetention]）一致：从旧到新，按
+  /// [maxTrimPerRun] 分批循环直到没有超期行。本机可还原记录
+  /// （localRestoreFrom 非空）同样参与裁剪 —— 旧实现把它们永久排除，
+  /// 超期后仍显示成可还原的入口。
   ///
-  /// 返回删掉的行数（0 = 没有超期行，或导出失败而放弃）。
+  /// 返回本轮删掉的总行数（0 = 没有超期行，或首批导出失败而放弃）。
   /// SQLite 单条语句的绑定参数上限：旧版（3.32 之前，Android 11 及更早 /
   /// 旧桌面捆绑库）默认 999，新版 32766。500 留足余量、语句也不至于过长。
   static const int _inChunkSize = 500;
@@ -1296,77 +1319,88 @@ class ChangeRecordsDao {
   static Future<int> pruneExpired({DateTime? now}) async {
     final cutoff =
         (now ?? DateTime.now()).subtract(retention).millisecondsSinceEpoch;
-    final victims = await _db.query(
-      'change_records',
-      where:
-          "timestamp < ? AND (localRestoreFrom IS NULL OR localRestoreFrom = '')",
-      whereArgs: [cutoff],
-      orderBy: 'timestamp ASC, id ASC',
-      limit: maxTrimPerRun,
-    );
-    if (victims.isEmpty) return 0;
 
-    try {
-      final dir = exportDirOverride ??
-          Directory(p.join(p.dirname(_db.path), 'change-export'));
-      if (!await dir.exists()) await dir.create(recursive: true);
-      // 先按月份、再按月内文件去重：写盘成功但删除失败时，下次启动会把这批
-      // 行再导出一次；若直接 append，同一行会在 NDJSON 里无限重复。以既有
-      // 文件里的 id 去重，保证重试幂等（不确定是否有重复的旧文件也不会
-      // 重写历史内容，只跳过已存在的 id）。
-      final byMonth = <String, List<Map<String, dynamic>>>{};
-      for (final row in victims) {
-        final ts = DateTime.fromMillisecondsSinceEpoch(
-            (row['timestamp'] as num?)?.toInt() ?? 0);
-        final month = '${ts.year.toString().padLeft(4, '0')}-'
-            '${ts.month.toString().padLeft(2, '0')}';
-        byMonth
-            .putIfAbsent('change-$month.ndjson', () => [])
-            .add(_redactedExportRow(row));
-      }
-      var wroteAny = false;
-      for (final e in byMonth.entries) {
-        final file = File(p.join(dir.path, e.key));
-        final exported = await _existingExportIds(file);
-        final pending = e.value
-            .where((r) => !exported.contains(r['id'] as String? ?? ''))
-            .toList(growable: false);
-        if (pending.isEmpty) continue;
-        final buf = StringBuffer();
-        for (final row in pending) {
-          buf.writeln(jsonEncode(row));
-        }
-        // 旧文件末行可能没有换行（手改/上次异常中断）：直接追加会把新行粘到
-        // 旧行尾部，两条 JSON 都损坏。先探测末字节，缺换行就补一个。
-        final prefix = await _needsLeadingNewline(file) ? '\n' : '';
-        await file.writeAsString('$prefix$buf',
-            mode: FileMode.append, flush: true);
-        wroteAny = true;
-      }
-      // 本轮没有实际写入（全部已在旧文件里）时不置提示/路径：否则每次重试
-      // 都会弹一个"已导出到某目录"的提示，实际没有新文件内容。
-      if (wroteAny) {
-        lastExportPath = dir.path;
-        exportNoticePending = true;
-      }
-    } catch (e) {
-      agentLogger.warn('ChangeRecord',
-          '保留期导出失败，本轮不裁剪台账(oldRows=${victims.length}): $e');
-      return 0;
-    }
-
-    final ids = victims.map((r) => r['id'] as String).toList(growable: false);
-    var deleted = 0;
-    for (var i = 0; i < ids.length; i += _inChunkSize) {
-      final end = math.min(i + _inChunkSize, ids.length);
-      final chunk = ids.sublist(i, end);
-      deleted += await _db.delete(
+    // 保留期内全量裁剪，必须覆盖本机可还原记录（localRestoreFrom 非空）：
+    // 旧实现把这类行排除在裁剪外，导致回收区条目只在磁盘周期清理时被
+    // 统一删除，台账里长期留着已失效的「可还原」入口（点击发现文件已不在）。
+    // 全量删除后这类行不再作为可还原入口的预览数据源（getLocalRestorePaths
+    // 也不再返回已裁行）；读路径按「查不到 = 无记录」处理。
+    //
+    // 曾经的 maxTrimPerRun=2000 只是「一次启动最多裁 2000」，旧行累积后
+    // 永远追不上；现在把它当**批大小**，一轮 while 循环直到没有超期行。
+    // 每批都先导出成功再删，单批中导出失败立即停止（已完成批次保留其
+    // 导出），不会删未留底的行。
+    var totalDeleted = 0;
+    while (true) {
+      final victims = await _db.query(
         'change_records',
-        where: 'id IN (${List.filled(chunk.length, '?').join(',')})',
-        whereArgs: chunk,
+        where: 'timestamp < ?',
+        whereArgs: [cutoff],
+        orderBy: 'timestamp ASC, id ASC',
+        limit: maxTrimPerRun,
       );
+      if (victims.isEmpty) break;
+
+      try {
+        final dir = exportDirOverride ??
+            Directory(p.join(p.dirname(_db.path), 'change-export'));
+        if (!await dir.exists()) await dir.create(recursive: true);
+        // 先按月份、再按月内文件去重：写盘成功但删除失败时，下次启动会把
+        // 这批行再导出一次；以既有文件里的 id 去重，保证重试幂等。
+        final byMonth = <String, List<Map<String, dynamic>>>{};
+        for (final row in victims) {
+          final ts = DateTime.fromMillisecondsSinceEpoch(
+              (row['timestamp'] as num?)?.toInt() ?? 0);
+          final month = '${ts.year.toString().padLeft(4, '0')}-'
+              '${ts.month.toString().padLeft(2, '0')}';
+          byMonth
+              .putIfAbsent('change-$month.ndjson', () => [])
+              .add(_redactedExportRow(row));
+        }
+        var wroteAny = false;
+        for (final e in byMonth.entries) {
+          final file = File(p.join(dir.path, e.key));
+          final exported = await _existingExportIds(file);
+          final pending = e.value
+              .where((r) => !exported.contains(r['id'] as String? ?? ''))
+              .toList(growable: false);
+          if (pending.isEmpty) continue;
+          final buf = StringBuffer();
+          for (final row in pending) {
+            buf.writeln(jsonEncode(row));
+          }
+          // 旧文件末行可能没有换行：直接追加会把新行粘到旧行尾部。
+          final prefix = await _needsLeadingNewline(file) ? '\n' : '';
+          await file.writeAsString('$prefix$buf',
+              mode: FileMode.append, flush: true);
+          wroteAny = true;
+        }
+        if (wroteAny) {
+          lastExportPath = dir.path;
+          exportNoticePending = true;
+        }
+      } catch (e) {
+        agentLogger.warn('ChangeRecord',
+            '保留期导出失败，本轮不裁剪台账(oldRows=${victims.length}): $e');
+        return totalDeleted;
+      }
+
+      final ids = victims.map((r) => r['id'] as String).toList(growable: false);
+      var deleted = 0;
+      for (var i = 0; i < ids.length; i += _inChunkSize) {
+        final end = math.min(i + _inChunkSize, ids.length);
+        final chunk = ids.sublist(i, end);
+        deleted += await _db.delete(
+          'change_records',
+          where: 'id IN (${List.filled(chunk.length, '?').join(',')})',
+          whereArgs: chunk,
+        );
+      }
+      totalDeleted += deleted;
+      // 安全阀：本批没有真的删掉行（并发修改/异常）时退出，避免空转。
+      if (deleted == 0) break;
     }
-    return deleted;
+    return totalDeleted;
   }
 
   /// 导出行脱敏：导出目录里的 NDJSON 是明文文件，而库内是 SQLCipher 加密
@@ -2047,51 +2081,55 @@ class AuditLogsDao {
   static Future<void> purgeLegacySecrets() async {
     if (!DbInit.isInitialized) return;
     try {
-      final marked = await DbInit.db.query(
-        'migration_meta',
-        columns: ['key'],
-        where: 'key = ?',
-        whereArgs: [_purgeMarkerKey],
-        limit: 1,
-      );
-      if (marked.isNotEmpty) return;
-
-      final rows = await DbInit.db.query(
-        'audit_logs',
-        columns: ['id', 'command', 'output'],
-        orderBy: 'timestamp DESC',
-        limit: _maxEntries,
-      );
-      if (rows.isEmpty) {
-        await _markPurged();
-        return;
-      }
-
-      final batch = DbInit.db.batch();
+      // 不能用 migration_meta 标记当跳过闸门：旧版本只扫最近 1000 行就写了
+      // 标记，标记在并不代表旧行都干净（旧实现连超期未裁的旧行都没扫）。
+      // 每次启动按主键游标扫完整张表；脱敏幂等，已干净的行不会产生 UPDATE。
+      // 批大小沿用 [_maxEntries]（1000）：旧实现一次查询的上限。
+      int? lastId;
       var changed = 0;
-
-      for (final row in rows) {
-        final command = row['command'] as String? ?? '';
-        final output = row['output'] as String?;
-        final safeCommand = SecretRedactor.redact(command);
-        // 输出侧判定要用原始命令：键名被替换后就判不出敏感命令
-        final safeOutput =
-            output == null ? null : SecretRedactor.redactOutput(command, output);
-        if (safeCommand == command && safeOutput == output) continue;
-
-        batch.update(
+      while (true) {
+        final rows = await DbInit.db.query(
           'audit_logs',
-          {'command': safeCommand, 'output': safeOutput},
-          where: 'id = ?',
-          whereArgs: [row['id']],
+          columns: ['id', 'command', 'output'],
+          where: lastId == null ? null : 'id > ?',
+          whereArgs: lastId == null ? null : [lastId],
+          orderBy: 'id ASC',
+          limit: _maxEntries,
         );
-        changed++;
+        if (rows.isEmpty) break;
+        lastId = rows.last['id'] as int;
+
+        final batch = DbInit.db.batch();
+        var batchChanged = 0;
+        for (final row in rows) {
+          final command = row['command'] as String? ?? '';
+          final output = row['output'] as String?;
+          final safeCommand = SecretRedactor.redact(command);
+          // 输出侧判定要用原始命令：键名被替换后就判不出敏感命令
+          final safeOutput = output == null
+              ? null
+              : SecretRedactor.redactOutput(command, output);
+          if (safeCommand == command && safeOutput == output) continue;
+
+          batch.update(
+            'audit_logs',
+            {'command': safeCommand, 'output': safeOutput},
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+          batchChanged++;
+        }
+        if (batchChanged > 0) {
+          await batch.commit(noResult: true);
+          changed += batchChanged;
+        }
+        if (rows.length < _maxEntries) break;
       }
 
       if (changed > 0) {
-        await batch.commit(noResult: true);
         debugPrint('[AuditLogsDao] 存量审计日志已脱敏: $changed 条');
       }
+      // 标记只作记录保留，不再是“已扫完”的依据。
       await _markPurged();
     } catch (e) {
       // 清洗失败不应阻断启动；新写入路径已安全。
@@ -2210,9 +2248,15 @@ class AuditLogsDao {
   /// 是否有尚未告知用户的导出（由审计页读取后清除）
   static bool exportNoticePending = false;
 
+  /// 测试注入导出目录（与 ChangeRecordsDao.exportDirOverride 同一模式），
+  /// 生产走 null → 数据库同级的 audit-export/。
+  static Directory? exportDirOverride;
+
   /// 导出目录：与数据库同级的 `audit-export/`
   static Future<Directory> exportDir() async {
-    final dir = Directory(p.join(p.dirname(DbInit.db.path), 'audit-export'));
+    final override = exportDirOverride;
+    final dir = override ??
+        Directory(p.join(p.dirname(DbInit.db.path), 'audit-export'));
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
@@ -2225,41 +2269,133 @@ class AuditLogsDao {
   static Map<String, String> exportBatches(List<Map<String, dynamic>> rows) {
     final byMonth = <String, StringBuffer>{};
     for (final row in rows) {
-      final ts = (row['timestamp'] ?? '').toString();
+      // 导出的 NDJSON 是明文文件，库内是 SQLCipher 加密的：序列化前必须
+      // 过 SecretRedactor（与审计写入/台账导出同一套规则），否则导出会把
+      // 命令里的密码/token 原样写到磁盘。脱敏幂等，重复导出不会叠加。
+      final safe = redactAuditExportRow(row);
+      final ts = (safe['timestamp'] ?? '').toString();
       // timestamp 在缓存里是 ISO8601（_rowToMap 已转换），取前 7 位即 YYYY-MM。
       // 必须校验形状：文件名是从数据里拼出来的，随便什么字符串都能变成
       // `audit-garbage.ndjson` / `audit-../../x.ndjson` —— 数据不该决定路径。
       final month = RegExp(r'^\d{4}-\d{2}').hasMatch(ts) ? ts.substring(0, 7) : 'unknown';
       final buf = byMonth.putIfAbsent(month, StringBuffer.new);
-      buf.writeln(jsonEncode(row));
+      buf.writeln(jsonEncode(safe));
     }
     return {
       for (final e in byMonth.entries) 'audit-${e.key}.ndjson': e.value.toString(),
     };
   }
 
-  /// 追加写入导出文件，返回落盘的文件路径
+  /// 导出 / 明文落盘前的最后一道脱敏（命令、输出、metadata 递归字符串）。
+  /// metadata 结构里也可能带参数细节，所以递归处理所有字符串值。
+  static Map<String, dynamic> redactAuditExportRow(
+      Map<String, dynamic> row) {
+    final out = Map<String, dynamic>.from(row);
+    final command = out['command'];
+    if (command is String) {
+      out['command'] = SecretRedactor.redact(command);
+    }
+    final output = out['output'];
+    if (output is String) {
+      out['output'] = SecretRedactor.redactOutput(
+          command is String ? command : '', output);
+    }
+    final metadata = out['metadata'];
+    if (metadata != null) {
+      out['metadata'] = _redactJson(metadata);
+    }
+    return out;
+  }
+
+  static dynamic _redactJson(dynamic value) {
+    if (value is String) return SecretRedactor.redact(value);
+    if (value is List) return value.map(_redactJson).toList(growable: false);
+    if (value is Map) {
+      return {
+        for (final e in value.entries)
+          e.key.toString(): _redactJson(e.value),
+      };
+    }
+    return value;
+  }
+
+  /// 追加写入导出文件，返回实际写入的文件路径。
+  ///
+  /// 幂等：先读既有 NDJSON 里的 id（旧格式行没有 id 时按原样追加，保持
+  /// 兼容），已存在的 id 不再重复写入 —— 写盘成功但删库失败时，下次启动
+  /// 重试不会把同一行再导出一遍。
   static Future<List<String>> appendExport(
       Directory dir, Map<String, String> batches) async {
     final written = <String>[];
     for (final e in batches.entries) {
       final file = File(p.join(dir.path, e.key));
-      await file.writeAsString(e.value, mode: FileMode.append, flush: true);
+      final seen = <String>{};
+      if (await file.exists()) {
+        final lines = await file.readAsLines();
+        for (final line in lines) {
+          final trimmed = line.trim();
+          if (trimmed.isEmpty) continue;
+          try {
+            final decoded = jsonDecode(trimmed);
+            if (decoded is Map && decoded['id'] != null) {
+              seen.add(decoded['id'].toString());
+            }
+          } catch (_) {
+            // 旧文件里有损坏行不应阻塞新的导出；忽略该行即可。
+          }
+        }
+      }
+      final incoming = <String>[];
+      for (final line in e.value.split('\n')) {
+        final trimmed = line.trim();
+        if (trimmed.isEmpty) continue;
+        try {
+          final decoded = jsonDecode(trimmed);
+          final id = decoded is Map ? decoded['id']?.toString() : null;
+          if (id != null && !seen.add(id)) continue;
+        } catch (_) {
+          // 非法 JSON 保持原样写出，不能静默丢数据。
+        }
+        incoming.add(trimmed);
+      }
+      if (incoming.isEmpty) continue;
+      final prefix = await _auditNeedsLeadingNewline(file) ? '\n' : '';
+      await file.writeAsString('$prefix${incoming.join('\n')}\n',
+          mode: FileMode.append, flush: true);
       written.add(file.path);
     }
     return written;
+  }
+
+  /// 既有文件非空且末字节不是换行时，追加前先补换行，避免两行粘在一起。
+  static Future<bool> _auditNeedsLeadingNewline(File file) async {
+    try {
+      if (!await file.exists()) return false;
+      final len = await file.length();
+      if (len <= 0) return false;
+      final raf = await file.open(mode: FileMode.read);
+      try {
+        await raf.setPosition(len - 1);
+        final last = await raf.read(1);
+        return last.isNotEmpty && last.first != 0x0A;
+      } finally {
+        await raf.close();
+      }
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 按保留期裁剪。**先导出，导出失败就不删**。
   ///
   /// 返回删掉的行数（0 表示没有需要裁剪的，或导出失败而放弃）。
   static Future<int> trimByRetention() async {
-    if (!DbInit.isInitialized) return 0;
+    if (!DbInit.isInitialized && databaseOverride == null) return 0;
 
     final cutoff = DateTime.now()
         .subtract(retention)
         .millisecondsSinceEpoch;
-    var victims = await DbInit.db.query(
+    var victims = await _db.query(
       'audit_logs',
       where: 'timestamp < ?',
       whereArgs: [cutoff],
@@ -2270,11 +2406,11 @@ class AuditLogsDao {
     if (victims.isEmpty) {
       // 没超期也要看磁盘保护上限
       final total = Sqflite.firstIntValue(
-              await DbInit.db.rawQuery('SELECT COUNT(*) FROM audit_logs')) ??
+              await _db.rawQuery('SELECT COUNT(*) FROM audit_logs')) ??
           0;
       final over = total - diskGuardEntries;
       if (over > 0) {
-        victims = await DbInit.db.query(
+        victims = await _db.query(
           'audit_logs',
           orderBy: 'timestamp ASC',
           limit: over > maxTrimPerRun ? maxTrimPerRun : over,
@@ -2296,7 +2432,7 @@ class AuditLogsDao {
 
     final ids = victims.map((r) => r['id']).toList();
     final placeholders = List.filled(ids.length, '?').join(',');
-    return DbInit.db.delete(
+    return _db.delete(
       'audit_logs',
       where: 'id IN ($placeholders)',
       whereArgs: ids,
@@ -2334,6 +2470,9 @@ class AuditLogsDao {
       metadata = rawMetadata;
     }
     return {
+      // 导出必须带稳定 id：appendExport 靠它跨重试去重（旧导出没有 id 的
+      // 行仍按原样保留/追加，不丢历史）。
+      'id': r['id'],
       'timestamp': DateTime.fromMillisecondsSinceEpoch(r['timestamp'] as int)
           .toIso8601String(),
       'hostId': r['hostId'],

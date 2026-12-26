@@ -138,8 +138,7 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
         previousBaseUrl != oldPreset?.baseUrl;
     if (wasCustom && preset != null && preset.baseUrl.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _snack(UiText.t('Base URL 已替换为预设地址，原为 $previousBaseUrl',
-            'Base URL replaced by the preset. Previous: $previousBaseUrl'));
+        _snack(UiText.form('Base URL 已替换为预设地址，原为 {previousBaseUrl}', 'Base URL replaced by the preset. Previous: {previousBaseUrl}', {'previousBaseUrl': previousBaseUrl}));
       });
     }
   }
@@ -466,9 +465,10 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
         ),
         if (_confirmRestore)
           InlineConfirm(
-            message: UiText.t(
-                '用「${preset?.name ?? ''}」的默认模型覆盖当前 ${_models.length} 个模型？',
-                'Replace the current ${_models.length} models with the preset list?'),
+            message: UiText.form(
+                '用「{name}」的默认模型覆盖当前 {length} 个模型？',
+                'Replace the current {length} models with the preset list?',
+                {'name': preset?.name ?? '', 'length': _models.length}),
             confirmLabel: UiText.t('覆盖', 'Replace'),
             onCancel: () => setState(() => _confirmRestore = false),
             onConfirm: _restoreDefaults,

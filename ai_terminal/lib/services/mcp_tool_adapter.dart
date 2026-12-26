@@ -162,12 +162,7 @@ class McpToolAdapter extends AgentTool {
     final arguments = _readArguments(args);
     if (arguments == null) {
       return ToolResult.failure(
-        UiText.t(
-          '参数格式错误：请把 MCP 工具参数写成单行 JSON，例如 '
-              '`json: {"query":"flutter"}`',
-          'Invalid argument format: pass MCP tool arguments as a single-line JSON object, e.g. '
-              '`json: {"query":"flutter"}`',
-        ),
+        UiText.form('参数格式错误：请把 MCP 工具参数写成单行 JSON，例如 `json: {lb}"query":"flutter"{rb}`', 'Invalid argument format: pass MCP tool arguments as a single-line JSON object, e.g. `json: {lb}"query":"flutter"{rb}`', {'lb': '{', 'rb': '}'}),
       );
     }
     onProgress?.call(L10n.str.ut_3901620d02(serverName, descriptor.name));
@@ -361,8 +356,7 @@ class McpSideToolAdapter extends AgentTool {
   }) async {
     final runtime = caller.mcpRuntime(serverId);
     if (runtime == null || !runtime.isConnected) {
-      return ToolResult.failure(UiText.t('MCP 服务器「$serverName」未连接',
-          'MCP server "$serverName" is not connected'));
+      return ToolResult.failure(UiText.form('MCP 服务器「{serverName}」未连接', 'MCP server "{serverName}" is not connected', {'serverName': serverName}));
     }
     try {
       switch (sideKind) {

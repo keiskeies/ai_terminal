@@ -243,8 +243,7 @@ class _RecordShortcutDialogState extends State<_RecordShortcutDialog> {
     return AlertDialog(
       backgroundColor: tc.cardElevated,
       title: Text(
-        UiText.t('为「${widget.action.label(isZh: isZh)}」录入快捷键',
-            'Record a shortcut for "${widget.action.label(isZh: isZh)}"'),
+        UiText.form('为「{v1}」录入快捷键', 'Record a shortcut for "{v1}"', {'v1': widget.action.label(isZh: isZh)}),
         style: TextStyle(color: tc.textMain, fontSize: fBody),
       ),
       content: SizedBox(

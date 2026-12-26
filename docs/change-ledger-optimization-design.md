@@ -570,7 +570,7 @@ static List<ChangeRecord> search({
    - 搜索 250ms 防抖；`keywordHostIds`、`getByConversationIds` 与批量删除的 `IN (...)` 全部按 500 分块，避开 SQLite 旧版 999 绑定参数上限。
 
 2. **保留期裁剪（`ChangeRecordsDao.pruneExpired`）**
-   - 保留期 90 天（与 `AuditLogsDao` 一致），单轮上限 `maxTrimPerRun = 2000`，从旧到新；`localRestoreFrom` 非空的本机还原记录不裁（回收站反查依赖）。
+   - 保留期 90 天（与 `AuditLogsDao` 一致），从旧到新；`maxTrimPerRun = 2000` 自 WP2 起是**批大小**：`while` 循环逐批「先导出再删」直到没有超期行（旧实现「一轮最多 2000、累计追不上」已修）。`localRestoreFrom` 非空的本机还原记录**同样参与裁剪**（旧实现永久排除，超期后仍显示可还原入口）。
    - **先导出再删**：按月写 `change-export/change-YYYY-MM.ndjson`；导出失败本轮不删；删除按 ≤500 id 分块。
    - **导出幂等**：追加前读取目标文件已有 id 并跳过 —— 写盘成功但删除失败后重跑不重复追加同一行。旧文件末尾缺换行时先补 `\n` 再追加（避免两条 JSON 粘成坏行）；损坏/粘连行里的 `"id"` 也会尽力提取用于去重。
    - **导出脱敏**：导出目录是明文文件，`command` / `rollbackCommand` / `rollbackDescription` 过 `SecretRedactor.redact`，`outputExcerpt` 过 `SecretRedactor.redactOutput`（敏感命令整段省略，只留长度+指纹），`targets` JSON 数组逐项过 `SecretRedactor.redact`。

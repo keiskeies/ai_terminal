@@ -4788,5 +4788,1155 @@
   "ut_caa53a6b3a": "检查 nginx 配置是否有语法错误",
   "ut_8478da0f87": "更多指标",
   "ut_c1aba1bd81": "添加主机",
-  "ut_bdb0647fa3": "建议记住："
+  "ut_bdb0647fa3": "建议记住：",
+  "ut_436c253b06": "{pending} 个待配置",
+  "@ut_436c253b06": {
+    "placeholders": {
+      "pending": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_14443d10a4": "超出保留期（{inDays} 天）的旧审计已导出到 {lastExportPath}，原始记录未丢失。",
+  "@ut_14443d10a4": {
+    "placeholders": {
+      "inDays": {
+        "type": "Object"
+      },
+      "lastExportPath": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_057c032aef": "上次失败原因：{lastError}",
+  "@ut_057c032aef": {
+    "placeholders": {
+      "lastError": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_df2a1f4bb9": "已回滚 {reverted} 步",
+  "@ut_df2a1f4bb9": {
+    "placeholders": {
+      "reverted": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_37be4f1b4b": "{skippedIrreversible} 步不可逆已跳过",
+  "@ut_37be4f1b4b": {
+    "placeholders": {
+      "skippedIrreversible": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_8c223cfe78": "{skippedUserModified} 步已被你手工改过，未覆盖",
+  "@ut_8c223cfe78": {
+    "placeholders": {
+      "skippedUserModified": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b67eded604": "{skippedAlreadyRolledBack} 步此前已回滚",
+  "@ut_b67eded604": {
+    "placeholders": {
+      "skippedAlreadyRolledBack": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7bec2c6a86": "{unverified} 步未能核验当前状态（按记录直接回滚）",
+  "@ut_7bec2c6a86": {
+    "placeholders": {
+      "unverified": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_455c9fad7f": "{remaining} 步未处理",
+  "@ut_455c9fad7f": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0b79dda68d": "…等共 {length} 步",
+  "@ut_0b79dda68d": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_e8fff0e6e1": "超出保留期（{days} 天）的旧台账已导出到 {path}",
+  "@ut_e8fff0e6e1": {
+    "placeholders": {
+      "days": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_2db2dc2d2e": "{length} 台主机",
+  "@ut_2db2dc2d2e": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ecb213be11": "共 {v1} 条记录",
+  "@ut_ecb213be11": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a52e8cea9b": "最近变更 {v1}",
+  "@ut_a52e8cea9b": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0464da8f80": "回滚失败 {rollbackFailed}",
+  "@ut_0464da8f80": {
+    "placeholders": {
+      "rollbackFailed": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_156f251f93": "可撤销 {rollbackable}",
+  "@ut_156f251f93": {
+    "placeholders": {
+      "rollbackable": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ad38e892e9": "共 {v1} 条",
+  "@ut_ad38e892e9": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f793cf94df": "主机{sep}{hostName}",
+  "@ut_f793cf94df": {
+    "placeholders": {
+      "sep": {
+        "type": "Object"
+      },
+      "hostName": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0b2432c174": "已显示 {length} / 共 {v2}",
+  "@ut_0b2432c174": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      },
+      "v2": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_1a6fa9f148": "原因：{reason}",
+  "@ut_1a6fa9f148": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d66db73e0b": "建议先手工快照：{manualHint}",
+  "@ut_d66db73e0b": {
+    "placeholders": {
+      "manualHint": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f2e7227703": "退出码 {exitCode}",
+  "@ut_f2e7227703": {
+    "placeholders": {
+      "exitCode": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f5dca0ca76": "耗时 {v1}",
+  "@ut_f5dca0ca76": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7e7f547bbb": "回滚本任务 {length} 步",
+  "@ut_7e7f547bbb": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_1164e7921e": "上次回滚失败：{rollbackError}",
+  "@ut_1164e7921e": {
+    "placeholders": {
+      "rollbackError": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7e24652212": "变更历史 · {hostId}",
+  "@ut_7e24652212": {
+    "placeholders": {
+      "hostId": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_fedea5dff2": "确定删除「{title}」？删除后 AI 不再遵循这条约定。",
+  "@ut_fedea5dff2": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_e826b9c4a9": "刷新失败: {e}",
+  "@ut_e826b9c4a9": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3506538210": "读取日志失败: {e}",
+  "@ut_3506538210": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f934886ee4": "将终止 {id}（pid={v2}）及其子进程，已产生的部分结果不会回滚。继续？",
+  "@ut_f934886ee4": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      },
+      "v2": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0bc9f6f28f": "取消失败: {e}",
+  "@ut_0bc9f6f28f": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f34252abf7": "删除「{v1}」的定时配置及执行历史？",
+  "@ut_f34252abf7": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f6fe90082c": "执行失败: {e}",
+  "@ut_f6fe90082c": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a8a15afdd0": "单次写入内容过大 ({length} 字节 > {maxChunkSize} 字节)。请分块写入：第一次 mode=write 写入前 8KB，后续 mode=append 追加剩余内容。提示：每次调用前在本地把内容切成 < 8KB 的块，分别 base64 编码后调用本工具。",
+  "@ut_a8a15afdd0": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      },
+      "maxChunkSize": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6abff9600d": "原文件过大 ({fileSize} 字节 > {maxBackupSize} 字节)，无法自动备份。请先手动备份（如 cp {path} {path2}.manual.bak），再用 backup: false 调用本工具。",
+  "@ut_6abff9600d": {
+    "placeholders": {
+      "fileSize": {
+        "type": "Object"
+      },
+      "maxBackupSize": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "path2": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_efb0437f8a": "file_patch 写入失败: {e}\n已自动回滚：原文件已从备份 {backupPath} 恢复。",
+  "@ut_efb0437f8a": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      },
+      "backupPath": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0d98f684d0": "命令无法可靠执行: {syntaxReason}",
+  "@ut_0d98f684d0": {
+    "placeholders": {
+      "syntaxReason": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_eaba8d188a": "MCP 服务器「{serverName}」未连接",
+  "@ut_eaba8d188a": {
+    "placeholders": {
+      "serverName": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_991093faeb": "工具本身声明的可逆性是「{name}」，但它要执行的命令是「{name2}」：{note}",
+  "@ut_991093faeb": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "name2": {
+        "type": "Object"
+      },
+      "note": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_82d80dfa20": " 等 {length} 台",
+  "@ut_82d80dfa20": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_196ba15c03": "将在 {length} 台主机上执行：{head}{tail}",
+  "@ut_196ba15c03": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      },
+      "head": {
+        "type": "Object"
+      },
+      "tail": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_decc8a3418": "解释下面这段终端输出，指出关键信息、风险和下一步建议：\n```\n{v1}\n```",
+  "@ut_decc8a3418": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_4e659972b5": "这段终端报错是什么意思？给出原因、影响和修复步骤：\n```\n{v1}\n```",
+  "@ut_4e659972b5": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0db074348d": "下面是一次命令及其完整输出（```` 代码块内，第一行通常是命令本身）。先说明这条命令在做什么，再判断结果是成功还是失败；失败就给出原因和修复步骤：\n````\n{v1}\n````",
+  "@ut_0db074348d": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_fc9c3260e5": "建议先手动快照：{manualHint}",
+  "@ut_fc9c3260e5": {
+    "placeholders": {
+      "manualHint": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_2048ce2045": "Base URL 已替换为预设地址，原为 {previousBaseUrl}",
+  "@ut_2048ce2045": {
+    "placeholders": {
+      "previousBaseUrl": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a9c09b845b": "{label}失败：{e}",
+  "@ut_a9c09b845b": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c2d945510f": "版本历史 · {memKey}",
+  "@ut_c2d945510f": {
+    "placeholders": {
+      "memKey": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cbe74aa294": "为「{v1}」录入快捷键",
+  "@ut_cbe74aa294": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_e04db2a603": "写入所选（{selectedCount}）",
+  "@ut_e04db2a603": {
+    "placeholders": {
+      "selectedCount": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d837653d17": "写入所选（{length}）",
+  "@ut_d837653d17": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_53d970aa32": "共享到分组「{group}」（组内所有主机可见；默认只记住这台主机）",
+  "@ut_53d970aa32": {
+    "placeholders": {
+      "group": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_bf6cefbd5e": "通过 {passedCount} · 失败 {failed} · 无法验证 {unsupported}",
+  "@ut_bf6cefbd5e": {
+    "placeholders": {
+      "passedCount": {
+        "type": "Object"
+      },
+      "failed": {
+        "type": "Object"
+      },
+      "unsupported": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_db5c91add3": "本次任务已采集 {checkpointEntryCount} 项变更前状态，可整体逆序回滚",
+  "@ut_db5c91add3": {
+    "placeholders": {
+      "checkpointEntryCount": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_aa1bb9c28a": "已保存工作流「{name}」",
+  "@ut_aa1bb9c28a": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d571652c5d": "上次崩溃: {v1}",
+  "@ut_d571652c5d": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_4587f8580b": "发现新版本 {v1}，点击查看",
+  "@ut_4587f8580b": {
+    "placeholders": {
+      "v1": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_39837a349f": "确定删除 \"{name}\" 吗？此操作不可恢复。",
+  "@ut_39837a349f": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c6c0bfc3b7": "导入完成：新增 {added}，撤销 {revoked}，跳过 {skipped}",
+  "@ut_c6c0bfc3b7": {
+    "placeholders": {
+      "added": {
+        "type": "Object"
+      },
+      "revoked": {
+        "type": "Object"
+      },
+      "skipped": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_35ccd74646": "已生成，跳过 {length} 条",
+  "@ut_35ccd74646": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f773d2b491": "第 {line} 行",
+  "@ut_f773d2b491": {
+    "placeholders": {
+      "line": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a249d72984": "正在{verb} {path} ({length} 字节)...",
+  "@ut_a249d72984": {
+    "placeholders": {
+      "verb": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b891d1a7d0": "文件{verb}成功: {path} ({length} 字节)",
+  "@ut_b891d1a7d0": {
+    "placeholders": {
+      "verb": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_a9e00840a5": "文件{verb}成功（{method}）: {path} ({bytes} 字节)",
+  "@ut_a9e00840a5": {
+    "placeholders": {
+      "verb": {
+        "type": "Object"
+      },
+      "method": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "bytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6c33ee532e": "用「{name}」的默认模型覆盖当前 {length} 个模型？",
+  "@ut_6c33ee532e": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_61f963efbf": "{n} 台主机 · {ok} 成功{failedPart}{notRunPart}",
+  "@ut_61f963efbf": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      },
+      "ok": {
+        "type": "Object"
+      },
+      "failedPart": {
+        "type": "Object"
+      },
+      "notRunPart": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3db5e7039d": "Agent 需要{modeLabel}以下本机目录及其子目录：\n{path}\n\n原因：{reason}\n\n{createHint}授权仅对当前任务生效，并会在短时间后过期；任务暂停、取消或完成时立即撤销，不写入长期白名单。",
+  "@ut_3db5e7039d": {
+    "placeholders": {
+      "modeLabel": {
+        "type": "Object"
+      },
+      "path": {
+        "type": "Object"
+      },
+      "reason": {
+        "type": "Object"
+      },
+      "createHint": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3f3ecaeb1b": "已写入 {written} 条；{count} 条未写入：{reasonsText}",
+  "@ut_3f3ecaeb1b": {
+    "placeholders": {
+      "written": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      },
+      "reasonsText": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d65709c34e": "{direction}转发 · 已转发 {connections} 个连接",
+  "@ut_d65709c34e": {
+    "placeholders": {
+      "direction": {
+        "type": "Object"
+      },
+      "connections": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f7d0e8a417": "拖拽上传完成: {uploaded} 项{failedSuffix}",
+  "@ut_f7d0e8a417": {
+    "placeholders": {
+      "uploaded": {
+        "type": "Object"
+      },
+      "failedSuffix": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c843eb7b96": "主机 {host} 未连接，无法执行回滚",
+  "@ut_c843eb7b96": {
+    "placeholders": {
+      "host": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_2048d31d3d": "将按变更的逆序回滚 {count} 项，任一步失败即停止：",
+  "@ut_2048d31d3d": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_8ccc2918dd": "… 其余 {count} 项",
+  "@ut_8ccc2918dd": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6a6dd78c85": "成功 {ok} · 失败 {failed} · 跳过 {skipped}",
+  "@ut_6a6dd78c85": {
+    "placeholders": {
+      "ok": {
+        "type": "Object"
+      },
+      "failed": {
+        "type": "Object"
+      },
+      "skipped": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_3bcc1ca52d": "「{query}」匹配到多个模型：{names}\n请用完整名称",
+  "@ut_3bcc1ca52d": {
+    "placeholders": {
+      "query": {
+        "type": "Object"
+      },
+      "names": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_47d5bc722b": "⌨️ 命令等待输入: {prompt}",
+  "@ut_47d5bc722b": {
+    "placeholders": {
+      "prompt": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_5cbac56b56": "⌨️ 已输入: {answer}",
+  "@ut_5cbac56b56": {
+    "placeholders": {
+      "answer": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_0da2259107": "⚠️ 计划还有 {left} 个未完成项，要求逐项核对后再收尾 ({retry}/{maxRetry})",
+  "@ut_0da2259107": {
+    "placeholders": {
+      "left": {
+        "type": "Object"
+      },
+      "retry": {
+        "type": "Object"
+      },
+      "maxRetry": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_412dc82ab0": "⛔ 已触及单任务硬上限（{steps} 步）。这不是你在设置里设的数值 —— 引擎始终保留一个绝对上限，防止无限循环在无人看管时持续消耗额度。若任务确实需要更多步，请拆成多个任务分次执行。",
+  "@ut_412dc82ab0": {
+    "placeholders": {
+      "steps": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_63dd5428cf": "⚠️ 本轮声明了 {skipped} 条额外命令，超过单次执行上限（{max}），未执行。请分批提交。",
+  "@ut_63dd5428cf": {
+    "placeholders": {
+      "skipped": {
+        "type": "Object"
+      },
+      "max": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ae4f62d9f9": "⛔ 变更预检未通过，命令未执行。\n预检: {command}\n{output}",
+  "@ut_ae4f62d9f9": {
+    "placeholders": {
+      "command": {
+        "type": "Object"
+      },
+      "output": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d506ecf308": "{icon} {level}需要确认（{mode}模式）: `{command}`\n风险说明: {reason}",
+  "@ut_d506ecf308": {
+    "placeholders": {
+      "icon": {
+        "type": "Object"
+      },
+      "level": {
+        "type": "Object"
+      },
+      "mode": {
+        "type": "Object"
+      },
+      "command": {
+        "type": "Object"
+      },
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b1d6887433": "⛔ 变更预检未通过，工具 {tool} 未执行。\n预检: {command}\n{output}",
+  "@ut_b1d6887433": {
+    "placeholders": {
+      "tool": {
+        "type": "Object"
+      },
+      "command": {
+        "type": "Object"
+      },
+      "output": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_6e20b308a8": "后台作业仍在运行: {id}",
+  "@ut_6e20b308a8": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_7eb9e01fb4": "⚠️ 上下文压力：{parts}。原文仍在会话记录中。",
+  "@ut_7eb9e01fb4": {
+    "placeholders": {
+      "parts": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_fd2f17885a": "删除「{name}」及其 {count} 个模型？",
+  "@ut_fd2f17885a": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_f033e22656": "删除「{name}」？本机保存的 headers / env / token 一并清理。",
+  "@ut_f033e22656": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_ff09672119": "删除「{title}」？AI 不再遵循这条约定。",
+  "@ut_ff09672119": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_d608b1fecd": "主机组 · {group}",
+  "@ut_d608b1fecd": {
+    "placeholders": {
+      "group": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_db23df2118": "主机 · {host}",
+  "@ut_db23df2118": {
+    "placeholders": {
+      "host": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_b2dbbd38a8": "{name} 实例",
+  "@ut_b2dbbd38a8": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_36e9331e07": "共 {total} 条结果 · {ok} 个后端成功 · {failed} 个失败",
+  "@ut_36e9331e07": {
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      },
+      "ok": {
+        "type": "Object"
+      },
+      "failed": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_28a75fe7d1": "没有叫「{query}」的设置",
+  "@ut_28a75fe7d1": {
+    "placeholders": {
+      "query": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_4432102edf": "确定删除「{name}」？同时会清理本机保存的 headers/env/token。",
+  "@ut_4432102edf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_c5b8671cb3": "删除失败: {error}",
+  "@ut_c5b8671cb3": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_cefb538b0e": "将清除全部本机数据（主机、会话、审计、凭据、工作流等），此操作不可撤销。",
+  "@ut_cefb538b0e": {
+    "placeholders": {}
+  },
+  "ut_fa2fd3a5fa": "MCP 服务器使用明文 HTTP 时仅允许回环地址（localhost / 127.0.0.1 / ::1），其他地址必须使用 HTTPS",
+  "@ut_fa2fd3a5fa": {
+    "placeholders": {}
+  },
+  "ut_5885ce9f3a": "下发前静态检查：引号/括号/heredoc 未闭合、交互式命令（top/tail -f 等）、退出码不可靠的管道与后台命令。命中则不下发终端，直接让 AI 改写。个别命令被误判时可关闭。",
+  "@ut_5885ce9f3a": {
+    "placeholders": {}
+  },
+  "ut_2e34a63980": "将按逆序逐条撤销（先撤最后一步）。你在这之后手工改过的文件会被跳过，不可逆的步骤会跳过并单独列出 —— 不会假装全部回滚成功。",
+  "@ut_2e34a63980": {
+    "placeholders": {}
+  },
+  "ut_f160cc71ce": "主机已删除，但凭据或部分数据清理失败，请检查日志并手动清理",
+  "@ut_f160cc71ce": {
+    "placeholders": {}
+  },
+  "ut_f044c1cc35": "请先连接该主机后再刷新画像",
+  "@ut_f044c1cc35": {
+    "placeholders": {}
+  },
+  "ut_699bdc93a0": "让 Agent 连接主机后调用 host_profile 工具，或连接主机后在这里刷新。",
+  "@ut_699bdc93a0": {
+    "placeholders": {}
+  },
+  "ut_eebe8e88c7": "写下你所在环境的约定，例如「统一走内网镜像源」「nginx 只改 conf.d，不碰主配置」\n「生产 MySQL 端口 3307」，AI 执行命令时会遵循它们。",
+  "@ut_eebe8e88c7": {
+    "placeholders": {}
+  },
+  "ut_40fcfc0212": "让 Agent 用 job_start 启动备份/构建等长任务；作业会独立运行并在列表中显示退出码。",
+  "@ut_40fcfc0212": {
+    "placeholders": {}
+  },
+  "ut_80fdc6c8f4": "MCP 工具通过 Function Calling 提供给 Agent；默认只启用 readOnly 工具，destructive 工具会走用户确认，只读模式下非只读工具会被拦截。stdio 仅桌面端可用。",
+  "@ut_80fdc6c8f4": {
+    "placeholders": {}
+  },
+  "ut_bc5f0e9d68": "启用 MCP（总开关）。关闭后断开所有服务器，Agent 不再看到 MCP 工具；各服务器的启用配置会保留，重新打开后按配置恢复连接。",
+  "@ut_bc5f0e9d68": {
+    "placeholders": {}
+  },
+  "ut_b0923cf0b5": "添加远程 Streamable HTTP / 旧版 SSE，或本地 stdio 服务器；连接后会自动发现 tools / resources / prompts。",
+  "@ut_b0923cf0b5": {
+    "placeholders": {}
+  },
+  "ut_a92dc12a0e": "需要本机安装 Node.js。Windows 下 npx/pnpm/yarn/uvx 会自动补 .cmd。\nfilesystem：npx -y @modelcontextprotocol/server-filesystem <允许目录>，可传多个目录（每个参数一个）。\ncontext7：npx -y @upstash/context7-mcp；可无 Key 使用，更高额度在环境变量填 CONTEXT7_API_KEY。\n首次运行 npx 会联网下载包，可能较慢。",
+  "@ut_a92dc12a0e": {
+    "placeholders": {}
+  },
+  "ut_73c2f5a2a1": "开启后，该服务器自报为「只读」的工具可在只读模式下使用，自报为「非破坏性」的工具不再逐次确认。这些注解由服务器自己声明，本地无法验证——开启即表示你信任该服务器的提供方。自报为「破坏性」的工具仍然每次确认。",
+  "@ut_73c2f5a2a1": {
+    "placeholders": {}
+  },
+  "ut_207ecd439b": "MCP 服务器可以返回工具描述和外部内容，存在 prompt injection 风险。建议先用只读策略确认行为；headers/env/secret 保存在本机加密凭据库，编辑页会显示当前值。",
+  "@ut_207ecd439b": {
+    "placeholders": {}
+  },
+  "ut_9a354b35cb": "调度仅在 App 运行期间生效（桌面端优先）。需要长期无人值守请保持应用运行；读类命令自动执行，写类命令默认等待审批。",
+  "@ut_9a354b35cb": {
+    "placeholders": {}
+  },
+  "ut_f448480d87": "⚠ 全自动：写类命令将不经审批直接执行。仅在你完全信任该 Runbook 时使用。",
+  "@ut_f448480d87": {
+    "placeholders": {}
+  },
+  "ut_f43835800f": "10 分钟内未确认将自动取消（不是\"你拒绝了\"）；取消后可以重新发起。",
+  "@ut_f43835800f": {
+    "placeholders": {}
+  },
+  "ut_d0fa1f4438": "⌨️ 交互输入已取消或超时，命令将被中断",
+  "@ut_d0fa1f4438": {
+    "placeholders": {}
+  },
+  "ut_216917ca20": "⚠️ 命令在流式生成过程中发生变化，已停止后续执行以避免误执行或重复执行。请以先下发的版本执行结果为准。",
+  "@ut_216917ca20": {
+    "placeholders": {}
+  },
+  "ut_420ac24b4c": "content 为空。若内容是文本，可写成一行并用 \\n 表示换行，或用 heredoc：content: <<EOF 换行写正文、单独一行 EOF 收尾；若需逐字节精确内容，请用 content_b64。已中止写入，文件未修改。",
+  "@ut_420ac24b4c": {
+    "placeholders": {}
+  },
+  "ut_d17e50ef2b": "让 AI 说\"帮我加一台 xx 机器\"，它会起草一条连接，由你补充凭据后保存。",
+  "@ut_d17e50ef2b": {
+    "placeholders": {}
+  },
+  "ut_1c7672796c": "完成一次部署或排障后，AI 会提议沉淀关键事实；你也可以让它用 memory_remember 主动记录。",
+  "@ut_1c7672796c": {
+    "placeholders": {}
+  },
+  "ut_3d4ee2a063": "Ctrl+A/C/D/H 这些 shell 自己的键不在列表里：抢过来只会让命令行少键。",
+  "@ut_3d4ee2a063": {
+    "placeholders": {}
+  },
+  "ut_d0a9d45da3": "敏感路径（~/.ssh、.env、密钥等）仍然禁止。执行授权不是操作系统沙箱，命令仍可能访问目录之外，请只允许可信命令。",
+  "@ut_d0a9d45da3": {
+    "placeholders": {}
+  },
+  "ut_51ec461351": "需要本机安装 Node.js。filesystem 传允许目录，可多个；context7 可无 Key 使用。",
+  "@ut_51ec461351": {
+    "placeholders": {}
+  },
+  "ut_eb270b6df2": "MCP 返回的工具描述属于外部内容，存在注入风险。先用只读策略确认行为；headers/env 存在本机加密凭据库。",
+  "@ut_eb270b6df2": {
+    "placeholders": {}
+  },
+  "ut_b3890d6dc8": "来自本次任务的成功操作，AI 建议沉淀为这台主机的长期记忆。",
+  "@ut_b3890d6dc8": {
+    "placeholders": {}
+  },
+  "ut_c32414feb9": "内容里包含关闭防火墙 / 放开权限一类的命令。保存后不会自动执行，但之后运行或定时执行时会按模板内容生效。\n\n仍然保存为工作流？",
+  "@ut_c32414feb9": {
+    "placeholders": {}
+  },
+  "ut_2e65bd6460": "完成一次可复用的部署/巡检后，AI 会提议把它沉淀为工作流模板。",
+  "@ut_2e65bd6460": {
+    "placeholders": {}
+  },
+  "ut_8dd15d9f51": "会删除：主机与密码、AI 模型配置、会话记录、快捷命令、全部设置。不可恢复。",
+  "@ut_8dd15d9f51": {
+    "placeholders": {}
+  },
+  "ut_b43d3967a2": "公共实例（含 searx.be）通常禁用 format=json，只回 HTML，必须自建：docker run -d -p 8080:8080 searxng/searxng，并在 settings.yml 启用 search.formats: [html, json]。",
+  "@ut_b43d3967a2": {
+    "placeholders": {}
+  },
+  "ut_a8ae87c55d": "可搜组名或选项名，例如：终端、模型、超时、MCP",
+  "@ut_a8ae87c55d": {
+    "placeholders": {}
+  },
+  "ut_435c1cece7": "只导入地址、端口、用户名与跳板机；密码和私钥内容需导入后在主机编辑页补填。",
+  "@ut_435c1cece7": {
+    "placeholders": {}
+  },
+  "ut_0470afce74": "该主机的密钥已变化。这可能表示服务器重装了系统，也可能表示连接被冒充。请通过独立可信渠道核对新指纹。",
+  "@ut_0470afce74": {
+    "placeholders": {}
+  },
+  "ut_7e6f2fcd7b": "首次连接需要确认主机身份。请通过独立可信渠道核对以下指纹；仅信任本次看到的指纹不能防止中间人攻击。",
+  "@ut_7e6f2fcd7b": {
+    "placeholders": {}
+  },
+  "ut_7718c9b3f6": "取消或超时会拒绝连接；撤销的密钥不会在此重新授权。",
+  "@ut_7718c9b3f6": {
+    "placeholders": {}
+  },
+  "ut_9c81e20cef": "撤销后该地址和算法将直接拒绝连接，且不能通过确认弹窗重新授权。",
+  "@ut_9c81e20cef": {
+    "placeholders": {}
+  },
+  "ut_6fd55baff9": "只导入你主动粘贴的内容，不自动读取 .ssh。冲突记录不会被覆盖。",
+  "@ut_6fd55baff9": {
+    "placeholders": {}
+  },
+  "ut_a6faeff3b8": "[\n  {lb}\n    \"name\": \"磁盘巡检\",\n    \"icon\": \"🩺\",\n    \"type\": \"agent\",\n    \"category\": \"inspection\",\n    \"description\": \"检查 {lb}{lb}host{rb}{rb} 磁盘使用情况\",\n    \"content\": \"检查 {lb}{lb}host{rb}{rb} 的磁盘使用情况并给出建议\"\n  {rb}\n]",
+  "@ut_a6faeff3b8": {
+    "placeholders": {
+      "lb": {
+        "type": "Object"
+      },
+      "lb2": {
+        "type": "Object"
+      },
+      "lb3": {
+        "type": "Object"
+      },
+      "rb": {
+        "type": "Object"
+      },
+      "rb2": {
+        "type": "Object"
+      },
+      "lb4": {
+        "type": "Object"
+      },
+      "lb5": {
+        "type": "Object"
+      },
+      "rb3": {
+        "type": "Object"
+      },
+      "rb4": {
+        "type": "Object"
+      },
+      "rb5": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_bec622d9ba": "参数格式错误：请把 MCP 工具参数写成单行 JSON，例如 `json: {lb}\"query\":\"flutter\"{rb}`",
+  "@ut_bec622d9ba": {
+    "placeholders": {
+      "lb": {
+        "type": "Object"
+      },
+      "rb": {
+        "type": "Object"
+      }
+    }
+  },
+  "ut_72253d406b": "可用 {lb}{lb}host{rb}{rb}、{lb}{lb}user{rb}{rb} 等变量。",
+  "@ut_72253d406b": {
+    "placeholders": {
+      "lb": {
+        "type": "Object"
+      },
+      "lb2": {
+        "type": "Object"
+      },
+      "rb": {
+        "type": "Object"
+      },
+      "rb2": {
+        "type": "Object"
+      },
+      "lb3": {
+        "type": "Object"
+      },
+      "lb4": {
+        "type": "Object"
+      },
+      "rb3": {
+        "type": "Object"
+      },
+      "rb4": {
+        "type": "Object"
+      }
+    }
+  }
 }

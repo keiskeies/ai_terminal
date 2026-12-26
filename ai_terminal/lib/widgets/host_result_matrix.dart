@@ -37,12 +37,12 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
       final result = widget.results[id];
       return result != null && !result.success && !_isNotRun(result);
     }).toList(growable: false);
-    final summaryParts = <String>[
-      '${widget.results.length} 台主机',
-      '$success 成功',
-      if (failed > 0) '$failed 失败',
-      if (notRun > 0) '$notRun 未执行',
-    ];
+    final failedPart = failed > 0
+        ? (UiText.zh ? ' · $failed 失败' : ' · $failed failed')
+        : '';
+    final notRunPart = notRun > 0
+        ? (UiText.zh ? ' · $notRun 未执行' : ' · $notRun not run')
+        : '';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,11 +53,15 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
             const SizedBox(width: 5),
             Expanded(
               child: Text(
-                UiText.t(
-                    summaryParts.join(' · '),
-                    '${widget.results.length} hosts · $success succeeded'
-                    '${failed > 0 ? " · $failed failed" : ""}'
-                    '${notRun > 0 ? " · $notRun not run" : ""}'),
+                UiText.form(
+                    '{n} 台主机 · {ok} 成功{failedPart}{notRunPart}',
+                    '{n} hosts · {ok} succeeded{failedPart}{notRunPart}',
+                    {
+                      'n': widget.results.length,
+                      'ok': success,
+                      'failedPart': failedPart,
+                      'notRunPart': notRunPart,
+                    }),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

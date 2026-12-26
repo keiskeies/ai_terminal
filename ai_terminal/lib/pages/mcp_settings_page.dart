@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
+import '../core/mcp_url_security.dart';
 import '../services/mcp_manager.dart';
 import '../services/mcp_models.dart';
 import '../core/app_toast.dart';
@@ -838,10 +839,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(UiText.t('删除 MCP 服务器', 'Delete MCP server')),
-        content: Text(UiText.t(
-          '确定删除「${runtime.config.name}」？同时会清理本机保存的 headers/env/token。',
-          'Delete "${runtime.config.name}"? The headers/env/token saved on this machine will also be removed.',
-        )),
+        content: Text(UiText.form('确定删除「{name}」？同时会清理本机保存的 headers/env/token。', 'Delete "{name}"? The headers/env/token saved on this machine will also be removed.', {'name': runtime.config.name})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1422,13 +1420,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
         return;
       }
     } else {
-      final uri = Uri.tryParse(_url.text.trim());
-      if (uri == null ||
-          !uri.hasScheme ||
-          (uri.scheme != 'http' && uri.scheme != 'https') ||
-          uri.host.isEmpty) {
-        setState(() => _error = UiText.t(
-            '服务器 URL 必须是 http(s) 地址', 'Server URL must be an http(s) address'));
+      final urlError = mcpHttpUrlError(_url.text);
+      if (urlError != null) {
+        setState(() => _error = urlError);
         return;
       }
     }

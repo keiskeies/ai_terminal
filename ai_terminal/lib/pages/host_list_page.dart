@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:io';
 import '../core/constants.dart';
-import '../core/credentials_store.dart';
 import '../services/daos.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
@@ -580,21 +579,35 @@ class _HostListPageState extends ConsumerState<HostListPage> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(context);
-              await CredentialsStore.deleteAll(host.id);
-              final memoryCleaned =
-                  await ref.read(hostsProvider.notifier).deleteHost(host.id);
-              if (context.mounted) {
-                showTopSnackBar(
-                  context,
-                  SnackBar(
-                    content: Text(memoryCleaned
-                        ? l10n.hostListDeleteSuccess
-                        : UiText.t(
-                            '已删除主机，但其记忆清理失败，请到「主机记忆」手动删除',
-                            'Host deleted, but its memory cleanup failed. '
-                                'Remove those entries in Host memory.')),
-                  ),
-                );
+              try {
+                // 级联删除（库内归属数据事务 + 全部 type 凭据 + 缓存刷新）统一走
+                // HostDeletionService，不能在 UI 里另行删凭据（会被漏掉/重复删）。
+                final ok =
+                    await ref.read(hostsProvider.notifier).deleteHost(host.id);
+                if (context.mounted) {
+                  showTopSnackBar(
+                    context,
+                    SnackBar(
+                      content: Text(ok
+                          ? l10n.hostListDeleteSuccess
+                          : UiText.t(
+                              '主机已删除，但凭据或部分数据清理失败，请检查日志并手动清理',
+                              'Host deleted, but credentials or some data could '
+                                  'not be cleared. Check the log and clean up '
+                                  'manually.')),
+                    ),
+                  );
+                }
+              } catch (e) {
+                // 数据库事务失败会抛：不能显示「删除成功」，必须让用户看到失败。
+                if (context.mounted) {
+                  showTopSnackBar(
+                    context,
+                    SnackBar(
+                      content: Text(UiText.form('删除失败: {error}', 'Delete failed: {error}', {'error': e})),
+                    ),
+                  );
+                }
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: tc.error),

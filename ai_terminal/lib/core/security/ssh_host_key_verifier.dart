@@ -42,14 +42,18 @@ class SshHostKeyRequest {
 
 class SshHostKeyPromptResponse {
   const SshHostKeyPromptResponse.accept({this.replaceExisting = false})
-      : accepted = true;
+      : accepted = true,
+        errorMessage = null;
 
-  const SshHostKeyPromptResponse.reject()
+  const SshHostKeyPromptResponse.reject({this.errorMessage})
       : accepted = false,
         replaceExisting = false;
 
   final bool accepted;
   final bool replaceExisting;
+
+  /// 拒绝时给用户看的具体原因（如确认界面尚未就绪）；为空表示用户主动拒绝。
+  final String? errorMessage;
 }
 
 typedef SshHostKeyPromptHandler = Future<SshHostKeyPromptResponse> Function(
@@ -82,7 +86,9 @@ class SshHostKeyPromptService {
       SshHostKeyRequest request) async {
     final handler = _handler;
     if (handler == null) {
-      throw const SshHostKeyVerificationException('当前没有可用的主机密钥确认界面');
+      // 不抛异常：返回明确的拒绝结果，由 verifier 转成用户可读的校验失败。
+      return const SshHostKeyPromptResponse.reject(
+          errorMessage: '当前没有可用的主机密钥确认界面');
     }
     try {
       return await handler(request);
@@ -200,6 +206,10 @@ class SshHostKeyVerifier {
       throw SshHostKeyVerificationException('SSH 主机密钥确认失败: $error');
     }
     if (!response.accepted) {
+      final errorMessage = response.errorMessage;
+      if (errorMessage != null) {
+        throw SshHostKeyVerificationException(errorMessage);
+      }
       throw const SshHostKeyVerificationException('用户拒绝了 SSH 主机密钥');
     }
 

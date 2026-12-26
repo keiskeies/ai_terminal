@@ -3009,20 +3009,20 @@ class FileWriteTool extends AgentTool {
     // 大小限制：避免 AI 一次输出过大 base64 出错
     if (contentBytes.length > _maxChunkSize) {
       return ToolResult.failure(
-        UiText.t(
-          '单次写入内容过大 (${contentBytes.length} 字节 > $_maxChunkSize 字节)。'
-              '请分块写入：第一次 mode=write 写入前 8KB，后续 mode=append 追加剩余内容。'
-              '提示：每次调用前在本地把内容切成 < 8KB 的块，分别 base64 编码后调用本工具。',
-          'Single-write content too large (${contentBytes.length} bytes > $_maxChunkSize bytes). '
-              'Write in chunks: first mode=write with the leading 8KB, then mode=append for the rest. '
-              'Tip: split the content into blocks < 8KB locally, base64-encode each block, then call this tool per block.',
-        ),
+        UiText.form('单次写入内容过大 ({length} 字节 > {maxChunkSize} 字节)。请分块写入：第一次 mode=write 写入前 8KB，后续 mode=append 追加剩余内容。提示：每次调用前在本地把内容切成 < 8KB 的块，分别 base64 编码后调用本工具。', 'Single-write content too large ({length} bytes > {maxChunkSize} bytes). Write in chunks: first mode=write with the leading 8KB, then mode=append for the rest. Tip: split the content into blocks < 8KB locally, base64-encode each block, then call this tool per block.', {'length': contentBytes.length, 'maxChunkSize': _maxChunkSize}),
       );
     }
 
-    onProgress?.call(UiText.t(
-        '正在${mode == 'write' ? '写入' : '追加'} $path (${contentBytes.length} 字节)...',
-        '${mode == 'write' ? 'Writing' : 'Appending'} $path (${contentBytes.length} bytes)...'));
+    onProgress?.call(UiText.form(
+        '正在{verb} {path} ({length} 字节)...',
+        '{verb} {path} ({length} bytes)...',
+        {
+          'verb': UiText.zh
+              ? (mode == 'write' ? '写入' : '追加')
+              : (mode == 'write' ? 'Writing' : 'Appending'),
+          'path': path,
+          'length': contentBytes.length,
+        }));
 
     // SSH 远程会话：用 SFTP 直接写入
     if (executor is SSHService) {
@@ -3080,12 +3080,7 @@ class FileWriteTool extends AgentTool {
             final fileSize = existingStat.size ?? 0;
             if (fileSize > _maxBackupSize) {
               return ToolResult.failure(
-                UiText.t(
-                  '原文件过大 ($fileSize 字节 > $_maxBackupSize 字节)，无法自动备份。'
-                      '请先手动备份（如 cp $path $path.manual.bak），再用 backup: false 调用本工具。',
-                  'Original file too large ($fileSize bytes > $_maxBackupSize bytes), cannot back up automatically. '
-                      'Back it up manually first (e.g. cp $path $path.manual.bak), then call this tool with backup: false.',
-                ),
+                UiText.form('原文件过大 ({fileSize} 字节 > {maxBackupSize} 字节)，无法自动备份。请先手动备份（如 cp {path} {path2}.manual.bak），再用 backup: false 调用本工具。', 'Original file too large ({fileSize} bytes > {maxBackupSize} bytes), cannot back up automatically. Back it up manually first (e.g. cp {path} {path2}.manual.bak), then call this tool with backup: false.', {'fileSize': fileSize, 'maxBackupSize': _maxBackupSize, 'path': path, 'path2': path}),
               );
             }
             backupPath = '$path.bak.${DateTime.now().millisecondsSinceEpoch}';
@@ -3114,9 +3109,16 @@ class FileWriteTool extends AgentTool {
 
         onProgress?.call(UiText.t('写入完成', 'Write complete'));
         final msg = StringBuffer()
-          ..writeln(UiText.t(
-              '文件${mode == 'write' ? '写入' : '追加'}成功: $path (${contentBytes.length} 字节)',
-              '${mode == 'write' ? 'File written' : 'Content appended'}: $path (${contentBytes.length} bytes)'));
+          ..writeln(UiText.form(
+              '文件{verb}成功: {path} ({length} 字节)',
+              '{verb}: {path} ({length} bytes)',
+              {
+                'verb': UiText.zh
+                    ? (mode == 'write' ? '写入' : '追加')
+                    : (mode == 'write' ? 'File written' : 'Content appended'),
+                'path': path,
+                'length': contentBytes.length,
+              }));
         if (backupPath != null) {
           msg.writeln(L10n.str.ut_fcda8e6588(backupPath));
           msg.writeln(L10n.str.ut_b9beeabb91(backupPath, path));
@@ -3324,9 +3326,17 @@ class FileWriteTool extends AgentTool {
     bool backupUnavailable = false,
   }) {
     final msg = StringBuffer()
-      ..writeln(UiText.t(
-          '文件${mode == 'write' ? '写入' : '追加'}成功（$method）: $path ($byteCount 字节)',
-          '${mode == 'write' ? 'File written' : 'Content appended'} ($method): $path ($byteCount bytes)'));
+      ..writeln(UiText.form(
+          '文件{verb}成功（{method}）: {path} ({bytes} 字节)',
+          '{verb} ({method}): {path} ({bytes} bytes)',
+          {
+            'verb': UiText.zh
+                ? (mode == 'write' ? '写入' : '追加')
+                : (mode == 'write' ? 'File written' : 'Content appended'),
+            'method': method,
+            'path': path,
+            'bytes': byteCount,
+          }));
     if (backupPath != null) {
       msg.writeln(L10n.str.ut_fcda8e6588(backupPath));
       msg.writeln(L10n.str.ut_c4acfd10f3(path));
@@ -3603,10 +3613,7 @@ class FilePatchTool extends AgentTool {
           try {
             await sftp.copyFile(backupPath, path);
             return ToolResult.failure(
-              UiText.t(
-                'file_patch 写入失败: $e\n已自动回滚：原文件已从备份 $backupPath 恢复。',
-                'file_patch write failed: $e\nAutomatically rolled back: the original file was restored from backup $backupPath.',
-              ),
+              UiText.form('file_patch 写入失败: {e}\n已自动回滚：原文件已从备份 {backupPath} 恢复。', 'file_patch write failed: {e}\nAutomatically rolled back: the original file was restored from backup {backupPath}.', {'e': e, 'backupPath': backupPath}),
             );
           } catch (rollbackErr) {
             return ToolResult.failure(

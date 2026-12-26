@@ -308,7 +308,7 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: tc.cardElevated,
-        title: Text(UiText.t('变更历史 · ${p.hostId}', 'Change history · ${p.hostId}')),
+        title: Text(UiText.form('变更历史 · {hostId}', 'Change history · {hostId}', {'hostId': p.hostId})),
         content: SizedBox(
           width: 720,
           height: 420,

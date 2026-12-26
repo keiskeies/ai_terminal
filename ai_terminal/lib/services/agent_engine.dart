@@ -313,9 +313,14 @@ class AgentEngine {
   /// AI 流式超时看门狗（_callAI 内创建，cancelTask 中取消）
   Timer? _aiWatchdog;
 
-  /// 本轮任务内「AI 流中途超时」已重试次数（上限 2，任务启动时清零）。
-  /// 上限存在防抖：网络持续抖动时不能无限重试烧配额。
+  /// 「AI 流中途超时」连续计数（连续超时达到 2 次即失败；任务启动时清零）。
+  /// 任一次 AI 响应成功后归 0 —— 只统计连续超时，长任务里零星超时不会
+  /// 累计到上限被误杀。上限 2 沿用旧值：每次超时退避 1s，连续 2 次重试
+  /// 仍失败说明网络确实断流；再重试只是烧配额。
   int _aiStreamTimeoutRetries = 0;
+
+  /// 连续流超时重试上限（沿用原硬编码 2；与 _aiStreamTimeoutRetries 配套）。
+  static const int _maxAiStreamTimeoutRetries = 2;
 
   /// 丢弃半截流式响应的 UI 桥：ReAct 循环重试前调用，宿主须丢弃当前轮
   /// streamingContent（不并入 content），否则重试轮正文会接在半截 heredoc 后面。
@@ -336,9 +341,44 @@ class AgentEngine {
   /// 持久化对话历史，跨 startTask() 调用保留上下文
   final List<ChatMessage> _conversationHistory = [];
 
-  /// 连续无命令重试计数（防止 AI 只给解释不给命令时过早结束任务）
+  /// 连续无命令/无效工具重试计数（防止 AI 只给解释不给命令时过早结束任务）。
+  /// 语义：这是「最多连续容忍次数」；计数达到上限即终止（见
+  /// [_noCommandRetryExhausted]），与原先工具调用路径的 `>=` 边界统一。
+  /// 上限 2 沿用旧值（原无命令路径允许 2 次重试、第 3 次终止），不另改数值。
   int _noCommandRetryCount = 0;
   static const int _maxNoCommandRetries = 2;
+
+  int _completionSideEffectCount = 0;
+
+  /// 无命令/无效工具重试是否耗尽的唯一阈值判定（WP3）。
+  /// 所有边界统一为 `count >= _maxNoCommandRetries` → 终止：
+  /// count=0/1 继续重试，count=2（max）即终止（原先无命令路径用 `<=` 多放行 1 次）。
+  static bool _noCommandRetryExhausted(int count) =>
+      count >= _maxNoCommandRetries;
+
+  @visibleForTesting
+  static bool noCommandRetryExhaustedForTesting(int count) =>
+      _noCommandRetryExhausted(count);
+
+  @visibleForTesting
+  static int get maxNoCommandRetriesForTesting => _maxNoCommandRetries;
+
+  @visibleForTesting
+  static int get maxAiStreamTimeoutRetriesForTesting =>
+      _maxAiStreamTimeoutRetries;
+
+  @visibleForTesting
+  int get aiStreamTimeoutRetriesForTesting => _aiStreamTimeoutRetries;
+
+  @visibleForTesting
+  void finishTaskForTesting(
+          {bool success = true, String? summary, String? answer}) =>
+      _finishTask(success: success, summary: summary, answer: answer);
+
+  /// 仅在 TerminationGuard 实际收口（emitted=true）后递增的副作用计数；
+  /// 供 WP3 验「已终结后再调 _finishTask 不重复通知/记忆」。
+  @visibleForTesting
+  int get completionSideEffectCountForTesting => _completionSideEffectCount;
 
   /// 本任务是否实际执行过命令/工具（防止 AI 幻觉：未执行任何命令就 finish）
   /// 在 _runCommandWithSafety 和 _handleToolAction 中置 true；
@@ -791,10 +831,7 @@ class AgentEngine {
     });
     _interactiveInputTimeoutTimer = timer;
 
-    onEvent?.call(AgentEvent.info(UiText.t(
-      '⌨️ 命令等待输入: $prompt',
-      '⌨️ Command awaiting input: $prompt',
-    )));
+    onEvent?.call(AgentEvent.info(UiText.form('⌨️ 命令等待输入: {prompt}', '⌨️ Command awaiting input: {prompt}', {'prompt': prompt})));
     _currentTask = _currentTask!.copyWith(
       status: AgentStatus.waitingConfirm,
       phase: '等待输入',
@@ -829,10 +866,7 @@ class AgentEngine {
     if (answer != null) {
       // 答案只进事件时间线（UI 可见），不进对话历史/凭据库
       echoes.add((prompt: prompt, answer: answer));
-      onEvent?.call(AgentEvent.info(UiText.t(
-        '⌨️ 已输入: ${answer.isEmpty ? "(回车)" : answer}',
-        '⌨️ Input sent: ${answer.isEmpty ? "(Enter)" : answer}',
-      )));
+      onEvent?.call(AgentEvent.info(UiText.form('⌨️ 已输入: {answer}', '⌨️ Input sent: {answer}', {'answer': answer.isEmpty ? (UiText.zh ? '(回车)' : '(Enter)') : answer})));
     } else {
       onEvent?.call(AgentEvent.info(UiText.t(
         '⌨️ 交互输入已取消或超时，命令将被中断',
@@ -2222,12 +2256,7 @@ class AgentEngine {
                 'ReAct',
                 '计划仍有 ${unfinishedPlanSteps.length} 个未完成项，要求更新计划后再 finish '
                     '(重试 $_planFinishRetryCount/$_maxPlanFinishRetries)');
-            onEvent?.call(AgentEvent.info(UiText.t(
-                '⚠️ 计划还有 ${unfinishedPlanSteps.length} 个未完成项，要求逐项核对后再收尾 '
-                    '($_planFinishRetryCount/$_maxPlanFinishRetries)',
-                '⚠️ Plan still has ${unfinishedPlanSteps.length} unfinished item(s); '
-                    'asking to review each one before finishing '
-                    '($_planFinishRetryCount/$_maxPlanFinishRetries)')));
+            onEvent?.call(AgentEvent.info(UiText.form('⚠️ 计划还有 {left} 个未完成项，要求逐项核对后再收尾 ({retry}/{maxRetry})', '⚠️ Plan still has {left} unfinished item(s); asking to review each one before finishing ({retry}/{maxRetry})', {'left': unfinishedPlanSteps.length, 'retry': _planFinishRetryCount, 'maxRetry': _maxPlanFinishRetries})));
             final unfinishedTitles =
                 unfinishedPlanSteps.map((s) => '- ${s.title}').join('\n');
             _conversationHistory.add(ChatMessage.create(
@@ -2379,15 +2408,7 @@ class AgentEngine {
       // 触的是引擎硬顶而非用户设置 —— 不说清楚的话，用户会去设置里找那个
       // 数字，然后发现是 0（"不设限"），以为程序算错了。
       if (hitHardCap) {
-        onEvent?.call(AgentEvent.info(UiText.t(
-            '⛔ 已触及单任务硬上限（$hardMaxSteps 步）。'
-                '这不是你在设置里设的数值 —— 引擎始终保留一个绝对上限，'
-                '防止无限循环在无人看管时持续消耗额度。'
-                '若任务确实需要更多步，请拆成多个任务分次执行。',
-            '⛔ Reached the per-task hard limit ($hardMaxSteps steps). '
-                'This is not your configured value — the engine always keeps '
-                'an absolute ceiling so a runaway loop cannot burn quota '
-                'unattended. Split the task if it genuinely needs more steps.')));
+        onEvent?.call(AgentEvent.info(UiText.form('⛔ 已触及单任务硬上限（{steps} 步）。这不是你在设置里设的数值 —— 引擎始终保留一个绝对上限，防止无限循环在无人看管时持续消耗额度。若任务确实需要更多步，请拆成多个任务分次执行。', '⛔ Reached the per-task hard limit ({steps} steps). This is not your configured value — the engine always keeps an absolute ceiling so a runaway loop cannot burn quota unattended. Split the task if it genuinely needs more steps.', {'steps': hardMaxSteps})));
       }
     }
 
@@ -2894,11 +2915,12 @@ class AgentEngine {
     // 上限 2 次防网络抖动烧配额；提前执行已触发时不可重试——命令已经发出去了，
     // 重试会二次执行，退回抛错走 failed 路径（与历史行为一致）。
     if (streamTimedOut) {
-      final canRetry = !commandDetectedNotified && _aiStreamTimeoutRetries < 2;
+      final canRetry = !commandDetectedNotified &&
+          _aiStreamTimeoutRetries < _maxAiStreamTimeoutRetries;
       agentLogger.warn(
           'AI',
           'AI 流超时，丢弃已收 ${fullResponseBuffer.length} 字符'
-              '（${canRetry ? '重试第 ${_aiStreamTimeoutRetries + 1}/2 次' : '不再重试'}）');
+              '（${canRetry ? '重试第 ${_aiStreamTimeoutRetries + 1}/$_maxAiStreamTimeoutRetries 次' : '不再重试'}）');
       if (!canRetry) {
         throw TimeoutException('AI 响应超时（${aiResponseTimeout.inSeconds}s 无数据）');
       }
@@ -2926,6 +2948,10 @@ class AgentEngine {
         myGeneration: myGeneration,
       );
     }
+
+    // WP3：本轮 AI 响应已完整成功收流（非超时/取消/代际失效），连续超时
+    // 计数归零。只统计连续超时，避免长任务里零星超时累计到上限误杀。
+    _aiStreamTimeoutRetries = 0;
 
     _lastInvalidFcCalls = List.unmodifiable(invalidFcCalls);
     for (final call in invalidFcCalls) {
@@ -3423,10 +3449,7 @@ class AgentEngine {
     }
     if (skipped.isNotEmpty && active()) {
       agentLogger.warn('ReAct', '本轮命令数超过上限，${skipped.length} 条未执行');
-      onEvent?.call(AgentEvent.info(UiText.t(
-        '⚠️ 本轮声明了 ${skipped.length} 条额外命令，超过单次执行上限（$maxFollowUps），未执行。请分批提交。',
-        '${skipped.length} additional commands exceeded the per-turn limit ($maxFollowUps) and were skipped. Submit them in smaller batches.',
-      )));
+      onEvent?.call(AgentEvent.info(UiText.form('⚠️ 本轮声明了 {skipped} 条额外命令，超过单次执行上限（{max}），未执行。请分批提交。', '{skipped} additional commands exceeded the per-turn limit ({max}) and were skipped. Submit them in smaller batches.', {'skipped': skipped.length, 'max': maxFollowUps})));
       // 写入对话历史：让 AI 在下一轮知道哪些命令还没跑，避免重复声明或遗漏
       _conversationHistory.add(ChatMessage.create(
         role: 'user',
@@ -3795,11 +3818,7 @@ class AgentEngine {
             agentLogger.warn('Audit', '审计日志写入失败(dry-run 阻止): $e');
           }
         }
-        onEvent?.call(AgentEvent.info(UiText.t(
-            '⛔ 变更预检未通过，命令未执行。\n预检: ${dryRun.command}\n'
-                '${dryRun.output}',
-            '⛔ Change dry-run failed; command was not run.\n'
-                'Validator: ${dryRun.command}\n${dryRun.output}')));
+        onEvent?.call(AgentEvent.info(UiText.form('⛔ 变更预检未通过，命令未执行。\n预检: {command}\n{output}', '⛔ Change dry-run failed; command was not run.\nValidator: {command}\n{output}', {'command': dryRun.command, 'output': dryRun.output})));
         final observation = '观测: 变更预检未通过，命令未执行。\n'
             '预检命令: ${dryRun.command}\n'
             '输出: ${dryRun.output}\n'
@@ -3842,11 +3861,7 @@ class AgentEngine {
       final modeLabel = _permissionMode == AgentPermissionMode.ask
           ? UiText.t('询问', 'Ask')
           : UiText.t('自动', 'Auto');
-      onEvent?.call(AgentEvent.info(UiText.t(
-          '${highRisk ? '⛔' : '⚠️'} ${highRisk ? '高危命令' : '高风险命令'}'
-              '需要确认（$modeLabel模式）: `$command`\n风险说明: $reason',
-          '${highRisk ? '⛔' : '⚠️'} ${highRisk ? 'High-risk command' : 'Risky command'}'
-              ' needs confirmation ($modeLabel mode): `$command`\nRisk: $reason')));
+      onEvent?.call(AgentEvent.info(UiText.form('{icon} {level}需要确认（{mode}模式）: `{command}`\n风险说明: {reason}', '{icon} {level} needs confirmation ({mode} mode): `{command}`\nRisk: {reason}', {'icon': highRisk ? '⛔' : '⚠️', 'level': highRisk ? UiText.t('高危命令', 'High-risk command') : UiText.t('高风险命令', 'Risky command'), 'mode': modeLabel, 'command': command, 'reason': reason})));
 
       _currentTask = _currentTask!.copyWith(
         status: AgentStatus.waitingConfirm,
@@ -4914,7 +4929,7 @@ class AgentEngine {
           .add(ChatMessage.create(role: 'user', content: observation));
       _trimMessages(_conversationHistory);
       _noCommandRetryCount++;
-      if (_noCommandRetryCount >= _maxNoCommandRetries) {
+      if (_noCommandRetryExhausted(_noCommandRetryCount)) {
         agentLogger.warn('ReAct', '工具调用重试次数耗尽');
         // R5: 所有终态路径必须设终态 + emit finish + flush 流式内容
         _finishTask(success: false, summary: L10n.str.toolRetryExhausted);
@@ -4975,7 +4990,7 @@ class AgentEngine {
             role: 'user', content: '观测: $alias 调用缺少 command 参数（要执行的命令），请重试。'));
         _trimMessages(_conversationHistory);
         _noCommandRetryCount++;
-        if (_noCommandRetryCount >= _maxNoCommandRetries) {
+        if (_noCommandRetryExhausted(_noCommandRetryCount)) {
           _finishTask(success: false, summary: L10n.str.toolRetryExhausted);
           return false;
         }
@@ -5024,7 +5039,7 @@ class AgentEngine {
       _trimMessages(_conversationHistory);
       // 与 toolName.isEmpty 路径一致：累计重试次数，防止 AI 反复调用不存在的工具造成死循环
       _noCommandRetryCount++;
-      if (_noCommandRetryCount >= _maxNoCommandRetries) {
+      if (_noCommandRetryExhausted(_noCommandRetryCount)) {
         if (block.reason == ToolGateReason.unknownTool) {
           agentLogger.warn('ReAct', '未知工具调用重试次数耗尽');
         }
@@ -5133,10 +5148,7 @@ class AgentEngine {
         await _changePlans.markStatus(
             toolPlan.id, ChangePlanStatus.dryRunBlocked);
         if (!stillCurrent() || !active()) return false;
-        final message = UiText.t(
-            '⛔ 变更预检未通过，工具 $toolName 未执行。\n预检: ${dryRun.command}\n${dryRun.output}',
-            '⛔ Change dry-run failed; tool $toolName was not run.\n'
-                'Validator: ${dryRun.command}\n${dryRun.output}');
+        final message = UiText.form('⛔ 变更预检未通过，工具 {tool} 未执行。\n预检: {command}\n{output}', '⛔ Change dry-run failed; tool {tool} was not run.\nValidator: {command}\n{output}', {'tool': toolName, 'command': dryRun.command, 'output': dryRun.output});
         onEvent?.call(AgentEvent.info(message));
         onEvent?.call(AgentEvent.result(
           commandId: toolCommandEvent.id,
@@ -5409,7 +5421,9 @@ class AgentEngine {
   /// 返回 true 表示继续循环，false 表示任务结束
   Future<bool> _handleNoCommand() async {
     _noCommandRetryCount++;
-    if (_noCommandRetryCount <= _maxNoCommandRetries) {
+    // WP3：与其他无命令/无效工具路径统一阈值边界：达到 max 即耗尽终止，
+    // 只有 count < max 才继续发提示（原先 `<=` 会多放行一次）。
+    if (!_noCommandRetryExhausted(_noCommandRetryCount)) {
       agentLogger.info('ReAct',
           'AI 未生成命令，发送继续提示 (重试 $_noCommandRetryCount/$_maxNoCommandRetries)');
       // 用户禁止执行命令时不能再催"去执行命令"，否则提示词和用户约束对着干。
@@ -5481,8 +5495,7 @@ class AgentEngine {
         .where((j) => j.taskId == task.id && j.isActive)
         .take(3)
         .map((j) => OperationBadge(
-              text: UiText.t(
-                  '后台作业仍在运行: ${j.id}', 'Background job still running: ${j.id}'),
+              text: UiText.form('后台作业仍在运行: {id}', 'Background job still running: {id}', {'id': j.id}),
               level: 'info',
             ))
         .toList(growable: false);
@@ -5575,7 +5588,7 @@ class AgentEngine {
     final completionMessage =
         _accumulatedMessage.isNotEmpty ? _accumulatedMessage : finishSummary;
 
-    _terminationGuard.terminate(
+    final emitted = _terminationGuard.terminate(
       status: success ? AgentStatus.completed : AgentStatus.failed,
       finishState: finishState,
       writeStatus: (status) {
@@ -5618,6 +5631,12 @@ class AgentEngine {
       },
       cleanup: _cleanupAfterTermination,
     );
+
+    // WP3/R5：只有 Guard 实际完成本代际终态转换（emitted=true）才执行
+    // 完成通知/记忆等副作用；已终态、代际不符或被拒（暂停中）路径直接返回，
+    // 不得重复通知或重复写记忆。
+    if (!emitted) return;
+    _completionSideEffectCount++;
 
     // 任务完成通知（异步，不阻塞引擎）
     _notifyTaskCompletion(success: success, startTime: startTime);
@@ -6975,10 +6994,7 @@ $hostList
       if (drops > 0) '保险丝丢弃 $drops 条早期消息',
       if (freed > 0) '清理旧观测省出 $freed 字符',
     ];
-    onEvent?.call(AgentEvent.info(UiText.t(
-      '⚠️ 上下文压力：${parts.join('，')}。原文仍在会话记录中。',
-      '⚠️ Context pressure: ${parts.join('; ')}. Original text remains in the session log.',
-    )));
+    onEvent?.call(AgentEvent.info(UiText.form('⚠️ 上下文压力：{parts}。原文仍在会话记录中。', '⚠️ Context pressure: {parts}. Original text remains in the session log.', {'parts': parts.join(UiText.zh ? '，' : '; ')})));
   }
 
   Future<void> collectSystemInfo(CommandExecutor executor) async {

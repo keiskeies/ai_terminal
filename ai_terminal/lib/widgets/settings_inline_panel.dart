@@ -6,7 +6,6 @@ import 'package:local_auth/local_auth.dart';
 
 import '../core/constants.dart';
 import '../core/app_toast.dart';
-import '../core/credentials_store.dart';
 import '../core/terminal_keybindings.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
@@ -20,6 +19,7 @@ import '../providers/knowledge_rule_provider.dart';
 import '../services/ai_model_selection_service.dart';
 import '../services/change_window_service.dart';
 import '../services/daos.dart';
+import '../services/host_deletion_service.dart';
 import '../services/host_memory_rules.dart';
 import '../services/mcp_manager.dart';
 import '../services/mcp_models.dart';
@@ -382,8 +382,7 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
   Widget _endpointRow(ThemeColors tc, AIEndpoint e) {
     if (_pendingDelete == e.id) {
       return InlineConfirm(
-        message: UiText.t('删除「${e.name}」及其 ${e.models.length} 个模型？',
-            'Delete "${e.name}" and its ${e.models.length} models?'),
+        message: UiText.form('删除「{name}」及其 {count} 个模型？', 'Delete "{name}" and its {count} models?', {'name': e.name, 'count': e.models.length}),
         onCancel: () => setState(() => _pendingDelete = null),
         onConfirm: () async {
           await ref.read(aiEndpointsProvider.notifier).deleteEndpoint(e.id);
@@ -861,26 +860,44 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
     );
   }
 
-  /// 清空主机、模型、会话、快捷命令与全部设置。
+  /// 清空本机数据：全部业务表 + 全部 cred: 凭据（覆盖所有 type）。
   /// 不可逆操作，沿用「输入 DELETE 才放行」。
+  ///
+  /// 修复点：之前只清 6 张表、且按 endpoint id 逐条删 apiKey，会漏掉其它
+  /// type 的凭据（密码/私钥/sudo）和十多个业务表（会话/台账/计划…）。
+  /// 清空失败必须让用户看到：事务失败会抛，凭据失败会在 warnings 里。
   Future<void> _performClear() async {
-    await HostsDao.clearAll();
-    for (final e in AIEndpointsDao.cached) {
-      await CredentialsStore.delete(hostId: e.id, type: 'apiKey');
+    try {
+      final warnings = await LocalDataClearService.clearAll();
+      if (!mounted) return;
+      if (warnings.isNotEmpty) {
+        showTopSnackBar(
+          context,
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!
+                .securityClearFailed(warnings.join('; '))),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      showTopSnackBar(
+        context,
+        SnackBar(
+          content: Text(UiText.t('本机数据已清除', 'Local data cleared')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showTopSnackBar(
+        context,
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.securityClearFailed('$e')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
-    await AIModelsDao.clearAll();
-    await AIEndpointsDao.clearAll();
-    await ChatSessionsDao.clearAll();
-    await SnippetsDao.clearAll();
-    await SettingsDao.clear();
-    if (!mounted) return;
-    showTopSnackBar(
-      context,
-      SnackBar(
-        content: Text(UiText.t('本机数据已清除', 'Local data cleared')),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   Future<void> _toggleAppLock(bool value) async {
@@ -965,8 +982,7 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
   Widget _mcpRow(ThemeColors tc, McpManager manager, McpServerConfig c) {
     if (_pendingDelete == c.id) {
       return InlineConfirm(
-        message: UiText.t('删除「${c.name}」？本机保存的 headers / env / token 一并清理。',
-            'Delete "${c.name}"? Its headers/env/token on this machine are removed too.'),
+        message: UiText.form('删除「{name}」？本机保存的 headers / env / token 一并清理。', 'Delete "{name}"? Its headers/env/token on this machine are removed too.', {'name': c.name}),
         onCancel: () => setState(() => _pendingDelete = null),
         onConfirm: () async {
           await manager.deleteServer(c.id);
@@ -1345,8 +1361,7 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
           for (final r in rules)
             if (_pendingDelete == r.id)
               InlineConfirm(
-                message: UiText.t('删除「${r.title}」？AI 不再遵循这条约定。',
-                    'Delete "${r.title}"? The AI stops following it.'),
+                message: UiText.form('删除「{title}」？AI 不再遵循这条约定。', 'Delete "{title}"? The AI stops following it.', {'title': r.title}),
                 onCancel: () => setState(() => _pendingDelete = null),
                 onConfirm: () async {
                   await notifier.deleteRule(r.id);
@@ -1421,11 +1436,10 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
       case KnowledgeRuleScope.global:
         return UiText.t('所有主机', 'All hosts');
       case KnowledgeRuleScope.group:
-        return UiText.t('主机组 · ${r.group ?? ''}', 'Group · ${r.group ?? ''}');
+        return UiText.form('主机组 · {group}', 'Group · {group}', {'group': r.group ?? ''});
       case KnowledgeRuleScope.host:
         final host = HostsDao.getCachedById(r.hostId ?? '');
-        return UiText.t('主机 · ${host?.name ?? r.hostId ?? ''}',
-            'Host · ${host?.name ?? r.hostId ?? ''}');
+        return UiText.form('主机 · {host}', 'Host · {host}', {'host': host?.name ?? r.hostId ?? ''});
     }
   }
 
@@ -2024,8 +2038,8 @@ class _ClearDataConfirmState extends State<_ClearDataConfirm> {
         children: [
           Text(
             UiText.t(
-              '会删除：主机与密码、AI 模型配置、会话记录、快捷命令、全部设置。不可恢复。',
-              'Removes hosts and passwords, AI model config, chats, snippets and all settings. This cannot be undone.',
+              '将清除全部本机数据（主机、会话、审计、凭据、工作流等），此操作不可撤销。',
+              'This clears all local data (hosts, conversations, audit logs, credentials, workflows, etc.). This cannot be undone.',
             ),
             style:
                 TextStyle(fontSize: fMicro, color: tc.textMain, height: 1.35),
@@ -2265,8 +2279,7 @@ class _WebSearxngFormState extends State<_WebSearxngForm> {
     final tc = ThemeColors.of(context);
     final signupUrl = WebSearchProvider.searxng.signupUrl;
     return InlineSheet(
-      title: UiText.t('${widget.provider.displayName} 实例',
-          '${widget.provider.displayName} instance'),
+      title: UiText.form('{name} 实例', '{name} instance', {'name': widget.provider.displayName}),
       onBack: widget.onCancel,
       error: _error,
       actions: [
@@ -2458,12 +2471,7 @@ class _WebTestPanelState extends State<_WebTestPanel> {
         if (response != null) ...[
           const SizedBox(height: 8),
           Text(
-            UiText.t(
-              '共 ${response.results.length} 条结果 · '
-                  '${response.successCount} 个后端成功 · ${response.failureCount} 个失败',
-              '${response.results.length} results · '
-                  '${response.successCount} ok · ${response.failureCount} failed',
-            ),
+            UiText.form('共 {total} 条结果 · {ok} 个后端成功 · {failed} 个失败', '{total} results · {ok} ok · {failed} failed', {'total': response.results.length, 'ok': response.successCount, 'failed': response.failureCount}),
             style:
                 TextStyle(fontSize: fMicro, color: tc.textMuted, height: 1.35),
           ),

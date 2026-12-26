@@ -29,10 +29,10 @@ jobs:
         run: |
           cd ai_terminal
           flutter pub get
-      - name: Generate code (build_runner)
+      - name: Generate localization sources
         run: |
           cd ai_terminal
-          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
       - name: Analyze
         run: |
           cd ai_terminal

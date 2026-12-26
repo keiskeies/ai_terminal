@@ -333,10 +333,7 @@ class _SettingsAboutRowsState extends ConsumerState<SettingsAboutRows> {
     }
     final lastTime = crashReporter.lastCrashTime;
     if (lastTime != null) {
-      return UiText.t(
-        '上次崩溃: ${_formatTime(lastTime)}',
-        'Last crash: ${_formatTime(lastTime)}',
-      );
+      return UiText.form('上次崩溃: {v1}', 'Last crash: {v1}', {'v1': _formatTime(lastTime)});
     }
     return UiText.t('崩溃日志与健康状态', 'Crash log and health');
   }
@@ -490,8 +487,7 @@ class _VersionCardState extends State<_VersionCard> {
           Icons.downloading_rounded,
         ),
       _UpdateState.available => (
-          UiText.t('发现新版本 ${_latest?.version ?? ''}，点击查看',
-              'Version ${_latest?.version ?? ''} available — tap to open'),
+          UiText.form('发现新版本 {v1}，点击查看', 'Version {v1} available — tap to open', {'v1': _latest?.version ?? ''}),
           tc.brand,
           Icons.system_update_alt_rounded,
         ),

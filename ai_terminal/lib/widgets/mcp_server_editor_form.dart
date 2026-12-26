@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
+import '../core/mcp_url_security.dart';
 import '../services/mcp_models.dart';
 import 'inline_form.dart';
 
@@ -127,13 +128,9 @@ class _McpServerEditorFormState extends State<McpServerEditorForm> {
         return;
       }
     } else {
-      final uri = Uri.tryParse(_url.text.trim());
-      if (uri == null ||
-          !uri.hasScheme ||
-          (uri.scheme != 'http' && uri.scheme != 'https') ||
-          uri.host.isEmpty) {
-        setState(() => _error = UiText.t(
-            '服务器 URL 必须是 http(s) 地址', 'Server URL must be an http(s) address'));
+      final urlError = mcpHttpUrlError(_url.text);
+      if (urlError != null) {
+        setState(() => _error = urlError);
         return;
       }
     }

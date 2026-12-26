@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mcp_dart/mcp_dart.dart';
 
 import '../core/ui_text.dart';
+import '../core/mcp_url_security.dart';
 import 'mcp_models.dart';
 import 'mcp_oauth.dart';
 import '../core/l10n_holder.dart';
@@ -243,14 +244,8 @@ class McpConnection {
   }
 
   Uri _parseHttpUri(String raw) {
-    final uri = Uri.tryParse(raw.trim());
-    if (uri == null ||
-        !uri.hasScheme ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty) {
-      throw ArgumentError('MCP URL 无效：$raw');
-    }
-    return uri;
+    // 保存配置与建立连接使用同一校验：仅 https 或回环 http。
+    return parseMcpHttpUrl(raw);
   }
 
   String _resolveStdioCommand(String raw) {

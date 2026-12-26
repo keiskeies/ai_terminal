@@ -175,12 +175,9 @@ class ToolDisplayFormatter {
     final sep = UiText.zh ? '、' : ', ';
     final head = names.take(3).join(sep);
     final tail = names.length > 3
-        ? UiText.t(' 等 ${names.length} 台', ' and ${names.length} in total')
+        ? UiText.form(' 等 {length} 台', ' and {length} in total', {'length': names.length})
         : '';
-    return UiText.t(
-      '将在 ${names.length} 台主机上执行：$head$tail',
-      'Runs on ${names.length} hosts: $head$tail',
-    );
+    return UiText.form('将在 {length} 台主机上执行：{head}{tail}', 'Runs on {length} hosts: {head}{tail}', {'length': names.length, 'head': head, 'tail': tail});
   }
 
   static String describe(

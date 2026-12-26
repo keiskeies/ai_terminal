@@ -181,7 +181,7 @@ class CommandPreflight {
     final syntaxReason = unclosed ?? reliability;
     if (syntaxReason != null) {
       emitInfo(AgentEvent.info(
-          '🧩 ${UiText.t('命令无法可靠执行: $syntaxReason', 'Command cannot be executed reliably: $syntaxReason')}\n${UiText.t('命令', 'Command')}: `$command`'));
+          '🧩 ${UiText.form('命令无法可靠执行: {syntaxReason}', 'Command cannot be executed reliably: {syntaxReason}', {'syntaxReason': syntaxReason})}\n${UiText.t('命令', 'Command')}: `$command`'));
       // 未闭合命令的完整说法：只写「双引号未闭合」时，模型与用户都看不出
       // "命令根本没进 shell"，下一轮很可能原样再交一遍。
       final unclosedReason = unclosed == null

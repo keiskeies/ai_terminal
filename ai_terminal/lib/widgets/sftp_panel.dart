@@ -498,8 +498,7 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
         title: Text(UiText.t('确认删除', 'Confirm delete'),
             style: TextStyle(color: tc.error, fontSize: fSmall)),
         content: Text(
-            UiText.t('确定删除 "${entry.name}" 吗？此操作不可恢复。',
-                'Delete "${entry.name}"? This cannot be undone.'),
+            UiText.form('确定删除 "{name}" 吗？此操作不可恢复。', 'Delete "{name}"? This cannot be undone.', {'name': entry.name}),
             style: const TextStyle(fontSize: fSmall)),
         actions: [
           TextButton(
@@ -746,9 +745,15 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
       showTopSnackBar(
         context,
         SnackBar(
-          content: Text(UiText.t(
-              '拖拽上传完成: $uploaded 项${failed > 0 ? '，失败 $failed 项' : ''}',
-              'Drop upload complete: $uploaded item(s)${failed > 0 ? ', $failed failed' : ''}')),
+          content: Text(UiText.form(
+              '拖拽上传完成: {uploaded} 项{failedSuffix}',
+              'Drop upload complete: {uploaded} item(s){failedSuffix}',
+              {
+                'uploaded': uploaded,
+                'failedSuffix': failed > 0
+                    ? (UiText.zh ? '，失败 $failed 项' : ', $failed failed')
+                    : '',
+              })),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),

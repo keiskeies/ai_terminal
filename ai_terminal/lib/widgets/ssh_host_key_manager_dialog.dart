@@ -105,10 +105,7 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
       setState(() {
         _preview = null;
         _selectedImports.clear();
-        _message = UiText.t(
-          '导入完成：新增 ${result.added}，撤销 ${result.revoked}，跳过 ${result.skipped}',
-          'Imported: ${result.added} added, ${result.revoked} revoked, ${result.skipped} skipped',
-        );
+        _message = UiText.form('导入完成：新增 {added}，撤销 {revoked}，跳过 {skipped}', 'Imported: {added} added, {revoked} revoked, {skipped} skipped', {'added': result.added, 'revoked': result.revoked, 'skipped': result.skipped});
       });
       await _load();
     } catch (error) {
@@ -161,7 +158,7 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
       _message = result.skipped.isEmpty
           ? UiText.t('已生成 known_hosts，可复制或保存',
               'known_hosts generated; copy or save it')
-          : '${UiText.t('已生成，跳过 ${result.skipped.length} 条', 'Generated; ${result.skipped.length} skipped')}\n${result.skipped.join('\n')}';
+          : '${UiText.form('已生成，跳过 {length} 条', 'Generated; {length} skipped', {'length': result.skipped.length})}\n${result.skipped.join('\n')}';
     });
     showDialog<void>(
       context: context,
@@ -281,7 +278,7 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
                                     color: tc.textSub, fontSize: fMicro)),
                           )),
                       ..._preview!.issues.map((issue) => Text(
-                            '${UiText.t('第 ${issue.line} 行', 'Line ${issue.line}')}: ${issue.message}',
+                            '${UiText.form('第 {line} 行', 'Line {line}', {'line': issue.line})}: ${issue.message}',
                             style: TextStyle(color: tc.warn, fontSize: fMicro),
                           )),
                     ],

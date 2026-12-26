@@ -4,15 +4,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite/sqflite.dart' as plain_sqflite;
 import 'package:sqflite_sqlcipher/sqflite.dart' as sqlcipher;
-import 'package:crypto/crypto.dart' as crypto;
 import 'dart:async';
 import 'dart:io';
-import 'dart:convert';
 import '../services/daos.dart';
 import '../services/conversation_service.dart';
 import '../services/agent_logger.dart';
 import '../providers/agent_provider.dart';
 import 'credentials_store.dart';
+import 'database_startup_exception.dart';
 import 'security/database_key_manager.dart';
 import 'security/database_key_rotation.dart';
 import 'security/database_migration.dart';
@@ -53,60 +52,128 @@ class DbInit {
     if (!await dbDir.exists()) {
       await dbDir.create(recursive: true);
     }
+    await _initAtPath(dbPath);
+    // K1：这里不再调用 _loadAllCaches()。启动方（main.dart）只在确定性顺序里
+    // 显式调用一次 DbInit.reloadCaches()，避免启动期重复加载缓存。
+    debugPrint('[DbInit] 初始化成功: $dbPath (v$_schemaVersion, encrypted)');
+  }
 
+  static Future<void> _initAtPath(String dbPath) async {
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       await _initDesktop(dbPath);
     } else if (Platform.isAndroid || Platform.isIOS) {
       await _initMobile(dbPath);
     } else {
-      throw const DatabaseMigrationException('不支持的平台，无法打开加密数据库');
+      throw const DatabaseStartupException(
+        DatabaseStartupFailureKind.unknown,
+        '不支持的平台，无法打开加密数据库',
+      );
     }
-
-    // 加载所有 DAO 内存缓存（供 sync 读路径使用）
-    await _loadAllCaches();
-
-    debugPrint('[DbInit] 初始化成功: $dbPath (v$_schemaVersion, encrypted)');
   }
 
-  static Future<void> _initDesktop(String dbPath) async {
+  /// 测试钩子：用显式密码在临时路径上执行桌面端初始化（不触碰真实用户库）。
+  @visibleForTesting
+  static Future<void> initDesktopForTesting(
+    String dbPath, {
+    required String password,
+  }) async {
+    await _initDesktop(dbPath, passwordOverride: password);
+  }
+
+  /// 测试钩子：关闭并清空当前句柄（不执行正常关库的刷盘队列）。
+  @visibleForTesting
+  static Future<void> resetForTesting() async {
+    final db = _db;
+    _db = null;
+    if (db != null) {
+      try {
+        await db.close();
+      } catch (_) {}
+    }
+  }
+
+  static Future<void> _initDesktop(
+    String dbPath, {
+    String? passwordOverride,
+  }) async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
 
     // 获取数据库加密密码（基于 OS 主密钥）
-    final password = CredentialsStore.getDatabasePassword();
+    final password = passwordOverride ?? CredentialsStore.getDatabasePassword();
 
     // 检测旧明文 DB 并迁移到加密格式（仅首次升级时执行）
     await _migratePlaintextDbIfNeeded(dbPath, password);
 
-    // 尝试打开加密 DB；若密钥不匹配，尝试旧密钥候选列表后再决定是否归档。
-    //
-    // 历史背景：早期版本 Keychain 主密钥会因 ad-hoc 重签名变化，导致每次 build 后
-    // 密钥不同 → 加密 DB 解不开 → 数据丢失。现已改用 IOPlatformUUID 派生稳定密钥，
-    // 但用户历史 DB 可能由旧密钥加密。这里尝试候选密钥列表解密旧库：
-    //   1. 当前主密钥（IOPlatformUUID 派生）
-    //   2. debug 稳定密钥（SHA256 of "com.keiskei.aiterminal.debug.masterkey.v1"）
-    //   3. legacy 硬编码密钥（'A1TerminalSecureKey2024XYZ!@#$%^'）
-    // 任一成功即用该密钥解出数据 → 用当前主密钥重加密保存。
-    // 全部失败才归档 + 新建空 DB。
+    // 先用只读连接 + PRAGMA key 验证密钥（只做最小查询，不迁移 schema）。
+    // 失败时必须 fail closed：不尝试旧密钥、不归档、不新建空库。
+    await _verifyExistingDatabaseKey(dbPath, password);
+
+    // 密钥已验证通过，才允许打开并执行 schema 迁移。
     try {
       _db = await _openEncryptedDb(dbPath, password);
     } catch (e) {
-      debugPrint('[DbInit] 当前密钥打开失败，尝试旧密钥候选列表: $e');
-      final recovered = await _tryRecoverWithLegacyKeys(dbPath, password);
-      if (recovered) {
-        debugPrint('[DbInit] ✅ 旧密钥解密成功，数据已用当前密钥重加密');
-      } else {
-        debugPrint('[DbInit] ❌ 所有旧密钥均失败，归档旧 DB 并新建空 DB');
-        await _archiveUnopenableDb(dbPath);
-      }
-      _db = await _openEncryptedDb(dbPath, password);
+      await _closeAfterFailedOpen();
+      throw DatabaseStartupException(
+        _looksLikeKeyError(e)
+            ? DatabaseStartupFailureKind.keyInvalid
+            : DatabaseStartupFailureKind.migrationFailed,
+        _looksLikeKeyError(e)
+            ? '数据库密钥校验通过但打开失败：密钥可能已变化。已保留原库与 WAL/SHM，未归档、未新建空库。'
+            : '数据库 schema 迁移失败。已关闭连接并保留原库与 WAL/SHM（未归档、未新建空库），请修复后重试。',
+        cause: e,
+      );
     }
 
-    // 从 .bak 恢复历史数据（一次性，必须在 _loadAllCaches 之前执行）
-    // .bak 是明文→加密迁移时生成的明文备份。如果当前 DB 是新建的空库
-    // （因密钥交替问题导致数据丢失），从 .bak 恢复用户数据。
-    // 顺序很重要：先恢复到 DB，再加载缓存，否则缓存为空 → UI 显示空数据。
-    await _recoverFromBakIfNeeded(dbPath);
+    // 绝不自动从 .bak 回填数据（用户 .bak 文件保留，供显式恢复入口使用）。
+  }
+
+  /// 用只读连接验证已有加密数据库能否被 [password] 打开。
+  ///
+  /// 只做 `PRAGMA key` + `SELECT count(*) FROM sqlite_master`，不创建表、不迁移、
+  /// 不写文件。文件不存在（新库）或为空时直接通过。
+  static Future<void> _verifyExistingDatabaseKey(
+    String dbPath,
+    String password,
+  ) async {
+    final file = File(dbPath);
+    if (!await file.exists()) return;
+    if (await file.length() == 0) return;
+
+    Database? probe;
+    try {
+      probe = await openDatabase(
+        dbPath,
+        readOnly: true,
+        singleInstance: false,
+        onConfigure: (db) async {
+          await db.execute("PRAGMA key = '${_escapeSqlString(password)}';");
+        },
+      );
+      final rows = await probe.rawQuery('SELECT count(*) AS n FROM sqlite_master');
+      if (rows.isEmpty) {
+        throw const DatabaseMigrationException('密钥校验查询无返回');
+      }
+    } catch (e) {
+      throw DatabaseStartupException(
+        DatabaseStartupFailureKind.keyInvalid,
+        '已有数据库无法用当前主密钥打开（密钥不正确或库文件损坏）。'
+        '已停止初始化：原库与 WAL/SHM 保持原样，未尝试旧密钥、未归档、未新建空库。',
+        cause: e,
+      );
+    } finally {
+      try {
+        await probe?.close();
+      } catch (_) {}
+    }
+  }
+
+  static bool _looksLikeKeyError(Object e) {
+    final text = e.toString().toLowerCase();
+    return text.contains('not a database') ||
+        text.contains('file is not a database') ||
+        text.contains('notadb') ||
+        text.contains('wrong key');
   }
 
   /// 移动端初始化：真实 SQLCipher + 平台安全存储密钥。
@@ -297,6 +364,8 @@ class DbInit {
   /// 跳过的表：
   /// - migration_meta：避免覆盖迁移标记
   /// - credentials_fallback：旧密钥加密的凭据无法用新密钥解密
+  // 只保留给未来的显式用户确认恢复入口；默认启动流程不再调用。
+  // ignore: unused_element
   static Future<void> _recoverFromBakIfNeeded(String dbPath) async {
     final bakPath = '$dbPath$_dbBackupSuffix';
     final bakFile = File(bakPath);
@@ -416,167 +485,6 @@ class DbInit {
     );
   }
 
-  /// 尝试用历史主密钥候选列表解密旧 DB。
-  ///
-  /// 迁移策略：找到能解密的旧密钥后，读出全部表数据 → 删除旧文件 →
-  /// 用当前主密钥新建加密 DB → 写回数据。这样用户从任意旧版本升级到
-  /// IOPlatformUUID 密钥方案都能无感保留数据。
-  ///
-  /// 候选密钥：
-  /// 1. debug 稳定密钥（SHA256 of "com.keiskei.aiterminal.debug.masterkey.v1"）
-  ///    - 用于 debug 构建产生的旧 DB
-  /// 2. legacy 硬编码密钥（'A1TerminalSecureKey2024XYZ!@#$%^'）
-  ///    - 用于更早期版本产生的 DB
-  ///
-  /// 返回 true 表示恢复成功；false 表示所有候选密钥都失败。
-  static Future<bool> _tryRecoverWithLegacyKeys(
-    String dbPath,
-    String currentPassword,
-  ) async {
-    // 候选密钥列表（base64 编码，与 CredentialsStore.getDatabasePassword 格式一致）
-    final candidates = <String>[
-      // debug 稳定密钥：SHA256 of "com.keiskei.aiterminal.debug.masterkey.v1"
-      _sha256Base64('com.keiskei.aiterminal.debug.masterkey.v1'),
-      // legacy 硬编码密钥的 base64
-      // CredentialsStore.getDatabasePassword() 返回 _masterKey.base64，
-      // legacy key 是 Key.fromUtf8('A1TerminalSecureKey2024XYZ!@#$%^')，
-      // 所以密码 = base64(utf8('A1TerminalSecureKey2024XYZ!@#$%^'))
-      base64.encode(utf8.encode('A1TerminalSecureKey2024XYZ!@#\$%^')),
-    ];
-
-    for (int i = 0; i < candidates.length; i++) {
-      final candidate = candidates[i];
-      debugPrint('[DbInit] 尝试候选密钥 #${i + 1}/${candidates.length}');
-      try {
-        // 尝试用候选密钥打开旧 DB（只读模式）
-        final oldDb = await openDatabase(
-          dbPath,
-          readOnly: true,
-          onConfigure: (db) async {
-            await db.execute("PRAGMA key = '${_escapeSqlString(candidate)}';");
-          },
-        );
-        try {
-          // 触发一次实际查询验证密钥正确（错误密钥下 query 会抛 SqlException）
-          await oldDb.rawQuery('SELECT count(*) FROM sqlite_master');
-          debugPrint('[DbInit] 候选密钥 #${i + 1} 解密成功，开始迁移数据');
-
-          // 读出所有表 schema 和数据
-          final tables = await oldDb.rawQuery(
-            "SELECT name, sql FROM sqlite_master WHERE type='table' "
-            "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%'",
-          );
-          final List<Map<String, dynamic>> tableData = [];
-          final List<String> schemaSqls = [];
-          for (final t in tables) {
-            final name = t['name'] as String;
-            final sql = t['sql'] as String?;
-            if (sql != null) schemaSqls.add(sql);
-            final rows = await oldDb.query(name);
-            tableData.add({'name': name, 'rows': rows});
-          }
-          final indexes = await oldDb.rawQuery(
-            "SELECT sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL",
-          );
-          for (final idx in indexes) {
-            final sql = idx['sql'] as String?;
-            if (sql != null) schemaSqls.add(sql);
-          }
-          await oldDb.close();
-
-          // 删除旧加密 DB，用当前密钥新建
-          final dbFile = File(dbPath);
-          if (await dbFile.exists()) {
-            await dbFile.delete();
-          }
-          final newDb = await openDatabase(
-            dbPath,
-            version: _schemaVersion,
-            onConfigure: (db) async {
-              await db.execute(
-                  "PRAGMA key = '${_escapeSqlString(currentPassword)}';");
-            },
-            onCreate: (db, version) async {
-              final batch = db.batch();
-              for (final sql in schemaSqls) {
-                batch.execute(sql);
-              }
-              await batch.commit(noResult: true);
-              for (final td in tableData) {
-                final name = td['name'] as String;
-                final rows = td['rows'] as List<Map<String, dynamic>>;
-                if (rows.isEmpty) continue;
-                final batch = db.batch();
-                for (final row in rows) {
-                  batch.insert(name, row);
-                }
-                await batch.commit(noResult: true);
-                debugPrint('[DbInit] 恢复表 $name: ${rows.length} 行');
-              }
-            },
-          );
-          await newDb.close();
-          return true;
-        } catch (e) {
-          // 该候选密钥解密失败，关闭连接尝试下一个
-          try {
-            await oldDb.close();
-          } catch (_) {}
-          debugPrint('[DbInit] 候选密钥 #${i + 1} 失败: $e');
-        }
-      } catch (e) {
-        debugPrint('[DbInit] 候选密钥 #${i + 1} 打开失败: $e');
-      }
-    }
-    return false;
-  }
-
-  /// SHA-256 哈希并返回 base64 编码（用于派生 debug 稳定密钥）
-  ///
-  /// 与 AppDelegate.swift 中 debug 分支保持一致：
-  ///   SHA256(stableSeed) → 32 字节 raw bytes → base64 编码
-  /// CredentialsStore.getDatabasePassword() 返回的就是这个 base64 字符串。
-  static String _sha256Base64(String input) {
-    final bytes = utf8.encode(input);
-    final digest = crypto.sha256.convert(bytes);
-    return base64.encode(digest.bytes);
-  }
-
-  /// 备份无法打开的加密 DB（用户后续可手动恢复数据），然后删除让 onCreate 重建
-  ///
-  /// 重要：**绝不用 .bak 覆盖当前 DB**。
-  /// 旧实现从 .bak 明文备份恢复，导致每次 Keychain 主密钥变化（ad-hoc 重签名）
-  /// 都把数据库回退到 .bak 的状态，丢失用户在旧密钥期间产生的所有数据。
-  /// 现在改为：保留旧加密 DB 为 `.unopenable-{timestamp}.db`（供事后调查），
-  /// 删除当前 dbPath，让 _openEncryptedDb 的 onCreate 重新创建空 DB。
-  static Future<void> _archiveUnopenableDb(String dbPath) async {
-    final dbFile = File(dbPath);
-    if (!await dbFile.exists()) return;
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final archivePath = '$dbPath.unopenable-$timestamp.db';
-    try {
-      await dbFile.rename(archivePath);
-      debugPrint('[DbInit] 无法打开的加密 DB 已归档: $archivePath');
-      // 仅保留最近 1 个归档，避免磁盘堆积
-      final dir = Directory(p.dirname(dbPath));
-      await for (final entity in dir.list()) {
-        final name = p.basename(entity.path);
-        if (name.startsWith('$dbFileName.unopenable-') &&
-            name.endsWith('.db') &&
-            entity.path != archivePath) {
-          try {
-            await entity.delete();
-          } catch (_) {}
-        }
-      }
-    } catch (e) {
-      debugPrint('[DbInit] 归档失败，直接删除: $e');
-      try {
-        await dbFile.delete();
-      } catch (_) {}
-    }
-  }
-
   /// 检测旧明文 DB 并迁移到加密格式
   ///
   /// 判断逻辑：读取 DB 文件头部 16 字节，明文 SQLite 以 "SQLite format 3\0" 开头。
@@ -596,7 +504,6 @@ class DbInit {
   ) async {
     final dbFile = File(dbPath);
     final backupPath = '$dbPath$_dbBackupSuffix';
-    final backupFile = File(backupPath);
 
     if (!await dbFile.exists()) {
       return; // 新建 DB，无需迁移
@@ -675,42 +582,70 @@ class DbInit {
       await oldDb.close();
     }
 
-    // 2. 重命名旧 DB 为 .bak（若已存在 .bak 则先删除）
-    if (await backupFile.exists()) {
-      await backupFile.delete();
+    // 2. 备份旧明文库到 .bak；已有 .bak 绝不覆盖或删除：改用带时间戳
+    //    的唯一后缀（原备份保持原样）。
+    String targetBackup = backupPath;
+    if (await File(targetBackup).exists()) {
+      final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
+      targetBackup = '$dbPath$_dbBackupSuffix-$stamp';
+      var suffix = 1;
+      while (await File(targetBackup).exists()) {
+        targetBackup = '$dbPath$_dbBackupSuffix-$stamp-$suffix';
+        suffix++;
+      }
     }
-    await dbFile.rename(backupPath);
-    debugPrint('[DbInit] 旧明文 DB 已备份到: $backupPath');
+    await dbFile.rename(targetBackup);
+    debugPrint('[DbInit] 旧明文 DB 已备份到: $targetBackup');
 
-    // 3. 创建新的加密 DB 并写入数据
-    final newDb = await openDatabase(
-      dbPath,
-      version: _schemaVersion,
-      onConfigure: (db) async {
-        await db.execute("PRAGMA key = '${_escapeSqlString(password)}';");
-      },
-      onCreate: (db, version) async {
-        // 重建所有 schema（表 + 索引）
-        final batch = db.batch();
-        for (final sql in schemaSqls) {
-          batch.execute(sql);
-        }
-        await batch.commit(noResult: true);
-
-        // 写入数据
-        for (final td in tableData) {
-          final name = td['name'] as String;
-          final rows = td['rows'] as List<Map<String, dynamic>>;
-          if (rows.isEmpty) continue;
+    // 3. 创建新的加密 DB 并写入数据。失败时把新库改名 .migration-failed 并
+    //    把原明文库复位，绝不留下半写的新库覆盖用户数据。
+    Database? newDb;
+    try {
+      newDb = await openDatabase(
+        dbPath,
+        version: _schemaVersion,
+        onConfigure: (db) async {
+          await db.execute("PRAGMA key = '${_escapeSqlString(password)}';");
+        },
+        onCreate: (db, version) async {
           final batch = db.batch();
-          for (final row in rows) {
-            batch.insert(name, row);
+          for (final sql in schemaSqls) {
+            batch.execute(sql);
           }
           await batch.commit(noResult: true);
-          debugPrint('[DbInit] 写入表 $name: ${rows.length} 行');
+          for (final td in tableData) {
+            final name = td['name'] as String;
+            final rows = td['rows'] as List<Map<String, dynamic>>;
+            if (rows.isEmpty) continue;
+            final b = db.batch();
+            for (final row in rows) {
+              b.insert(name, row);
+            }
+            await b.commit(noResult: true);
+          }
+        },
+      );
+    } catch (e) {
+      try {
+        await newDb?.close();
+      } catch (_) {}
+      // 尽力复位：若新库存在，移到 .failed 名；把原明文备份移回 dbPath。
+      try {
+        final partial = File(dbPath);
+        if (await partial.exists()) {
+          await partial.rename('$dbPath.migration-failed');
         }
-      },
-    );
+        if (await File(targetBackup).exists() &&
+            !await File(dbPath).exists()) {
+          await File(targetBackup).rename(dbPath);
+        }
+      } catch (_) {}
+      throw DatabaseStartupException(
+        DatabaseStartupFailureKind.migrationFailed,
+        '明文数据库迁移到加密格式失败：原库已保留并可恢复，未删除任何备份。',
+        cause: e,
+      );
+    }
     await newDb.close();
 
     debugPrint('[DbInit] 加密 DB 创建成功，明文→加密迁移完成');
@@ -1474,6 +1409,7 @@ class DbInit {
 
   /// 加载所有 DAO 内存缓存
   /// 在 init() 和 migrate() 之后调用，保证 sync 读路径数据可用
+  // ignore: unused_element
   static Future<void> _loadAllCaches() async {
     await reloadCaches();
   }
@@ -1486,13 +1422,14 @@ class DbInit {
     await AuditLogsDao.purgeLegacySecrets();
     // 变更台账不再全量进内存（查询走 SQL 分页），改为启动时按保留期裁剪
     // 超期行（先导出 NDJSON 再删）；失败只告警，不阻塞其他缓存加载。
-    // 先置位再执行：失败也不在同一进程的后续 reloadCaches 里反复重试。
+    // 成功后才置位：失败（异常/裁剪抛错）时保持 false，下一次 reloadCaches
+    // 仍在同进程内重试，不会一次失败就永久跳过本轮启动的裁剪。
     if (!_ledgerPruned) {
-      _ledgerPruned = true;
       try {
         await ChangeRecordsDao.pruneExpired();
+        _ledgerPruned = true;
       } catch (e) {
-        agentLogger.warn('DbInit', '台账保留期裁剪失败(忽略): $e');
+        agentLogger.warn('DbInit', '台账保留期裁剪失败(将重试): $e');
       }
     }
     await Future.wait([

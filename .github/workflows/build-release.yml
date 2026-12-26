@@ -23,10 +23,10 @@ jobs:
         run: |
           cd ai_terminal
           flutter pub get
-      - name: Generate code (build_runner)
+      - name: Generate localization sources
         run: |
           cd ai_terminal
-          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
       - name: Build macOS
         run: |
           cd ai_terminal
@@ -52,10 +52,10 @@ jobs:
         run: |
           cd ai_terminal
           flutter pub get
-      - name: Generate code (build_runner)
+      - name: Generate localization sources
         run: |
           cd ai_terminal
-          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
       # 现有 iOS 工程是 CocoaPods 结构；Flutter 3.47 默认启用 SPM，
       # 在缺少 SPM 集成信息的旧工程上会报 "Xcode workspace not found"。
       - name: Disable Swift Package Manager
@@ -95,10 +95,10 @@ jobs:
         run: |
           cd ai_terminal
           flutter pub get
-      - name: Generate code (build_runner)
+      - name: Generate localization sources
         run: |
           cd ai_terminal
-          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
       - name: Patch Flutter Gradle settings
         run: |
           # Add gradlePluginPortal() to Flutter's settings.gradle.kts so kotlin-dsl plugin can be resolved
@@ -135,10 +135,10 @@ jobs:
         run: |
           cd ai_terminal
           flutter pub get
-      - name: Generate code (build_runner)
+      - name: Generate localization sources
         run: |
           cd ai_terminal
-          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
       - name: Build Windows
         run: |
           cd ai_terminal
@@ -170,10 +170,10 @@ jobs:
         run: |
           cd ai_terminal
           flutter pub get
-      - name: Generate code (build_runner)
+      - name: Generate localization sources
         run: |
           cd ai_terminal
-          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
       - name: Build Linux
         run: |
           cd ai_terminal

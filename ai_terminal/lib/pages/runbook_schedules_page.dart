@@ -87,8 +87,7 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
         title: Text(UiText.t('删除定时任务', 'Delete schedule'),
             style: TextStyle(color: tc.textMain, fontSize: fBody)),
         content: Text(
-          UiText.t('删除「${_runbookName(s.runbookId)}」的定时配置及执行历史？',
-              'Delete the schedule and run history for "${_runbookName(s.runbookId)}"?'),
+          UiText.form('删除「{v1}」的定时配置及执行历史？', 'Delete the schedule and run history for "{v1}"?', {'v1': _runbookName(s.runbookId)}),
           style: TextStyle(color: tc.textSub, fontSize: fSmall),
         ),
         actions: [
@@ -175,7 +174,7 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
           '${record.error == null ? '' : '：${record.error}'}';
       _toast(msg);
     } catch (e) {
-      _toast(UiText.t('执行失败: $e', 'Run failed: $e'));
+      _toast(UiText.form('执行失败: {e}', 'Run failed: {e}', {'e': e}));
     } finally {
       if (mounted) setState(() => _busy.remove(s.id));
     }

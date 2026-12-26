@@ -12,14 +12,16 @@ The Flutter project lives in **`ai_terminal/`**, not the repo root. Every `flutt
 
 ```bash
 flutter pub get
+flutter gen-l10n
 flutter run
 ```
 
-`flutter run` / `flutter test` / `flutter build` auto-run `gen-l10n` when needed — the gitignored `lib/l10n/app_localizations*.dart` are the only generated sources. `dart run build_runner build --delete-conflicting-outputs` still appears in `AGENTS.md` and the CI workflows, but it is **a no-op here** (writes 0 outputs, ~20s): the project has no codegen builders — model serialization is hand-written JSON through `daos.dart`, storage is SQLite not Hive.
+`lib/l10n/app_localizations*.dart` (gitignored) are the only generated sources, produced from the ARB files by `flutter gen-l10n`. `flutter test` does **not** regenerate them: on a clean checkout run `flutter gen-l10n` before `flutter test --no-pub` / `flutter analyze --no-pub` (CI does this explicitly). `dart run build_runner build --delete-conflicting-outputs` is **a no-op here** (writes 0 outputs, ~20s): the project has no codegen builders — model serialization is hand-written JSON through `daos.dart`, storage is SQLite not Hive.
 
 | Task | Command |
 |---|---|
-| Analyze | `flutter analyze` |
+| Generate localization sources (clean checkout) | `flutter gen-l10n` |
+| Analyze | `flutter analyze --no-pub` |
 | All tests | `flutter test --no-pub` |
 | One file | `flutter test --no-pub test/tool_contract_test.dart` |
 | One test by name | `flutter test --no-pub test/knowledge_rules_test.dart --plain-name "分组规则只对该分组主机生效"` |

@@ -22,9 +22,31 @@ import 'services/crash_reporter.dart';
 import 'services/health_check_service.dart';
 import 'services/mcp_manager.dart';
 import 'core/builtin_runbooks.dart';
+import 'core/startup_stages.dart';
 import 'core/security/ssh_host_key_verifier.dart';
 import 'pages/database_startup_failure_page.dart';
 import 'widgets/ssh_host_key_dialog.dart';
+
+/// 供启动完成后的非阻塞提示（SnackBar）使用；MaterialApp 以该 key 挂载 ScaffoldMessenger。
+final GlobalKey<ScaffoldMessengerState> appScaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+
+/// 在首屏非阻塞展示启动阶段失败产生的警告。
+void _showStartupWarnings(List<String> warnings) {
+  if (warnings.isEmpty) return;
+  final messenger = appScaffoldMessengerKey.currentState;
+  if (messenger == null) {
+    debugPrint('[Startup] ScaffoldMessenger 尚未就绪，无法展示启动警告: $warnings');
+    return;
+  }
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(warnings.join('\n')),
+      duration: const Duration(seconds: 8),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -84,17 +106,55 @@ void main() {
       runApp(DatabaseStartupFailureApp(error: e, stackTrace: st));
       return;
     }
-    // 重新加载 DAO 内存缓存，保证 sync 读路径数据一致
-    await DbInit.reloadCaches();
-    // 初始化内置运维工作流模板（首次安装时写入，已有则跳过）
-    await BuiltinRunbooks.initBuiltin();
-    // 完成凭据存储初始化（迁移旧凭据数据，依赖 DbInit 已就绪）
-    await CredentialsStore.init();
-    await ProviderConfigService.init();
-    // 旧「一行一个模型」→「端点 + 模型目录」迁移（幂等，失败下次启动重试）
-    await AIEndpointsMigration.migrateIfNeeded();
-    await ChangeWindowService.load();
-    await NotificationService.load();
+    // 非关键服务初始化：逐个隔离，失败只记录日志并收集警告，不阻断后续阶段。
+    // 关键引导（主密钥、数据库）已在上面单独处理；这里任何阶段抛出都不应白屏。
+    final startupWarnings = await runStartupStages(
+      [
+        const StartupStage(
+          id: 'DbInit.reloadCaches',
+          warning: '本地数据加载失败，部分数据可能未显示',
+          run: DbInit.reloadCaches,
+        ),
+        const StartupStage(
+          id: 'BuiltinRunbooks.initBuiltin',
+          warning: '内置运维工作流模板加载失败',
+          run: BuiltinRunbooks.initBuiltin,
+        ),
+        const StartupStage(
+          id: 'CredentialsStore.init',
+          warning: '凭据存储初始化失败',
+          run: CredentialsStore.init,
+        ),
+        const StartupStage(
+          id: 'ProviderConfigService.init',
+          warning: '模型配置加载失败',
+          run: ProviderConfigService.init,
+        ),
+        const StartupStage(
+          id: 'AIEndpointsMigration.migrateIfNeeded',
+          warning: '旧模型配置迁移失败',
+          run: AIEndpointsMigration.migrateIfNeeded,
+        ),
+        const StartupStage(
+          id: 'ChangeWindowService.load',
+          warning: '变更窗口设置加载失败',
+          run: ChangeWindowService.load,
+        ),
+        const StartupStage(
+          id: 'NotificationService.load',
+          warning: '通知设置加载失败',
+          run: NotificationService.load,
+        ),
+      ],
+      onError: (error, stackTrace, stage) {
+        agentLogger.error('Startup', '${stage.id} 失败: $error（栈见 crash.log）');
+        unawaited(crashReporter
+            .report(error, stackTrace, context: 'Startup.${stage.id}')
+            .catchError((e) {
+          debugPrint('[Startup] crashReporter 写入失败: $e');
+        }));
+      },
+    );
 
     // P2-8: 启动健康检查服务（每 5 分钟检查磁盘可写性 + SSH 池活性）
     // 发现异常通过 agentLogger 输出 WARN/ERROR，不阻塞主流程
@@ -104,17 +164,27 @@ void main() {
     // AppLifecycleObserver 通过 WidgetsBinding.instance.addObserver 持有引用，不会被 GC
     AppLifecycleObserver();
 
-    // MCP 服务器后台加载/连接，不阻塞首屏
-    unawaited(McpManager.instance.init());
-
-    runApp(const ProviderScope(child: AISTerminalApp()));
+    // 必须在 runApp 之前注册 SSH 主机密钥确认 handler，且早于任何 MCP/SSH 连接。
+    // 首帧未就绪（currentContext == null）时返回明确拒绝，而不是抛未捕获异常。
     SshHostKeyPromptService.setHandler((request) {
       final context = appNavigatorKey.currentContext;
       if (context == null) {
-        throw const SshHostKeyVerificationException('当前没有可用的主机密钥确认界面');
+        agentLogger.warn('SshHostKey', '主机密钥确认界面尚未就绪，已拒绝本次连接');
+        return Future.value(const SshHostKeyPromptResponse.reject(
+            errorMessage: '当前没有可用的主机密钥确认界面'));
       }
       return showSshHostKeyDialog(context, request);
     });
+
+    runApp(const ProviderScope(child: AISTerminalApp()));
+
+    // 首屏就绪后非阻塞展示启动警告（SnackBar，不挡主界面）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showStartupWarnings(startupWarnings);
+    });
+
+    // MCP 服务器后台加载/连接，不阻塞首屏；必须在 handler 注册和 runApp 之后。
+    unawaited(McpManager.instance.init());
   }, (error, stack) {
     // Zone 级异常兜底：所有未被 try/catch 捕获的异步异常都到这里
     // 记录到 agent 日志而非让 app 崩溃，确保用户操作不中断
@@ -278,6 +348,7 @@ class AISTerminalApp extends ConsumerWidget {
         Locale('vi'),
       ],
       routerConfig: appRouter,
+      scaffoldMessengerKey: appScaffoldMessengerKey,
       builder: (context, child) {
         // 每次路由重建时更新全局 L10n holder，让非 Widget 类也能访问本地化字符串
         // 语言切换后 context 会重建，此处会同步更新

@@ -6,15 +6,16 @@ import '../core/ui_text.dart';
 
 /// 设置搜索框的固定高度。
 ///
-/// 取自原搜索框（改前抽屉与整页各自硬编码的 36）：36 刚好容下 32px 的图标位
-/// 加 1px 上下边框，再窄会把图标顶到边框；再高则比抽屉顶栏（44）还抢空间。
-const double kSettingsSearchFieldHeight = 36;
+/// 取自原搜索框（改前抽屉与整页各自硬编码的 36）。WP5：清除 ✕ 必须达到
+/// 40dp 的手机触控下限（README.md:66），槽位随之抬到 40，字段高度也必须
+/// 容得下它（否则 IconButton 被压到 36 以下，命中区不达标）。
+const double kSettingsSearchFieldHeight = 44;
 
 /// 搜索框内搜索图标 / 清空图标占的方形槽位。
 ///
-/// 图标本身 15px，槽位 32px：保证触控区不小于 Material 对图标按钮的最小
-/// 视觉密度，同时不把文字输入区挤出 360 宽屏。
-const double _kSearchIconSlot = 32;
+/// 图标本身 15px。WP5：清空 ✕ 是唯一能退掉查询词的出口，命中区必须
+/// ≥ 40dp（README.md:66）；搜索图标只是装饰，但共用同一槽位免得两边不等宽。
+const double _kSearchIconSlot = 40;
 const double _kSearchIconSize = 15;
 
 /// 设置类搜索框（抽屉五分区与整页设置页共用）。
@@ -113,18 +114,27 @@ class _SettingsSearchFieldState extends State<SettingsSearchField> {
               Icon(Icons.search_rounded, size: _kSearchIconSize, color: tc.textSub),
           prefixIconConstraints: const BoxConstraints(
               minWidth: _kSearchIconSlot, minHeight: _kSearchIconSlot),
+          // WP5：清空 ✕ 原来是裸 GestureDetector（Tab 走不到、命中区 32）。
+          // 换成 IconButton —— 自带 Semantics(button) + tooltip，键盘 Tab 可聚焦，
+          // Enter/Space 走 InkWell 的 ActivateIntent 触发 _clear。
           suffixIcon: hasText
-              ? Tooltip(
-                  message: UiText.t('清除搜索', 'Clear search'),
-                  child: Semantics(
-                    button: true,
-                    label: UiText.t('清除搜索', 'Clear search'),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _clear,
-                      child: Icon(Icons.close_rounded,
-                          size: _kSearchIconSize, color: tc.textMuted),
+              ? SizedBox(
+                  width: _kSearchIconSlot,
+                  height: _kSearchIconSlot,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: _kSearchIconSize,
+                    constraints: const BoxConstraints.tightFor(
+                        width: _kSearchIconSlot, height: _kSearchIconSlot),
+                    style: IconButton.styleFrom(
+                      minimumSize:
+                          const Size(_kSearchIconSlot, _kSearchIconSlot),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
+                    tooltip: UiText.t('清除搜索', 'Clear search'),
+                    icon: Icon(Icons.close_rounded,
+                        size: _kSearchIconSize, color: tc.textMuted),
+                    onPressed: _clear,
                   ),
                 )
               : null,
@@ -168,7 +178,7 @@ class SettingsSearchEmptyState extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            UiText.t('没有叫「$query」的设置', 'No setting matches "$query"'),
+            UiText.form('没有叫「{query}」的设置', 'No setting matches "{query}"', {'query': query}),
             style: TextStyle(fontSize: fSmall, color: tc.textSub),
           ),
           const SizedBox(height: pXSmall),

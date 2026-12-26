@@ -326,7 +326,7 @@ class _RunbookEditorFormState extends State<RunbookEditorForm> {
           mono: true,
           maxLines: 10,
           hint:
-              UiText.t('可用 {{host}}、{{user}} 等变量。', 'Use {{host}}, {{user}}…'),
+              UiText.form('可用 {lb}{lb}host{rb}{rb}、{lb}{lb}user{rb}{rb} 等变量。', 'Use {lb}{lb}host{rb}{rb}, {lb}{lb}user{rb}{rb}…', {'lb': '{', 'rb': '}'}),
         ),
       ],
     );

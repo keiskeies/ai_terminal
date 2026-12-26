@@ -373,6 +373,30 @@ class ConversationService {
     }
   }
 
+  /// 数据清除前挂起该主机的延迟刷盘并丢弃未落盘草稿。
+  ///
+  /// 删除主机/清空本机数据时，必须先取消 5 秒延迟 Timer 并丢掉只驻内存的
+  /// 草稿，否则定时器会在行被删掉之后把旧快照 `upsert` 回去，清掉的数据
+  /// 又出现在历史列表里（且草稿还可能在清除后从 `_lookup` 命中并复活）。
+  /// [hostId] 为 null 时作用于全部主机（本机数据全清）。
+  Future<void> suspendForDataClear({String? hostId}) async {
+    final ids = <String>{};
+    for (final entry in _flushTimers.entries) {
+      final conv = _drafts[entry.key] ?? ConversationsDao.getCachedById(entry.key);
+      if (hostId == null || conv?.hostId == hostId) ids.add(entry.key);
+    }
+    for (final id in ids) {
+      _flushTimers.remove(id)?.cancel();
+    }
+    if (hostId == null) {
+      _drafts.clear();
+    } else {
+      _drafts.removeWhere((_, conv) => conv.hostId == hostId);
+      // 其它主机仍在的 draft 不受影响；只丢弃目标主机的草稿。
+    }
+    await ConversationsDao.waitForPendingWrites();
+  }
+
   /// 测试隔离：取消全局单例的日志刷盘 Timer 并清除未落盘草稿。
   @visibleForTesting
   void resetForTesting() {

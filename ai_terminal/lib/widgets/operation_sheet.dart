@@ -492,10 +492,7 @@ class OperationSheet extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              UiText.t(
-                '通过 ${report.passedCount} · 失败 $failed · 无法验证 $unsupported',
-                'Passed ${report.passedCount} · Failed $failed · Unsupported $unsupported',
-              ),
+              UiText.form('通过 {passedCount} · 失败 {failed} · 无法验证 {unsupported}', 'Passed {passedCount} · Failed {failed} · Unsupported {unsupported}', {'passedCount': report.passedCount, 'failed': failed, 'unsupported': unsupported}),
               style: TextStyle(color: tc.textMuted, fontSize: fMicro),
             ),
           ],
@@ -741,10 +738,7 @@ class OperationSheet extends StatelessWidget {
                   rolledBack
                       ? UiText.t('已按逆序回滚本次任务的全部变更',
                           'All changes in this task were rolled back in reverse order')
-                      : UiText.t(
-                          '本次任务已采集 ${report.checkpointEntryCount} 项变更前状态，可整体逆序回滚',
-                          '${report.checkpointEntryCount} pre-change states captured; roll back all in reverse order',
-                        ),
+                      : UiText.form('本次任务已采集 {checkpointEntryCount} 项变更前状态，可整体逆序回滚', '{checkpointEntryCount} pre-change states captured; roll back all in reverse order', {'checkpointEntryCount': report.checkpointEntryCount}),
                   style: TextStyle(color: tc.textSub, fontSize: fMicro),
                 ),
               ],

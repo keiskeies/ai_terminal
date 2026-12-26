@@ -498,8 +498,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    UiText.t('上次失败原因：$lastError',
-                        'Last failure: $lastError'),
+                    UiText.form('上次失败原因：{lastError}', 'Last failure: {lastError}', {'lastError': lastError}),
                     style: TextStyle(
                         color: tc.textSub, fontSize: fSmall, height: 1.4),
                   ),
@@ -696,31 +695,24 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     // 把它们压成一句"回滚成功"会在"跳过 3 步"时变成假消息。
     final parts = <String>[];
     if (report.reverted > 0) {
-      parts.add(UiText.t('已回滚 ${report.reverted} 步',
-          '${report.reverted} step(s) reverted'));
+      parts.add(UiText.form('已回滚 {reverted} 步', '{reverted} step(s) reverted', {'reverted': report.reverted}));
     }
     if (report.skippedIrreversible > 0) {
-      parts.add(UiText.t('${report.skippedIrreversible} 步不可逆已跳过',
-          '${report.skippedIrreversible} irreversible step(s) skipped'));
+      parts.add(UiText.form('{skippedIrreversible} 步不可逆已跳过', '{skippedIrreversible} irreversible step(s) skipped', {'skippedIrreversible': report.skippedIrreversible}));
     }
     if (report.skippedUserModified > 0) {
-      parts.add(UiText.t('${report.skippedUserModified} 步已被你手工改过，未覆盖',
-          '${report.skippedUserModified} step(s) edited by you; left untouched'));
+      parts.add(UiText.form('{skippedUserModified} 步已被你手工改过，未覆盖', '{skippedUserModified} step(s) edited by you; left untouched', {'skippedUserModified': report.skippedUserModified}));
     }
     if (report.skippedAlreadyRolledBack > 0) {
-      parts.add(UiText.t('${report.skippedAlreadyRolledBack} 步此前已回滚',
-          '${report.skippedAlreadyRolledBack} already rolled back'));
+      parts.add(UiText.form('{skippedAlreadyRolledBack} 步此前已回滚', '{skippedAlreadyRolledBack} already rolled back', {'skippedAlreadyRolledBack': report.skippedAlreadyRolledBack}));
     }
     // 远端文件、已消失的目标都只能"按记录内容回滚"，没法先核验当前状态。
     // 报告里算了这一笔就必须说出来 —— 否则等于替一个不确定的前提背书。
     if (report.unverified > 0) {
-      parts.add(UiText.t(
-          '${report.unverified} 步未能核验当前状态（按记录直接回滚）',
-          '${report.unverified} step(s) rolled back without verifying current state'));
+      parts.add(UiText.form('{unverified} 步未能核验当前状态（按记录直接回滚）', '{unverified} step(s) rolled back without verifying current state', {'unverified': report.unverified}));
     }
     if (report.remaining > 0) {
-      parts.add(UiText.t('${report.remaining} 步未处理',
-          '${report.remaining} step(s) not processed'));
+      parts.add(UiText.form('{remaining} 步未处理', '{remaining} step(s) not processed', {'remaining': report.remaining}));
     }
     final summary = parts.isEmpty
         ? UiText.t('没有可回滚的变更', 'Nothing to roll back')
@@ -789,8 +781,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
               ),
             if (inExecutionOrder.length > 5)
               Text(
-                UiText.t('…等共 ${inExecutionOrder.length} 步',
-                    '…${inExecutionOrder.length} steps in total'),
+                UiText.form('…等共 {length} 步', '…{length} steps in total', {'length': inExecutionOrder.length}),
                 style: TextStyle(color: tc.textMuted, fontSize: fMicro),
               ),
           ],
@@ -911,8 +902,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              UiText.t('超出保留期（$days 天）的旧台账已导出到 $path',
-                  'Records older than $days days were exported to $path'),
+              UiText.form('超出保留期（{days} 天）的旧台账已导出到 {path}', 'Records older than {days} days were exported to {path}', {'days': days, 'path': path}),
               style: TextStyle(fontSize: fMicro, color: tc.textSub),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -989,8 +979,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
             child: Row(
               children: [
                 Text(
-                  UiText.t('${_hostSummaries.length} 台主机',
-                      '${_hostSummaries.length} host(s)'),
+                  UiText.form('{length} 台主机', '{length} host(s)', {'length': _hostSummaries.length}),
                   style: TextStyle(
                       fontSize: fSmall,
                       fontWeight: FontWeight.w600,
@@ -1002,8 +991,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                 ),
                 Flexible(
                   child: Text(
-                    UiText.t('共 ${_formatCount(sumTotal)} 条记录',
-                        '${_formatCount(sumTotal)} records in total'),
+                    UiText.form('共 {v1} 条记录', '{v1} records in total', {'v1': _formatCount(sumTotal)}),
                     style: TextStyle(fontSize: fSmall, color: tc.textMuted),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1113,24 +1101,20 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            UiText.t(
-                                '最近变更 ${_formatShortTime(s.lastTimestamp)}',
-                                'Last change ${_formatShortTime(s.lastTimestamp)}'),
+                            UiText.form('最近变更 {v1}', 'Last change {v1}', {'v1': _formatShortTime(s.lastTimestamp)}),
                             style:
                                 TextStyle(fontSize: fMicro, color: tc.textMuted),
                           ),
                           if (hasFailed)
                             _buildHostStatBadge(
                               icon: Icons.error_outline,
-                              label: UiText.t('回滚失败 ${s.rollbackFailed}',
-                                  'Rollback failed ${s.rollbackFailed}'),
+                              label: UiText.form('回滚失败 {rollbackFailed}', 'Rollback failed {rollbackFailed}', {'rollbackFailed': s.rollbackFailed}),
                               color: tc.error,
                             ),
                           if (s.rollbackable > 0)
                             _buildHostStatBadge(
                               icon: Icons.undo,
-                              label: UiText.t('可撤销 ${s.rollbackable}',
-                                  'Rollbackable ${s.rollbackable}'),
+                              label: UiText.form('可撤销 {rollbackable}', 'Rollbackable {rollbackable}', {'rollbackable': s.rollbackable}),
                               color: tc.warn,
                             ),
                         ],
@@ -1250,8 +1234,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
             ),
           const Spacer(),
           Text(
-            UiText.t('共 ${_formatCount(_total)} 条',
-                '${_formatCount(_total)} total'),
+            UiText.form('共 {v1} 条', '{v1} total', {'v1': _formatCount(_total)}),
             style: TextStyle(fontSize: fMicro, color: tc.textMuted),
           ),
         ],
@@ -1448,7 +1431,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     if (hostId != null) {
       final hostName =
           ref.read(hostsProvider.notifier).getHostById(hostId)?.name ?? hostId;
-      chips.add(_buildFilterChip(UiText.t('主机$sep$hostName', 'Host$sep$hostName'),
+      chips.add(_buildFilterChip(UiText.form('主机{sep}{hostName}', 'Host{sep}{hostName}', {'sep': sep, 'hostName': hostName}),
           () => _applyFilter(_filter.withHost(null))));
     }
     if (_filter.type != null) {
@@ -1575,8 +1558,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       child: Column(
         children: [
           Text(
-            UiText.t('已显示 ${_records.length} / 共 ${_formatCount(_total)}',
-                'Showing ${_records.length} of ${_formatCount(_total)}'),
+            UiText.form('已显示 {length} / 共 {v2}', 'Showing {length} of {v2}', {'length': _records.length, 'v2': _formatCount(_total)}),
             style: TextStyle(fontSize: fMicro, color: tc.textMuted),
           ),
           const SizedBox(height: 6),
@@ -1798,7 +1780,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       ];
       final reason = explanation.reason?.trim();
       if (reason != null && reason.isNotEmpty) {
-        meta.add(UiText.t('原因：$reason', 'Reason: $reason'));
+        meta.add(UiText.form('原因：{reason}', 'Reason: {reason}', {'reason': reason}));
       }
       whatChildren.add(Padding(
         padding: const EdgeInsets.only(top: 3),
@@ -1853,7 +1835,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       final manualHint = verdict.manualHint?.trim();
       if (manualHint != null && manualHint.isNotEmpty) {
         scopeChildren.add(SelectableText(
-          UiText.t('建议先手工快照：$manualHint', 'Snapshot manually first: $manualHint'),
+          UiText.form('建议先手工快照：{manualHint}', 'Snapshot manually first: {manualHint}', {'manualHint': manualHint}),
           style: _monoStyle(tc.textMuted, size: fMicro),
         ));
       }
@@ -2118,10 +2100,9 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     final exitCode = record.exitCode;
     final durationMs = record.durationMs;
     final metrics = <String>[
-      if (exitCode != null) UiText.t('退出码 $exitCode', 'Exit code $exitCode'),
+      if (exitCode != null) UiText.form('退出码 {exitCode}', 'Exit code {exitCode}', {'exitCode': exitCode}),
       if (durationMs != null)
-        UiText.t('耗时 ${_formatDurationMs(durationMs)}',
-            'Duration ${_formatDurationMs(durationMs)}'),
+        UiText.form('耗时 {v1}', 'Duration {v1}', {'v1': _formatDurationMs(durationMs)}),
     ];
     if (metrics.isNotEmpty) {
       children.add(Text(metrics.join(' · '), style: _monoStyle(tc.textBody)));
@@ -2300,8 +2281,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                         taskGroup.steps, record.conversationId ?? record.id),
                     icon: const Icon(Icons.history_toggle_off, size: 14),
                     label: Text(
-                      UiText.t('回滚本任务 ${taskGroup.steps.length} 步',
-                          'Roll back this task (${taskGroup.steps.length})'),
+                      UiText.form('回滚本任务 {length} 步', 'Roll back this task ({length})', {'length': taskGroup.steps.length}),
                       style: const TextStyle(fontSize: fMicro),
                     ),
                     style: TextButton.styleFrom(
@@ -2339,8 +2319,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  UiText.t('上次回滚失败：$rollbackError',
-                      'Last rollback failure: $rollbackError'),
+                  UiText.form('上次回滚失败：{rollbackError}', 'Last rollback failure: {rollbackError}', {'rollbackError': rollbackError}),
                   style: TextStyle(fontSize: fMicro, color: tc.error, height: 1.35),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

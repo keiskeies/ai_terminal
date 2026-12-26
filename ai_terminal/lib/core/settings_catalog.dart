@@ -134,7 +134,7 @@ class SettingsEntry {
     // 地址没填的后端每次搜索都会被跳过，不展开抽屉也得看出来
     final pending = web.backendsMissingInstanceUrl().length;
     if (pending == 0) return base;
-    return '$base · ${UiText.t('$pending 个待配置', '$pending need setup')}';
+    return '$base · ${UiText.form('{pending} 个待配置', '{pending} need setup', {'pending': pending})}';
   }
 
   static String _securitySubtitle() {

@@ -193,10 +193,7 @@ abstract class ReversibilityAssessor {
     if (_rank(byCommand.level) > _rank(declared.level)) {
       return ReversibilityVerdict(
         level: byCommand.level,
-        note: UiText.t(
-          '工具本身声明的可逆性是「${declared.level.name}」，但它要执行的命令是「${byCommand.level.name}」：${byCommand.note}',
-          'The tool declares "${declared.level.name}" but the command it runs is "${byCommand.level.name}": ${byCommand.note}',
-        ),
+        note: UiText.form('工具本身声明的可逆性是「{name}」，但它要执行的命令是「{name2}」：{note}', 'The tool declares "{name}" but the command it runs is "{name2}": {note}', {'name': declared.level.name, 'name2': byCommand.level.name, 'note': byCommand.note}),
         manualHint: byCommand.manualHint,
       );
     }

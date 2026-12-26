@@ -179,11 +179,13 @@ bool FlutterWindow::OnCreate() {
            std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                result) {
           if (call.method_name() == "getMasterKey") {
-            auto key = GetOrCreateMasterKey();
-            if (!key.empty()) {
+            std::vector<uint8_t> key;
+            std::string error;
+            if (GetOrCreateMasterKey(&key, &error)) {
               result->Success(flutter::EncodableValue(key));
             } else {
-              result->Error("KEY_ERROR", "Failed to get or create master key");
+              result->Error("KEY_ERROR",
+                            "Failed to get or create master key: " + error);
             }
           } else {
             result->NotImplemented();

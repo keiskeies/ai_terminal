@@ -507,7 +507,7 @@ class AgentCommandBlock extends StatelessWidget {
             // §6.4-3：确定不可逆时给出"至少先自己留个底"的可执行建议，
             // 而不是只丢一句"不可回滚"就让用户自己想办法。
             Text(
-              UiText.t('建议先手动快照：$manualHint', 'Snapshot manually first: $manualHint'),
+              UiText.form('建议先手动快照：{manualHint}', 'Snapshot manually first: {manualHint}', {'manualHint': manualHint}),
               maxLines: isWaitingConfirm ? null : 2,
               overflow: isWaitingConfirm
                   ? TextOverflow.visible

@@ -13,29 +13,30 @@ The Flutter project lives in `ai_terminal/`, **not** the repo root. All `flutter
 ```bash
 cd ai_terminal
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs  # required: generates Hive adapters
 flutter run
 ```
 
-Generated files (`*.g.dart`, `*.freezed.dart`) are gitignored. After cloning, always run `build_runner` before building.
+The only generated sources are the gitignored `lib/l10n/app_localizations*.dart`, produced from the ARB files by `flutter gen-l10n` (`flutter pub get` also generates them because `pubspec.yaml` sets `flutter: generate: true`). A clean checkout must run `flutter gen-l10n` before `flutter test --no-pub` / `flutter analyze --no-pub` — `flutter test` does **not** regenerate them (CI does this explicitly). There are no codegen builders: model serialization is hand-written JSON (DAOs in `services/daos.dart`), storage is SQLite; `dart run build_runner build` is a no-op.
 
 ## Key commands
 
 | Task | Command (from `ai_terminal/`) |
 |---|---|
 | Run | `flutter run` |
-| Analyze | `flutter analyze` |
-| Test | `flutter test` |
+| Generate localization sources (required on a clean checkout) | `flutter gen-l10n` |
+| Analyze | `flutter analyze --no-pub` |
+| Test | `flutter test --no-pub` |
+| One test file | `flutter test --no-pub test/tool_contract_test.dart` |
 | Real-engine integration test | `flutter test integration_test/change_records_real_test.dart -d windows` |
 | Build (current platform) | `./build_all.sh current` |
 | Build (all platforms) | `./build_all.sh all` |
-| Regenerate Hive adapters | `dart run build_runner build --delete-conflicting-outputs` |
+| Terminal-state ratchet (CI gate, from repo root) | `python tools/check_terminal_writes.py` |
 
 ## Architecture
 
 - **State management**: Riverpod (`flutter_riverpod`)
 - **Routing**: GoRouter
-- **Local storage**: Hive (generated adapters) + flutter_secure_storage (credentials)
+- **Local storage**: SQLite3MultipleCiphers whole-DB encryption (`sqflite_sqlcipher`) — schema/versioning in `core/db_init.dart`, hand-written JSON DAOs in `services/daos.dart`; credentials use flutter_secure_storage with an AES-encrypted DB fallback
 - **SSH**: dartssh2 with connection pooling (`ssh_connection_pool.dart`)
 - **Local terminal**: flutter_pty
 - **Terminal UI**: xterm.dart
