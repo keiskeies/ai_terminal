@@ -6,6 +6,39 @@ import 'package:flutter/services.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
+import 'instrument.dart';
+
+/// 设计稿 .palette：宽上限 520px，窄屏占 92%。
+const double kPaletteMaxWidth = 520;
+const double kPaletteWidthFactor = 0.92;
+
+/// 设计稿 .palette：距顶 60px（贴顶栏下沿，而不是飘在屏幕正中）。
+const double kPaletteTopOffset = 60;
+
+/// 设计稿 .palette：结果区最多占视口高度 60%。
+const double kPaletteMaxHeightFactor = 0.6;
+
+/// 设计稿 .pal-in：输入行高 46px。
+const double kPaletteInputHeight = 46;
+
+/// 输入行 46 + 底栏 ~26 + 分隔线/列表内边距，从 60% 视口高度里扣掉的固定开销。
+const double kPaletteChromeHeight = 92;
+
+/// 设计稿 .pal-it：条目最小高度 34px。
+const double kPaletteRowMinHeight = 34;
+
+/// 设计稿 .pal-it[aria-selected]：左侧 2px 运行蓝内嵌条。
+const double kPaletteSelectedBarWidth = 2;
+
+/// 设计稿 .pal-in：光标宽 2px、运行蓝（终端式光标）。
+const double kPaletteCursorWidth = 2;
+
+/// 设计稿 .pal-sec：分组标题 10px 大写、字距 0.09em。
+const double kPaletteGroupFontSize = fMini;
+
+/// 设计稿 .pal-foot：底栏提示 10.5px、字距 0.03em。
+const double kPaletteFooterFontSize = 10.5;
+const double kPaletteFooterTracking = 0.03;
 
 /// 命令面板条目。
 ///
@@ -51,11 +84,23 @@ class CommandPalette extends StatefulWidget {
     required List<CommandPaletteEntry> entries,
     String? placeholder,
   }) {
+    // v4：蒙层由 InstrumentScrim 画（66% 底 + 扫描线），所以路由 barrier 本身
+    // 透明；点蒙层空白处仍可关闭（与原先 barrierDismissible 行为一致）。
+    final tc = ThemeColors.of(context);
     return showDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
-      builder: (_) =>
+      barrierColor: tc.scrim.withValues(alpha: 0),
+      builder: (routeContext) => Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(routeContext).maybePop(),
+            child: const InstrumentScrim(),
+          ),
           CommandPalette(entries: entries, placeholder: placeholder),
+        ],
+      ),
     );
   }
 
@@ -146,33 +191,28 @@ class _CommandPaletteState extends State<CommandPalette> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     final size = MediaQuery.sizeOf(context);
-    final maxH = size.height * 0.6;
+    final maxH = size.height * kPaletteMaxHeightFactor;
+    // 状态栏/刘海区域不压住面板顶沿（桌面为 0，仍保持 60px 顶距）。
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    // 设计稿 .palette：距顶 56px（贴在顶栏下沿，不是屏幕正中）、宽
-    // min(520, 92%)、r12、1px 强描边 + 大投影。之前用 Center + 560 固定宽
-    // + 无边框 Material，窗口越宽越像“飘在中间的一张纸”。
+    // 设计稿 .palette：s3 底（tc.cardElevated）+ r4 + 强描边 + 浮层投影，
+    // 距顶 60px、宽 min(520, 92%)、输入行 46px。
     return LayoutBuilder(
       builder: (context, c) {
-        final width = math.min(520.0, c.maxWidth * 0.92);
+        final width = math.min(kPaletteMaxWidth, c.maxWidth * kPaletteWidthFactor);
         return Align(
           alignment: Alignment.topCenter,
           child: Padding(
-            padding: const EdgeInsets.only(top: 56),
+            padding: EdgeInsets.only(top: kPaletteTopOffset + topInset),
             child: SizedBox(
               width: width,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(rFloat),
-                  // 设计稿 .palette：1px 强描边（.18 白）+ 大投影。普通 border
-                  // 在深底上几乎看不见，设计稿特意用了更亮的描边。
-                  border: Border.all(color: tc.borderHover, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      blurRadius: 40,
-                      offset: const Offset(0, 16),
-                    ),
-                  ],
+                  // 设计稿 .palette：1px 强描边（line-strong）+ 浮层投影；
+                  // 投影走 v4 唯一允许的浮层阴影 tc.shadowFloat。
+                  border: Border.all(color: tc.borderStrong, width: 1),
+                  boxShadow: tc.shadowFloat,
                 ),
                 child: Material(
                   color: tc.cardElevated,
@@ -189,33 +229,42 @@ class _CommandPaletteState extends State<CommandPalette> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                          child: Row(
-                            children: [
-                              Icon(Icons.search_rounded,
-                                  size: 15, color: tc.textSub),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _controller,
-                                  focusNode: _fieldNode,
-                                  autofocus: true,
-                                  style: TextStyle(
-                                      color: tc.textMain, fontSize: fBody),
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    border: InputBorder.none,
-                                    hintText: widget.placeholder ??
-                                        UiText.t('搜索主机 / 命令 / 页面 / 操作…',
-                                            'Search hosts / commands / pages / actions…'),
-                                    hintStyle: TextStyle(
-                                        color: tc.textMuted, fontSize: fBody),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: SizedBox(
+                            height: kPaletteInputHeight,
+                            child: Row(
+                              children: [
+                                Icon(Icons.search_rounded,
+                                    size: 15, color: tc.textSub),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _controller,
+                                    focusNode: _fieldNode,
+                                    autofocus: true,
+                                    cursorColor: tc.run,
+                                    cursorWidth: kPaletteCursorWidth,
+                                    style: TextStyle(
+                                        color: tc.textMain, fontSize: fBody),
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      contentPadding: EdgeInsets.zero,
+                                      hintText: widget.placeholder ??
+                                          UiText.t('搜索主机 / 命令 / 页面 / 操作…',
+                                              'Search hosts / commands / pages / actions…'),
+                                      hintStyle: TextStyle(
+                                          color: tc.textMuted, fontSize: fBody),
+                                    ),
+                                    onChanged: _requery,
                                   ),
-                                  onChanged: _requery,
                                 ),
-                              ),
-                              _kbd(tc, 'Esc'),
-                            ],
+                                _kbd(tc, 'Esc'),
+                              ],
+                            ),
                           ),
                         ),
                         Divider(color: tc.hairline, height: 1),
@@ -230,7 +279,8 @@ class _CommandPaletteState extends State<CommandPalette> {
                           )
                         else
                           ConstrainedBox(
-                            constraints: BoxConstraints(maxHeight: maxH - 92),
+                            constraints: BoxConstraints(
+                                maxHeight: maxH - kPaletteChromeHeight),
                             child: ListView.builder(
                               shrinkWrap: true,
                               padding: const EdgeInsets.all(6),
@@ -252,7 +302,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                               },
                             ),
                           ),
-                        // 快捷键提示（设计稿 .pal-foot）
+                        // 快捷键提示（设计稿 .pal-foot）：细线分隔 + mono 提示。
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 7),
@@ -316,13 +366,17 @@ class _PaletteRow extends StatelessWidget {
         if (showGroup)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-            child: Text(entry.group,
-                style: TextStyle(
-                  fontSize: fMicro,
-                  color: tc.brand,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.6,
-                )),
+            child: Text(
+              entry.group.toUpperCase(),
+              style: TextStyle(
+                fontSize: kPaletteGroupFontSize,
+                fontFamily: kMonoFontFamily,
+                fontFamilyFallback: kMonoFontFallback,
+                color: tc.textMuted,
+                fontWeight: FontWeight.w500,
+                letterSpacing: kPaletteGroupFontSize * kTrackingLabel,
+              ),
+            ),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -331,16 +385,18 @@ class _PaletteRow extends StatelessWidget {
             child: GestureDetector(
               onTap: onTap,
               child: Container(
-                // 设计稿 .pal-item[aria-selected]：圆角行 + 品牌底 + 左侧 2px
-                // 品牌内嵌条。铺满行的直角高亮会把分组标题也罩进去。
-                // min-height 38 = .pal-item{min-height:38px}。
-                constraints: const BoxConstraints(minHeight: 38),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                // 设计稿 .pal-it[aria-selected]：s4 底 + 左侧 2px 运行蓝内嵌条
+                // （选中态不再是蓝色 was h，避免整行被染色读成按钮）。
+                constraints:
+                    const BoxConstraints(minHeight: kPaletteRowMinHeight),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                 decoration: BoxDecoration(
-                  color: selected ? tc.brandBg : null,
+                  color: selected ? tc.surface : null,
                   borderRadius: BorderRadius.circular(rSmall),
                   border: selected
-                      ? Border(left: BorderSide(color: tc.brand, width: 2))
+                      ? Border(
+                          left: BorderSide(
+                              color: tc.run, width: kPaletteSelectedBarWidth))
                       : null,
                 ),
                 child: Row(
@@ -356,12 +412,17 @@ class _PaletteRow extends StatelessWidget {
                         ),
                         child: Text(_typeBadge(entry.group),
                             textAlign: TextAlign.center,
-                            style:
-                                TextStyle(fontSize: fMicro, color: tc.textSub)),
+                            style: TextStyle(
+                                fontSize: fMicro,
+                                fontFamily: kMonoFontFamily,
+                                fontFamilyFallback: kMonoFontFallback,
+                                color: tc.textSub)),
                       ),
                       const SizedBox(width: 9),
                     ],
-                    Icon(entry.icon, size: 15, color: tc.textSub),
+                    Icon(entry.icon,
+                        size: 15,
+                        color: selected ? tc.accent : tc.textSub),
                     const SizedBox(width: 9),
                     // .pal-name 是 flex:none（自然宽度、不拉伸），.pal-sub 才
                     // flex:1 吃掉剩余空间靠左排。之前把 subtitle 右对齐，读起来
@@ -384,7 +445,7 @@ class _PaletteRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontFamily: 'JetBrainsMono',
+                                fontFamily: kMonoFontFamily,
                                 fontFamilyFallback: kMonoFontFallback,
                                 fontSize: fMicro,
                                 color: tc.textMuted)),
@@ -424,7 +485,13 @@ Widget _footHint(ThemeColors tc, String key, String label) {
     children: [
       _kbd(tc, key),
       const SizedBox(width: 5),
-      Text(label, style: TextStyle(fontSize: fMicro, color: tc.textMuted)),
+      Text(label,
+          style: TextStyle(
+              fontSize: kPaletteFooterFontSize,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              letterSpacing: kPaletteFooterFontSize * kPaletteFooterTracking,
+              color: tc.textMuted)),
     ],
   );
 }
@@ -433,11 +500,17 @@ Widget _kbd(ThemeColors tc, String text) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
-      color: tc.surface,
-      borderRadius: BorderRadius.circular(3),
+      // 设计稿 .kbd：r2、s1 底（tc.card）+ 细边、mono 10。
+      color: tc.card,
+      borderRadius: BorderRadius.circular(rXSmall),
       border: Border.all(color: tc.border),
     ),
-    child: Text(text, style: TextStyle(fontSize: fMicro, color: tc.textMuted)),
+    child: Text(text,
+        style: TextStyle(
+            fontSize: fMini,
+            fontFamily: kMonoFontFamily,
+            fontFamilyFallback: kMonoFontFallback,
+            color: tc.textMuted)),
   );
 }
 

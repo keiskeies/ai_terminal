@@ -35,6 +35,9 @@ import '../utils/terminal_text_actions.dart';
 import 'terminal_context_menu.dart';
 import '../core/l10n_holder.dart';
 
+/// 终端文字区相对终端区域的内缩（水平 = 页面内容列，垂直 = 面板节奏）。
+const EdgeInsets _terminalInset = EdgeInsets.fromLTRB(14, 10, 14, 10);
+
 class TerminalView extends StatefulWidget {
   final xterm.Terminal? terminal;
   final ValueChanged<String>? onSend;
@@ -164,6 +167,11 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   bool _searchScrolled = false;
   Timer? _searchDebounce;
   static const int _searchMaxMatches = 5000;
+
+  /// 搜索命中高亮 wash 透明度（v4 语义色 tc.warn / tc.run 的叠加档位）：
+  /// 普通命中 0.35 不遮挡文字，当前命中 0.5 更醒目以区分"在哪一个上"。
+  static const double _kSearchHitAlpha = 0.35;
+  static const double _kSearchCurrentAlpha = 0.5;
 
   // 双指缩放的「已应用台阶」：手势开始时清零，手势中按 log2(scale) 取整，
   // 只有跨越新的整数台阶才真正改字号（见 _handlePinchScale）。
@@ -796,10 +804,10 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _clearSearchHighlights();
     final terminal = widget.terminal;
     if (terminal == null) return;
-    final light = ThemeColors.of(context).isLight;
-    final hitColor = light ? const Color(0x59A66F00) : const Color(0x59F2C276);
-    final currentColor =
-        light ? const Color(0x80D14343) : const Color(0x99FF9AA2);
+    final tc = ThemeColors.of(context);
+    // v4 语义色：普通命中 = 等待/定位（琥珀 wash），当前命中 = 焦点/活动（run 蓝 wash）。
+    final hitColor = tc.warn.withValues(alpha: _kSearchHitAlpha);
+    final currentColor = tc.run.withValues(alpha: _kSearchCurrentAlpha);
     _searchHitColor = hitColor;
     _searchCurrentColor = currentColor;
     for (var i = 0; i < _searchMatches.length; i++) {
@@ -937,9 +945,9 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
         return KeyEventResult.ignored;
       },
       child: Material(
-        color: tc.surface,
-        elevation: 4,
-        shadowColor: Colors.black54,
+        // v4 浮层材质：去 elevation/手写阴影，s1 底 + 1px line 下边线。
+        color: tc.card,
+        elevation: 0,
         child: Container(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: tc.border)),
@@ -971,7 +979,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(rInput),
-                      borderSide: BorderSide(color: tc.brand, width: 1.5),
+                      borderSide: BorderSide(color: tc.run, width: 1.5),
                     ),
                   ),
                   onChanged: (_) => _runSearch(),
@@ -986,7 +994,13 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                 width: 72,
                 child: Text(
                   label,
-                  style: TextStyle(fontSize: fSmall, color: tc.textSub),
+                  style: TextStyle(
+                    fontSize: fSmall,
+                    color: tc.textSub,
+                    fontFamily: kMonoFontFamily,
+                    fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1003,7 +1017,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                   style: TextStyle(
                     fontSize: fSmall,
                     fontWeight: FontWeight.bold,
-                    color: _searchCaseSensitive ? tc.brand : iconColor,
+                    color: _searchCaseSensitive ? tc.run : iconColor,
                   ),
                 ),
               ),
@@ -1523,7 +1537,13 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       builder: (ctx) {
         final tc = ThemeColors.of(context);
         return AlertDialog(
-          backgroundColor: tc.cardElevated,
+          // v4 模态材质：s1 底 + rFloat 方角 + line-strong 边（elevation 0）。
+          backgroundColor: tc.card,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(rFloat),
+            side: BorderSide(color: tc.borderStrong),
+          ),
           title: Text(L10n.str.ut_218046bbfd(lines.length),
               style: TextStyle(color: tc.textMain, fontSize: fBody)),
           content: SizedBox(
@@ -1548,8 +1568,9 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                   child: Text(
                     more > 0 ? L10n.str.ut_c40c983842(preview, more) : preview,
                     style: TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures,
                       fontSize: fMono,
                       color: tc.textBody,
                     ),
@@ -1580,7 +1601,12 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       builder: (ctx) {
         final tc = ThemeColors.of(context);
         return AlertDialog(
-          backgroundColor: tc.cardElevated,
+          backgroundColor: tc.card,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(rFloat),
+            side: BorderSide(color: tc.borderStrong),
+          ),
           title: Text(
               UiText.t('在终端执行这条命令？', 'Run this command in the terminal?'),
               style: TextStyle(color: tc.textMain, fontSize: fBody)),
@@ -1595,8 +1621,9 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
             child: Text(
               command,
               style: TextStyle(
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
+                fontFeatures: kTabularFigures,
                 fontSize: fMono,
                 color: tc.textMain,
               ),
@@ -1774,21 +1801,32 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                     ),
                   }
                 : const <Type, GestureRecognizerFactory>{},
-            child: xterm.TerminalView(
-              widget.terminal!,
-              controller: _controller,
-              scrollController: _scrollController,
-              focusNode: _focusNode,
-              autofocus: widget.active,
-              hardwareKeyboardOnly: _isDesktop,
-              onKeyEvent: _handleKeyEvent,
-              onTapUp: _handleTapUp,
-              textStyle: xterm.TerminalStyle(
-                fontSize: widget.fontSize,
-                fontFamily: 'JetBrainsMono',
-                fontFamilyFallback: kMonoFontFallback,
+            // 终端文字统一内缩：横向 14dp 对齐 AI 面板/顶栏/输入区的内容列，
+            // 纵向 10dp 对齐面板的垂直节奏（设计稿 .term-body: 10px 14px）。
+            // 必须包在 xterm.TerminalView 外面而不是传它的 padding：4.0.0 的
+            // RenderTerminal 只用 padding 算纵向行数，横向绘制不缩进。底色单独
+            // 铺满，留白区仍是终端配色背景而不是页面底色。
+            child: ColoredBox(
+              color: _theme.background,
+              child: Padding(
+                padding: _terminalInset,
+                child: xterm.TerminalView(
+                  widget.terminal!,
+                  controller: _controller,
+                  scrollController: _scrollController,
+                  focusNode: _focusNode,
+                  autofocus: widget.active,
+                  hardwareKeyboardOnly: _isDesktop,
+                  onKeyEvent: _handleKeyEvent,
+                  onTapUp: _handleTapUp,
+                  textStyle: xterm.TerminalStyle(
+                    fontSize: widget.fontSize,
+                    fontFamily: 'JetBrainsMono',
+                    fontFamilyFallback: kMonoFontFallback,
+                  ),
+                  theme: _theme,
+                ),
               ),
-              theme: _theme,
             ),
           ),
         ),

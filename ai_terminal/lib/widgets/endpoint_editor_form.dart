@@ -517,7 +517,7 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
                   style: TextStyle(
                     fontSize: fMicro,
                     color: tc.textMuted,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                   ),
                 ),
@@ -614,7 +614,7 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
                             ? Icons.check_box_rounded
                             : Icons.check_box_outline_blank_rounded,
                         size: 14,
-                        color: picked ? tc.brand : tc.textMuted,
+                        color: picked ? tc.run : tc.textMuted,
                       ),
                       const SizedBox(width: 7),
                       Expanded(
@@ -625,7 +625,7 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
                           style: TextStyle(
                             fontSize: fMicro,
                             color: picked ? tc.textMain : tc.textSub,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
                           ),
                         ),
@@ -657,7 +657,7 @@ class _EndpointEditorFormState extends State<EndpointEditorForm> {
     final color = !enabled
         ? tc.textMuted
         : brand
-            ? tc.brand
+            ? tc.run
             : tc.textSub;
     return GestureDetector(
       onTap: onTap,
@@ -907,7 +907,7 @@ class _InlineModelFormState extends State<_InlineModelForm> {
                   ))),
               behavior: HitTestBehavior.opaque,
               child: Text(l10n.aiModelAddTier,
-                  style: TextStyle(fontSize: fMicro, color: tc.brand)),
+                  style: TextStyle(fontSize: fMicro, color: tc.run)),
             ),
           ),
         ],

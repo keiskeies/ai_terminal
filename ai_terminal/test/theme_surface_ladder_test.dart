@@ -20,22 +20,24 @@ double _contrast(Color a, Color b) {
 
 void main() {
   group('暗色表面阶梯', () {
-    test('终端 < 窗口 < 内联输出 < 卡片 < 面板 < 控件', () {
+    test('6 档表面严格递增：inset < canvas < s1 < s2 < s3 < s4', () {
+      // v4 工业仪表 6 档阶梯（docs/ui-instrument-v4-design.md §2.1）：
+      // inset 终端/代码 < canvas 窗口底 < s1 卡片 < s2 悬停/数据卡 < s3 浮层 < s4 选中/控件底。
       final steps = [
         cTerminalBg,
         cBg,
-        cTerminalOutput,
         cCard,
+        cCardData,
         cCardElevated,
-        cSurface
+        cSurface,
       ];
       final names = [
-        'terminalBg',
-        'bg',
-        'terminalOutput',
-        'card',
-        'cardElevated',
-        'surface'
+        'inset(terminalBg)',
+        'canvas(bg)',
+        's1(card)',
+        's2(cardData)',
+        's3(cardElevated)',
+        's4(surface)',
       ];
       for (var i = 1; i < steps.length; i++) {
         expect(_luminance(steps[i]) > _luminance(steps[i - 1]), isTrue,
@@ -43,14 +45,59 @@ void main() {
       }
     });
 
-    test('面板与卡片、卡片与代码层的差足够肉眼分辨', () {
-      // 旧值这两处只差 0.0035 左右，四层层层贴在一起，只能靠描边撑层级
-      expect(_luminance(cCardElevated) - _luminance(cCard),
-          greaterThanOrEqualTo(0.005));
-      expect(_luminance(cCard) - _luminance(cTerminalBg),
-          greaterThanOrEqualTo(0.005));
+    test('相邻档差足够肉眼分辨（前四步 ≥ 0.0017 L，最高两档 ≥ 0.0034 / 0.008）', () {
+      // 低亮度区每档 ≥ 0.0017 L ≈ 4 个 8-bit 台阶；s3−s2 实测 .00345、s4−s3 实测 .00911
+      // 专为"选中行/控件底"（docs/ui-instrument-v4-design.md §2.1）。
+      expect(_luminance(cBg) - _luminance(cTerminalBg),
+          greaterThanOrEqualTo(0.0017));
+      expect(_luminance(cCard) - _luminance(cBg),
+          greaterThanOrEqualTo(0.0017));
+      expect(_luminance(cCardData) - _luminance(cCard),
+          greaterThanOrEqualTo(0.0017));
+      expect(_luminance(cCardElevated) - _luminance(cCardData),
+          greaterThanOrEqualTo(0.0034));
       expect(_luminance(cSurface) - _luminance(cCardElevated),
           greaterThanOrEqualTo(0.008));
+    });
+
+    test('终端输出沿用 inset（不再夹在两档之间）', () {
+      expect(cTerminalOutput, cTerminalBg);
+    });
+
+    test('深色语义色在全部表面上 ≥4.5:1（run/ok/warn/error）', () {
+      final surfaces = {
+        'bg': cBg,
+        'card': cCard,
+        'cardElevated': cCardElevated,
+        'surface': cSurface,
+        'dataCard': cCardData,
+      };
+      final inks = {
+        'run': cBrand,
+        'ok': cStatusOk,
+        'warn': cStatusWarn,
+        'error': cStatusError,
+      };
+      for (final ink in inks.entries) {
+        for (final s in surfaces.entries) {
+          expect(_contrast(ink.value, s.value), greaterThanOrEqualTo(4.5),
+              reason: '${ink.key} on ${s.key}');
+        }
+      }
+    });
+
+    test('实心填充上的 onAccent 对比度：深色墨 / 浅色白', () {
+      for (final fill in [cBrand, cStatusOk, cStatusWarn, cStatusError]) {
+        expect(_contrast(cOnAccentDark, fill), greaterThanOrEqualTo(4.5));
+      }
+      for (final fill in [
+        cBrandLight,
+        cStatusOkLight,
+        cStatusWarnLight,
+        cStatusErrorLight,
+      ]) {
+        expect(_contrast(cOnAccentLight, fill), greaterThanOrEqualTo(4.5));
+      }
     });
 
     test('深色全表面小字号对比度：三档灰字在最亮控件底上仍 ≥4.5:1', () {
@@ -127,6 +174,13 @@ void main() {
         'terminalOutput': cTerminalOutputLight,
         'dataCard': cCardDataLight,
       };
+      // 浅色 6 档顺序：inset < s4 < 代码块底 < canvas < s2 < s1 < s3（纯白）。
+      expect(_luminance(cTerminalOutputLight) < _luminance(cSurfaceLight), isTrue);
+      expect(_luminance(cSurfaceLight) < _luminance(cTerminalBgLight), isTrue);
+      expect(_luminance(cTerminalBgLight) < _luminance(cBgLight), isTrue);
+      expect(_luminance(cBgLight) < _luminance(cCardDataLight), isTrue);
+      expect(_luminance(cCardDataLight) < _luminance(cCardLight), isTrue);
+      expect(_luminance(cCardLight) < _luminance(cCardElevatedLight), isTrue);
       final inks = {
         'textSub': cTextSubLight,
         'textMuted': cTextMutedLight,

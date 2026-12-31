@@ -114,7 +114,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showEditDialog(),
-        backgroundColor: tc.brand,
+        backgroundColor: tc.run,
         child: Icon(Icons.add, color: tc.onAccent),
       ),
     );
@@ -142,7 +142,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
               hintStyle: TextStyle(color: tc.textSub, fontSize: fBody),
               prefixIcon: Icon(Icons.search, color: tc.textSub, size: 18),
               filled: true,
-              fillColor: tc.card,
+              fillColor: tc.inputFill,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: pCompact,
                 vertical: pSmall,
@@ -153,7 +153,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(rInput),
-                borderSide: BorderSide(color: tc.brand),
+                borderSide: BorderSide(color: tc.run),
               ),
             ),
           ),
@@ -188,16 +188,16 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
           padding: const EdgeInsets.symmetric(horizontal: pCompact),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? tc.brandBg : tc.card,
-            borderRadius: BorderRadius.circular(rFull),
+            color: selected ? tc.runBg : tc.card,
+            borderRadius: BorderRadius.circular(rXSmall),
             border: Border.all(
-              color: selected ? tc.brand : tc.border,
+              color: selected ? tc.run : tc.border,
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? tc.brand : tc.textSub,
+              color: selected ? tc.run : tc.textSub,
               fontSize: fSmall,
             ),
           ),
@@ -258,7 +258,13 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
           const SizedBox(width: pSmall),
           Text(
             '$count',
-            style: TextStyle(color: tc.textSub, fontSize: fSmall),
+            style: TextStyle(
+              color: tc.textSub,
+              fontSize: fSmall,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
+            ),
           ),
         ],
       ),
@@ -284,13 +290,14 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 左侧：工作流图标（旧 emoji 与 material:xxx 都经映射层显示）
+              // 左侧：工作流图标（旧 emoji 与 material:xxx 都经映射层显示）。
+              // v4：方角 rCard + s3 控件底，不用圆形；分类图标已展示在分组标题。
               Container(
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
                   color: tc.cardElevated,
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(rCard),
                   border: Border.all(color: tc.border),
                 ),
                 alignment: Alignment.center,
@@ -384,8 +391,8 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
     final isAgent = type == RunbookType.agent;
-    final color = isAgent ? tc.brand : tc.ok;
-    final bg = isAgent ? tc.brandBg : tc.okBg;
+    final color = isAgent ? tc.run : tc.ok;
+    final bg = isAgent ? tc.runBg : tc.okBg;
     final label = isAgent ? l10n.runbookTypeAgentTag : l10n.runbookTypeCommand;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -413,7 +420,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
           icon: const Icon(Icons.play_arrow, size: 16),
           label: Text(l10n.commonExecute),
           style: ElevatedButton.styleFrom(
-            backgroundColor: tc.brand,
+            backgroundColor: tc.run,
             foregroundColor: tc.onAccent,
             padding: const EdgeInsets.symmetric(horizontal: pCompact),
             minimumSize: const Size(0, 30),
@@ -569,7 +576,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
                   child: SelectableText(
                     rb.content,
                     style: TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
                       fontSize: fMono,
                       color: tc.terminalGreen,
@@ -590,11 +597,11 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
                         labelStyle: TextStyle(
                           color: tc.textSub,
                           fontSize: fSmall,
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: kMonoFontFamily,
                           fontFamilyFallback: kMonoFontFallback,
                         ),
                         filled: true,
-                        fillColor: tc.cardElevated,
+                        fillColor: tc.inputFill,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: pCompact,
                           vertical: pSmall,
@@ -605,7 +612,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(rInput),
-                          borderSide: BorderSide(color: tc.brand),
+                          borderSide: BorderSide(color: tc.run),
                         ),
                       ),
                     ),
@@ -627,7 +634,7 @@ class _RunbooksPageState extends ConsumerState<RunbooksPage> {
                 );
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: tc.brand,
+                backgroundColor: tc.run,
                 foregroundColor: tc.onAccent,
               ),
               child: Text(l10n.commonExecute),
@@ -881,7 +888,7 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
                   expands: true,
                   textAlignVertical: TextAlignVertical.top,
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     fontSize: fMono,
                     color: tc.textMain,
@@ -920,7 +927,7 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
           ElevatedButton(
             onPressed: _save,
             style: ElevatedButton.styleFrom(
-              backgroundColor: tc.brand,
+              backgroundColor: tc.run,
               foregroundColor: tc.onAccent,
             ),
             child: Text(isEdit ? l10n.save : l10n.runbookCreate),
@@ -936,7 +943,8 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
       hintText: hint,
       hintStyle: TextStyle(color: tc.textSub, fontSize: fBody),
       filled: true,
-      fillColor: tc.cardElevated,
+      // v4 InstrumentField 口径：canvas 底 + 1px line；聚焦 run。
+      fillColor: tc.inputFill,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: pCompact,
         vertical: pSmall,
@@ -947,7 +955,7 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(rInput),
-        borderSide: BorderSide(color: tc.brand),
+        borderSide: BorderSide(color: tc.run),
       ),
       disabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(rInput),
@@ -987,15 +995,15 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
                     height: 36,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: selected ? tc.brandBg : tc.cardElevated,
+                      color: selected ? tc.runBg : tc.cardElevated,
                       borderRadius: BorderRadius.circular(rSmall),
                       border: Border.all(
-                        color: selected ? tc.brand : tc.border,
+                        color: selected ? tc.run : tc.border,
                       ),
                     ),
-                    // 原 emoji 字号 18；图标取 18 保持格子里的视觉占比，选中格用 tc.brand。
+                    // 原 emoji 字号 18；图标取 18 保持格子里的视觉占比，选中格用 tc.run。
                     child: Icon(o.icon,
-                        size: 18, color: selected ? tc.brand : tc.textSub),
+                        size: 18, color: selected ? tc.run : tc.textSub),
                   ),
                 );
               }).toList(),
@@ -1026,7 +1034,7 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildTypeOption(
-            RunbookType.agent, l10n.runbookTypeAgentOption, tc.brand),
+            RunbookType.agent, l10n.runbookTypeAgentOption, tc.run),
         const SizedBox(width: pSmall),
         _buildTypeOption(RunbookType.command, l10n.runbookTypeCommand, tc.ok),
       ],
@@ -1046,7 +1054,9 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
         padding:
             const EdgeInsets.symmetric(horizontal: pCompact, vertical: pSmall),
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.12) : tc.cardElevated,
+          color: selected
+              ? (color == tc.run ? tc.runBg : tc.okBg)
+              : tc.inputFill,
           borderRadius: BorderRadius.circular(rInput),
           border: Border.all(color: selected ? color : tc.border),
         ),
@@ -1082,7 +1092,7 @@ class _RunbookEditDialogState extends State<_RunbookEditDialog> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: pCompact, vertical: 4),
       decoration: BoxDecoration(
-        color: tc.cardElevated,
+        color: tc.inputFill,
         borderRadius: BorderRadius.circular(rInput),
         border: Border.all(color: tc.border),
       ),
@@ -1229,7 +1239,7 @@ class _RunbookImportDialogState extends State<_RunbookImportDialog> {
               child: SelectableText(
                 UiText.form('[\n  {lb}\n    "name": "磁盘巡检",\n    "icon": "🩺",\n    "type": "agent",\n    "category": "inspection",\n    "description": "检查 {lb}{lb}host{rb}{rb} 磁盘使用情况",\n    "content": "检查 {lb}{lb}host{rb}{rb} 的磁盘使用情况并给出建议"\n  {rb}\n]', '[\n  {lb}\n    "name": "Disk Inspection",\n    "icon": "🩺",\n    "type": "agent",\n    "category": "inspection",\n    "description": "Check disk usage on {lb}{lb}host{rb}{rb}",\n    "content": "Check disk usage on {lb}{lb}host{rb}{rb} and suggest improvements"\n  {rb}\n]', {'lb': '{', 'rb': '}'}),
                 style: TextStyle(
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
                   fontSize: fMono,
                   color: tc.terminalGreen,
@@ -1243,7 +1253,7 @@ class _RunbookImportDialogState extends State<_RunbookImportDialog> {
               controller: _controller,
               maxLines: 12,
               style: TextStyle(
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
                 fontSize: fMono,
                 color: tc.textMain,
@@ -1253,7 +1263,7 @@ class _RunbookImportDialogState extends State<_RunbookImportDialog> {
                 hintText: l10n.runbookImportPasteHint,
                 hintStyle: TextStyle(color: tc.textSub, fontSize: fBody),
                 filled: true,
-                fillColor: tc.cardElevated,
+                fillColor: tc.inputFill,
                 alignLabelWithHint: true,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: pCompact,
@@ -1265,7 +1275,7 @@ class _RunbookImportDialogState extends State<_RunbookImportDialog> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(rInput),
-                  borderSide: BorderSide(color: tc.brand),
+                  borderSide: BorderSide(color: tc.run),
                 ),
               ),
               onChanged: (_) {
@@ -1297,7 +1307,7 @@ class _RunbookImportDialogState extends State<_RunbookImportDialog> {
         ElevatedButton(
           onPressed: _importing ? null : _doImport,
           style: ElevatedButton.styleFrom(
-            backgroundColor: tc.brand,
+            backgroundColor: tc.run,
             foregroundColor: tc.onAccent,
           ),
           child: _importing

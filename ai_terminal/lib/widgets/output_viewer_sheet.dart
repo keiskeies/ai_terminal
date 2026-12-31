@@ -7,6 +7,9 @@ import '../core/app_toast.dart';
 import '../core/ui_text.dart';
 
 /// 打开原始输出查看器（底部面板，支持搜索与复制）
+///
+/// v4：底部面板按 modal 口径（s1 底 tc.card、顶部 rLarge 方角、1px 强描边、
+/// 无阴影），蒙层走 tc.scrim（与 InstrumentScrim 同底色）。
 Future<void> showOutputViewer(
   BuildContext context, {
   required String text,
@@ -18,7 +21,13 @@ Future<void> showOutputViewer(
     isScrollControlled: true,
     // 72% 高度在小屏 / 横屏仍可能顶到状态栏，先让框架避开顶部安全区
     useSafeArea: true,
-    backgroundColor: tc.cardElevated,
+    backgroundColor: tc.card,
+    barrierColor: tc.scrim,
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(rLarge)),
+      side: BorderSide(color: tc.borderStrong),
+    ),
     builder: (_) => OutputViewerSheet(
       text: text,
       tc: tc,
@@ -136,7 +145,9 @@ class _OutputViewerSheetState extends State<OutputViewerSheet> {
                 child: TextField(
                   controller: _searchController,
                   onChanged: (value) => setState(() => _query = value),
+                  cursorColor: tc.run,
                   style: TextStyle(color: tc.textMain, fontSize: fSmall),
+                  // 设计稿 .fieldm：canvas 底 + 细线 + rInput 方角，聚焦切运行蓝。
                   decoration: InputDecoration(
                     isDense: true,
                     hintText: UiText.t('搜索输出…', 'Search output…'),
@@ -154,16 +165,20 @@ class _OutputViewerSheetState extends State<OutputViewerSheet> {
                             },
                           ),
                     filled: true,
-                    fillColor: tc.terminalBg,
+                    fillColor: tc.inputFill,
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(rXSmall),
+                      borderRadius: BorderRadius.circular(rInput),
                       borderSide: BorderSide(color: tc.border),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(rXSmall),
+                      borderRadius: BorderRadius.circular(rInput),
                       borderSide: BorderSide(color: tc.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(rInput),
+                      borderSide: BorderSide(color: tc.run),
                     ),
                   ),
                 ),
@@ -174,6 +189,7 @@ class _OutputViewerSheetState extends State<OutputViewerSheet> {
                   margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
+                    // 设计稿 .diff：canvas 底 + 细线 rXSmall。
                     color: tc.terminalBg,
                     borderRadius: BorderRadius.circular(rXSmall),
                     border: Border.all(color: tc.border),
@@ -182,10 +198,10 @@ class _OutputViewerSheetState extends State<OutputViewerSheet> {
                     child: SelectableText(
                       display,
                       style: TextStyle(
-                        fontFamily: 'JetBrainsMono',
+                        fontFamily: kMonoFontFamily,
                         fontFamilyFallback: kMonoFontFallback,
                         fontSize: fMono,
-                        color: tc.textBody,
+                        color: tc.terminalOutput,
                         height: 1.4,
                       ),
                     ),

@@ -53,11 +53,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('输入框默认两行高，最多仍到五行', (tester) async {
+  testWidgets('输入框单行起步，最多仍到五行', (tester) async {
     await pumpInput(tester);
 
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.minLines, 2);
+    // 单行起步：桌面不再预留空的第二行（会把占位文字与底部控件行之间撑出
+    // 一段比上/左内边距宽一倍的空白）；多行输入仍按 maxLines 自动长高。
+    expect(field.minLines, 1);
     expect(field.maxLines, 5);
     // 左下角的字符计数已去掉
     expect(find.textContaining('/ 50000'), findsNothing);

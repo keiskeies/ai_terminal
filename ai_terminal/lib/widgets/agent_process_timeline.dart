@@ -8,6 +8,16 @@ import '../utils/agent_ui_text.dart';
 import '../utils/output_processor.dart' show kNoOutputPlaceholder;
 import '../utils/risk_explainer.dart';
 import 'agent_command_block.dart';
+import 'instrument.dart';
+
+/// v4 证据行头部高 30px（与 agent_command_block 的 `.ev-head` 同步）。
+const double _kHeadHeight = 30.0;
+
+/// v4 `.ev-cmd::before` 的提示符不透明度 0.55。
+const double _kPromptOpacity = 0.55;
+
+/// 时间线内进度条窄槽宽 54px（沿用原占位，防止行内抖动）。
+const double _kProgressBarWidth = 54.0;
 
 /// Agent 过程时间线：把"做了什么"压成一行一步的可折叠流水
 ///
@@ -325,21 +335,17 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     final ok = result.success == true;
     // 执行前被询问过、且用户确认执行：行尾留一个「已确认」标记
     final showConfirmed = confirmed && ok;
-    final statusColor = ok ? tc.ok : tc.error;
     final statusText =
         ok ? (isTool ? ui.toolDoneLabel : ui.executedLabel) : ui.failedLabel;
     final duration = result.durationMs;
+    final statusState = ok ? InstrumentState.done : InstrumentState.blocked;
 
+    // v4 证据行：2px 状态槽（完成/失败按语义色，透明留给成功）+ 30 高头部。
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
       decoration: BoxDecoration(
-        // 与其它 AI 卡片一致：透明填充 + 1px 边框。命令行原先是浅色块，
-        // 在已经去掉气泡的回答里会变成一排浮起的小卡。
         color: tc.agentCardFill,
-        // 命令行是"卡片级"容器，圆角与执行清单/结果卡统一用 10px：
-        // 5px 在 25px 高的细边框行上接近直角，看着像表格而不是卡片
         borderRadius: BorderRadius.circular(rCard),
-        // 与其它 AI 卡片同一套边框线（正文 / 结果卡 / 执行清单）
         border: Border.all(color: tc.agentCardBorder, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
@@ -348,18 +354,31 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         children: [
           InkWell(
             onTap: () => _toggleRow(e, result),
-            child: Padding(
-              // 上下留白加大，避免单行命令卡看起来又矮又挤
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: _kHeadHeight),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
                 children: [
-                  // 标签整体做成浅色底胶囊：图标 + "终端命令" 包在一起
+                  // v4 `.ev-cmd::before` 的 `$` 提示符；工具行用 `›`。
+                  Text(
+                    isTool ? '›' : '\$',
+                    style: TextStyle(
+                      color: tc.textMuted.withValues(
+                          alpha: tc.textMuted.a * _kPromptOpacity),
+                      fontSize: fMicro,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
+                      fontWeight: FontWeight.w400,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  // 标签整体做成浅色底小方块：图标 + 名称包在一起
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                     decoration: BoxDecoration(
-                      color:
-                          (isTool ? tc.brand : tc.ok).withValues(alpha: 0.12),
+                      color: isTool ? tc.accentBg : tc.okBg,
                       borderRadius: BorderRadius.circular(rXSmall),
                     ),
                     child: Row(
@@ -368,17 +387,18 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                         Icon(
                           isTool ? Icons.auto_awesome : Icons.terminal,
                           size: 13,
-                          color: isTool ? tc.brand : tc.ok,
+                          color: isTool ? tc.accent : tc.ok,
                         ),
                         const SizedBox(width: 5),
                         Text(
                           isTool ? (e.toolName ?? 'tool') : ui.commandLabel,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: isTool ? tc.brand : tc.ok,
-                            fontSize: fMicro,
-                            fontFamily: 'JetBrainsMono',
+                            color: isTool ? tc.accent : tc.ok,
+                            fontSize: fMini,
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
+                            fontFeatures: kTabularFigures,
                           ),
                         ),
                       ],
@@ -389,7 +409,13 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                     child: Text(
                       _subject(e, isTool),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: tc.textBody, fontSize: fMicro),
+                      style: TextStyle(
+                        color: tc.textBody,
+                        fontSize: fMicro,
+                        fontFamily: kMonoFontFamily,
+                        fontFamilyFallback: kMonoFontFallback,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   if (showConfirmed)
@@ -399,7 +425,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
-                          color: tc.ok.withValues(alpha: 0.1),
+                          color: tc.accentBg,
                           borderRadius: BorderRadius.circular(rXSmall),
                         ),
                         child: Text(
@@ -412,15 +438,14 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: Text('${duration}ms',
-                          style:
-                              TextStyle(color: tc.textMuted, fontSize: fMicro)),
+                          style: TextStyle(
+                              color: tc.textMuted,
+                              fontSize: fMini,
+                              fontFamily: kMonoFontFamily,
+                              fontFamilyFallback: kMonoFontFallback,
+                              fontFeatures: kTabularFigures)),
                     ),
-                  Text(
-                    statusText,
-                    style: TextStyle(color: statusColor, fontSize: fMicro),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.circle, size: 6, color: statusColor),
+                  StatusBadge(state: statusState, label: statusText, dense: true),
                   const SizedBox(width: 4),
                   Icon(opened ? Icons.expand_less : Icons.expand_more,
                       size: 14, color: tc.textMuted),
@@ -495,9 +520,9 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
               margin: const EdgeInsets.only(bottom: pSmall),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
-                color: tc.warn.withValues(alpha: 0.06),
+                color: tc.warnBg,
                 borderRadius: BorderRadius.circular(rSmall),
-                border: Border.all(color: tc.warn.withValues(alpha: 0.2)),
+                border: Border.all(color: tc.warnLine),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,8 +567,9 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
             commandEvent.command ?? '',
             style: TextStyle(
               fontSize: fMicro,
-              fontFamily: 'JetBrainsMono',
+              fontFamily: kMonoFontFamily,
               fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
               color: tc.textSub,
             ),
           ),
@@ -573,8 +599,8 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
               height: 3,
               margin: const EdgeInsets.only(right: 7),
               decoration: BoxDecoration(
-                color: tc.textMuted.withValues(alpha: 0.7),
-                shape: BoxShape.circle,
+                color: tc.textMuted,
+                shape: BoxShape.rectangle,
               ),
             ),
             Expanded(
@@ -616,7 +642,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
               child: Icon(
                 Icons.psychology_outlined,
                 size: 12,
-                color: tc.brand.withValues(alpha: 0.85),
+                color: tc.textMuted,
               ),
             ),
             Expanded(
@@ -690,28 +716,15 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                // v4 刻度进度条：WP0 的 TickedProgressBar（running 才做 sweep）。
                 SizedBox(
-                  width: 54,
-                  height: 3,
-                  child: Stack(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: tc.border,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      FractionallySizedBox(
-                        widthFactor: fraction,
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: tc.brand.withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                    ],
+                  width: _kProgressBarWidth,
+                  height: kProgressBarHeight,
+                  child: TickedProgressBar(
+                    value: fraction,
+                    state: fraction >= 1.0
+                        ? InstrumentProgressState.done
+                        : InstrumentProgressState.running,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -720,8 +733,9 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                   style: TextStyle(
                     color: tc.textSub,
                     fontSize: fMicro,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
                   ),
                 ),
                 const Spacer(),
@@ -873,9 +887,9 @@ class _AskRow extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: pSmall),
       padding: const EdgeInsets.all(pCompact),
       decoration: BoxDecoration(
-        color: tc.warn.withValues(alpha: 0.06),
+        color: tc.warnBg,
         borderRadius: BorderRadius.circular(rCard),
-        border: Border.all(color: tc.warn.withValues(alpha: 0.3)),
+        border: Border.all(color: tc.warnLine),
       ),
       child: Text(
         event.question ?? event.text ?? '',

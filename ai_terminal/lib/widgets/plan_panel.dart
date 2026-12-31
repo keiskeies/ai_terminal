@@ -144,7 +144,8 @@ class _PlanPanelState extends State<PlanPanel> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(rFull),
+                      // v4 方角徽标：rFull 胶囊改为 rXSmall。
+                      borderRadius: BorderRadius.circular(rXSmall),
                       border: Border.all(color: tc.border, width: 1),
                     ),
                     child: Text(
@@ -152,6 +153,9 @@ class _PlanPanelState extends State<PlanPanel> {
                       style: TextStyle(
                         color: tc.textSub,
                         fontSize: fMicro,
+                        fontFamily: kMonoFontFamily,
+                        fontFamilyFallback: kMonoFontFallback,
+                        fontFeatures: kTabularFigures,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -210,7 +214,7 @@ class _PlanPanelState extends State<PlanPanel> {
                 child: Text(
                   ui.expandAll(widget.steps.length),
                   style: TextStyle(
-                    color: widget.tc.brand,
+                    color: widget.tc.run,
                     fontSize: fMicro,
                     fontWeight: FontWeight.w500,
                   ),
@@ -248,15 +252,10 @@ class _PlanPanelState extends State<PlanPanel> {
       margin: const EdgeInsets.only(bottom: 2),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        // 面板底已经是 dataCard，用品牌色标"当前步"而不是再造一档灰
-        color:
-            isCurrent ? tc.brand.withValues(alpha: 0.10) : Colors.transparent,
-        // 选中条是"胶囊"而不是表格单元：5px 在这条窄条上几乎看不出弧度，
-        // 和卡片 10px 的圆角也接不上，统一到 8px
+        // v4：当前步用 run 语义色 wash 标出，非当前步与面板同底。
+        color: isCurrent ? tc.runBg : tc.agentCardFill,
         borderRadius: BorderRadius.circular(rSmall),
-        border: isCurrent
-            ? Border.all(color: tc.brand.withValues(alpha: 0.28))
-            : null,
+        border: isCurrent ? Border.all(color: tc.runLine) : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,8 +308,9 @@ class _PlanPanelState extends State<PlanPanel> {
                           style: TextStyle(
                             color: tc.textSub,
                             fontSize: fMicro,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
+                            fontFeatures: kTabularFigures,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -330,8 +330,9 @@ class _PlanPanelState extends State<PlanPanel> {
               style: TextStyle(
                 color: tc.textSub,
                 fontSize: fMicro,
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
+                fontFeatures: kTabularFigures,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -347,7 +348,7 @@ class _PlanPanelState extends State<PlanPanel> {
       case PlanStepStatus.completed:
         return (Icons.check_circle, tc.ok);
       case PlanStepStatus.inProgress:
-        return (Icons.radio_button_checked, tc.brand);
+        return (Icons.radio_button_checked, tc.run);
       case PlanStepStatus.failed:
         return (Icons.error, tc.error);
       case PlanStepStatus.skipped:

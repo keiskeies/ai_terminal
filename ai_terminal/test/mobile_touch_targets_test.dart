@@ -142,7 +142,7 @@ void main() {
   setUp(() async {
     // 测试环境 DbInit 未初始化，SettingsDao.set 只写内存缓存 —— 够用。
     await SettingsDao.set('aiPanelVisible', true);
-    await SettingsDao.remove('aiPanelWidthV2');
+    await SettingsDao.remove('aiPanelWidthV3');
     await SettingsDao.remove('aiPanelPosition');
   });
 

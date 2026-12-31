@@ -26,6 +26,7 @@ import '../services/mcp_models.dart';
 import '../services/notification_service.dart';
 import '../services/web_search_config.dart';
 import '../services/web_search_service.dart';
+import 'instrument.dart';
 import 'endpoint_editor_form.dart';
 import 'inline_form.dart';
 import 'keybinding_editor.dart';
@@ -602,7 +603,6 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
               ),
             ),
             _MiniSwitch(
-              tc: tc,
               value: _appLockEnabled,
               onChanged: _toggleAppLock,
             ),
@@ -664,7 +664,6 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
               ),
             ),
             _MiniSwitch(
-              tc: tc,
               value: _cwEnabled,
               onChanged: (v) {
                 setState(() => _cwEnabled = v);
@@ -709,9 +708,9 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: tc.goldBg,
-              borderRadius: BorderRadius.circular(rSmall),
-              border: Border.all(color: tc.gold.withValues(alpha: 0.22)),
+              color: tc.warnBg,
+              borderRadius: BorderRadius.circular(rCard),
+              border: Border.all(color: tc.warnLine),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -822,15 +821,18 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: tc.goldBg,
-                borderRadius: BorderRadius.circular(rSmall),
+                color: tc.warnBg,
+                borderRadius: BorderRadius.circular(rXSmall),
               ),
               child: Text(
                 _cwFmtHour(hour),
                 style: TextStyle(
                     fontSize: fMicro,
-                    color: tc.gold,
-                    fontWeight: FontWeight.w600),
+                    color: tc.warn,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: kMonoFontFamily,
+                    fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures),
               ),
             ),
           ],
@@ -838,10 +840,10 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 4,
-            activeTrackColor: tc.brand,
+            activeTrackColor: tc.run,
             inactiveTrackColor: tc.surface,
-            thumbColor: tc.brand,
-            overlayColor: tc.brandBg,
+            thumbColor: tc.run,
+            overlayColor: tc.runBg,
             valueIndicatorColor: tc.cardElevated,
             valueIndicatorTextStyle:
                 TextStyle(fontSize: fMicro, color: tc.textMain),
@@ -1029,7 +1031,6 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
             ),
           ),
           _MiniSwitch(
-            tc: tc,
             value: c.enabled,
             onChanged: (v) async {
               await manager.setEnabled(c.id, v);
@@ -1397,7 +1398,6 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
                       ),
                     ),
                     _MiniSwitch(
-                      tc: tc,
                       value: r.enabled,
                       onChanged: (v) async {
                         await notifier.toggleEnabled(r, v);
@@ -1519,9 +1519,9 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.add_rounded, size: 13, color: tc.brand),
+          Icon(Icons.add_rounded, size: 13, color: tc.run),
           const SizedBox(width: 3),
-          Text(label, style: TextStyle(fontSize: fMicro, color: tc.brand)),
+          Text(label, style: TextStyle(fontSize: fMicro, color: tc.run)),
         ],
       ),
     );
@@ -1602,7 +1602,12 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
           child: Text(
             value,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: fMicro, color: tc.textMain),
+            style: TextStyle(
+                fontSize: fMicro,
+                color: tc.textMain,
+                fontFamily: kMonoFontFamily,
+                fontFamilyFallback: kMonoFontFallback,
+                fontFeatures: kTabularFigures),
           ),
         ),
         _StepButton(tc: tc, icon: Icons.add, onTap: onPlus),
@@ -1622,7 +1627,7 @@ class _SettingsInlinePanelState extends ConsumerState<SettingsInlinePanel> {
           child: Text(label,
               style: TextStyle(fontSize: fMicro, color: tc.textMain)),
         ),
-        _MiniSwitch(tc: tc, value: value, onChanged: onChanged),
+        _MiniSwitch(value: value, onChanged: onChanged),
       ],
     );
   }
@@ -1650,10 +1655,12 @@ class _WebhookField extends StatefulWidget {
 class _WebhookFieldState extends State<_WebhookField> {
   late final TextEditingController _controller =
       TextEditingController(text: widget.initial);
+  final FocusNode _focus = FocusNode();
 
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -1663,43 +1670,42 @@ class _WebhookFieldState extends State<_WebhookField> {
     return Row(
       children: [
         Expanded(
-          child: SizedBox(
-            height: 32,
+          child: InstrumentField(
+            height: kFieldHeightDesktop,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            focusNode: _focus,
             child: TextField(
               controller: _controller,
+              focusNode: _focus,
               style: TextStyle(fontSize: fMicro, color: tc.textMain),
               decoration: InputDecoration(
                 isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 hintText: widget.hint,
                 hintStyle: TextStyle(fontSize: fMicro, color: tc.textMuted),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: tc.border),
-                  borderRadius: BorderRadius.circular(rXSmall),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: tc.brand),
-                  borderRadius: BorderRadius.circular(rXSmall),
-                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: pSmall),
         GestureDetector(
           onTap: () => widget.onSave(_controller.text.trim()),
           behavior: HitTestBehavior.opaque,
           child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: kFieldHeightDesktop,
+            padding: const EdgeInsets.symmetric(horizontal: pCompact),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(rXSmall),
+              color: tc.cardElevated,
+              borderRadius: BorderRadius.circular(rButton),
               border: Border.all(color: tc.border),
             ),
             child: Text(UiText.t('保存', 'Save'),
-                style: TextStyle(fontSize: fMicro, color: tc.brand)),
+                style: TextStyle(fontSize: fMicro, color: tc.run)),
           ),
         ),
       ],
@@ -1752,7 +1758,7 @@ class _WebBackendChip extends StatelessWidget {
             fontSize: fMicro,
             height: 1.1,
             fontWeight: FontWeight.w500,
-            color: tc.brand,
+            color: tc.run,
           ),
         ),
         const SizedBox(width: 4),
@@ -1765,9 +1771,9 @@ class _WebBackendChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
         decoration: BoxDecoration(
-          color: tc.brandBg,
-          borderRadius: BorderRadius.circular(rFull),
-          border: Border.all(color: tc.brand),
+          color: tc.runBg,
+          borderRadius: BorderRadius.circular(rXSmall),
+          border: Border.all(color: tc.run),
         ),
         child: label,
       ),
@@ -1801,9 +1807,9 @@ class _ChipButton extends StatelessWidget {
         // 用垂直 padding 撑高度、宽度交给内层文本自适应，才是设计稿的胶囊。
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? tc.brandBg : Colors.transparent,
-          borderRadius: BorderRadius.circular(rFull),
-          border: Border.all(color: selected ? tc.brand : tc.border),
+          color: selected ? tc.runBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(rXSmall),
+          border: Border.all(color: selected ? tc.run : tc.border),
         ),
         child: Text(
           label,
@@ -1811,7 +1817,7 @@ class _ChipButton extends StatelessWidget {
             fontSize: fMicro,
             height: 1.1,
             fontWeight: selected ? FontWeight.w500 : FontWeight.normal,
-            color: selected ? tc.brand : tc.textSub,
+            color: selected ? tc.run : tc.textSub,
           ),
         ),
       ),
@@ -1844,16 +1850,16 @@ class _SelectRow extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? tc.brandBg : Colors.transparent,
+          color: selected ? tc.runBg : Colors.transparent,
           borderRadius: BorderRadius.circular(rXSmall),
-          border: Border.all(color: selected ? tc.brand : tc.hairline),
+          border: Border.all(color: selected ? tc.run : tc.hairline),
         ),
         child: Row(
           children: [
             Icon(
               selected ? Icons.check_circle : Icons.circle_outlined,
               size: 12,
-              color: selected ? tc.brand : tc.textMuted,
+              color: selected ? tc.run : tc.textMuted,
             ),
             const SizedBox(width: 7),
             Expanded(
@@ -1863,7 +1869,7 @@ class _SelectRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: fMicro,
-                  color: selected ? tc.brand : tc.textMain,
+                  color: selected ? tc.run : tc.textMain,
                 ),
               ),
             ),
@@ -1906,46 +1912,21 @@ class _StepButton extends StatelessWidget {
   }
 }
 
-/// 18px 高的小开关：抽屉里放 Material Switch 会撑到 40+ 高。
+/// 18px 高的仪表开关：抽屉里放 Material Switch 会撑到 40+ 高。
+/// 外观委托 [InstrumentSwitch]（v4：方角 2、轨道 accent、滑块 12×12 圆角 1），
+/// 外层 40 高触控目标由 InstrumentSwitch 自己兜住。
 class _MiniSwitch extends StatelessWidget {
   const _MiniSwitch({
-    required this.tc,
     required this.value,
     required this.onChanged,
   });
 
-  final ThemeColors tc;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => onChanged(!value),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: animFast,
-        width: 32,
-        height: 18,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: value ? tc.brand : tc.border,
-          borderRadius: BorderRadius.circular(rFull),
-        ),
-        child: AnimatedAlign(
-          duration: animFast,
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              color: value ? tc.bg : tc.cardElevated,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-      ),
-    );
+    return InstrumentSwitch(value: value, onChanged: onChanged);
   }
 }
 
@@ -2030,7 +2011,7 @@ class _ClearDataConfirmState extends State<_ClearDataConfirm> {
       padding: const EdgeInsets.fromLTRB(10, 9, 9, 9),
       decoration: BoxDecoration(
         color: tc.errorBg,
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.error),
       ),
       child: Column(
@@ -2207,7 +2188,7 @@ class _WebKeyFormState extends State<_WebKeyForm> {
             child: Text(
               UiText.t('复制获取 Key 的地址 →', 'Copy the URL to get a key →'),
               style: TextStyle(
-                  color: tc.brand,
+                  color: tc.run,
                   fontSize: fMicro,
                   decoration: TextDecoration.underline),
             ),
@@ -2318,7 +2299,7 @@ class _WebSearxngFormState extends State<_WebSearxngForm> {
           child: Text(
             UiText.t('复制部署文档地址 →', 'Copy the deployment guide URL →'),
             style: TextStyle(
-                color: tc.brand,
+                color: tc.run,
                 fontSize: fMicro,
                 decoration: TextDecoration.underline),
           ),

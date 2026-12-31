@@ -1,7 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/constants.dart';
 import '../core/database_startup_exception.dart';
+import '../core/theme.dart';
+import '../core/theme_colors.dart';
+
+// 启动失败页不依赖 Provider/Router，只借用 v4 主题与 token。
+const double _kPageMaxWidth = 640;
+const double _kPagePadding = 24;
+const double _kLockIconSize = 40;
+const double _kDiagRadius = rCard;
+const TextStyle _kTitleStyle =
+    TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2);
+const TextStyle _kBodyStyle = TextStyle(height: 1.5);
+const TextStyle _kDiagStyle = TextStyle(
+  fontSize: fSmall,
+  fontFamily: kMonoFontFamily,
+  fontFamilyFallback: kMonoFontFallback,
+);
 
 /// 数据库无法解锁时的阻塞界面。
 ///
@@ -21,7 +38,7 @@ class DatabaseStartupFailureApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true),
+      theme: AppTheme.darkTheme,
       home: DatabaseStartupFailurePage(error: error, stackTrace: stackTrace),
     );
   }
@@ -78,51 +95,47 @@ class DatabaseStartupFailurePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = Color(0xFF9AA4B2);
+    final tc = ThemeColors.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: tc.bg,
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: _kPageMaxWidth),
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(_kPagePadding),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.lock_outline, size: 40, color: Color(0xFFFFB020)),
+                Icon(Icons.lock_outline, size: _kLockIconSize, color: tc.warn),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   '无法解锁本地数据库',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+                  style: _kTitleStyle.copyWith(color: tc.textMain),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   '为避免覆盖或丢弃已有数据，应用已停止进入主界面，也不会自动创建空库。'
                   '请确认系统安全存储中的数据库密钥可用，或恢复应用私有目录中的迁移备份后重启。',
-                  style: TextStyle(color: muted, height: 1.5),
+                  style: _kBodyStyle.copyWith(color: tc.textSub),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   _hint,
-                  style: const TextStyle(color: Color(0xFFFFB020), height: 1.5),
+                  style: _kBodyStyle.copyWith(color: tc.warn),
                 ),
                 const SizedBox(height: 16),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(pCompact),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF151821),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF2A2F3A)),
+                    color: tc.card,
+                    borderRadius: BorderRadius.circular(_kDiagRadius),
+                    border: Border.all(color: tc.border),
                   ),
                   child: SelectableText(
                     error.toString(),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontFamily: 'monospace',
-                      color: Color(0xFFFF8A80),
-                    ),
+                    style: _kDiagStyle.copyWith(color: tc.error),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -141,6 +154,10 @@ class DatabaseStartupFailurePage extends StatelessWidget {
                           );
                         }
                       },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: tc.run,
+                        foregroundColor: tc.onAccent,
+                      ),
                       icon: const Icon(Icons.copy_all_outlined, size: 18),
                       label: const Text('复制诊断信息'),
                     ),

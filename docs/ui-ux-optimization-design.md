@@ -104,7 +104,7 @@ const double fMini = 10.0;
 | 5 | `PlanPanel(maxHeight: 168)`（L6956） | `_planPinnedActive` 且计划非空 | 最高 168 |
 | 6 | `AgentGoalBanner`（L6968） | 目标存在 | ~36–48 |
 | 7 | 工具栏 Row（L6992，桌面 only）+ 模式胶囊 | 桌面 / 手机编排态 | 30 / 30 |
-| 8 | `AIPromptInput`（L7144） | 恒在 | minLines 2 → ~72–120 |
+| 8 | `AIPromptInput`（L7144） | 恒在 | minLines 1 → ~60–110（v4 间距统一后改单行起步） |
 | 9 | `AgentMetricsBar`（L7197） | `currentTask != null` | ~28 |
 
 代码注释已经记录过一次真实事故（L6889-6894）：
@@ -283,7 +283,7 @@ const double fAgentBody = 13.0;
 | PlanPanel 贴底 | **可折叠** | 与 `LiveOperationBar` 共存时默认折叠为头部一行（`执行清单 · 3/7 · 当前步`，~32）；点开才展开到 maxHeight 168 | 不变（贴底 168） |
 | AgentGoalBanner | 常驻（单行；编辑展开） | 不变（已 maxLines 1 ellipsis）；**仅当同时有贴底清单且手机**时压成 28px 单行（去副标题） | 不变 |
 | 模式胶囊（手机编排态） | 常驻 | 不变 | — |
-| AIPromptInput | 常驻 | `minLines` 手机 1（现 2）、maxLines 5 → 1 行起，随输入长高 | 不变（min 2） |
+| AIPromptInput | 常驻 | `minLines` 1、maxLines 5 → 1 行起，随输入长高 | 同左（桌面由 2 改 1：取消预留空行，四边内边距同档 10） |
 | AgentMetricsBar | 常驻（单行） | 见 WP3：**手机上只显示「轮/步 + 省略号→展开」**，其余项点击展开成一页浮层 | 见 WP3 |
 
 三条新规则：
@@ -297,7 +297,7 @@ const double fAgentBody = 13.0;
 - `terminal_page.dart:_buildBottomBar`（L6845）：重排 `if` 条件，抽出 `final compactStack = _isMobile;` 与上面角色表的直接映射。不新增状态字段。
 - `plan_panel.dart`：`PlanPanel({..., this.initiallyCollapsed = false})`；`_collapsed` 初值取它；头部点击（已存在）切换。`operation_sheet_widget_test.dart:425/458/487` 的用例覆盖「长计划折叠」「贴底限高」「不限高」——新参数默认 false，旧用例不受影响；新增一条 `initiallyCollapsed: true` 用例。
 - `widgets/memory_candidate_card.dart`（或该卡片现有文件位置）：新增 `dense` 布尔（参照 `SettingsRowCard.dense` 先例），手机传 true 时渲染单行 chip 形态。**不改** `MemoryCandidateCard` 的数据/回调语义。
-- `ai_prompt_input.dart:647-648`：`minLines: isCompact ? 1 : 2`（新增 `dense` 参数，默认 false）；`ai_prompt_input_layout_test.dart` 断言默认 2 行 —— 默认值不变则不破。
+- ~~`ai_prompt_input.dart:647-648`：`minLines: isCompact ? 1 : 2`~~（后改为统一 `minLines: 1`、删除 `dense` 参数）：桌面预留的空第二行把占位文字与控件行之间撑出 ~27dp 空白，与上/左 10~12dp 内边距不齐；四边内边距统一 10 后由 `ai_prompt_input_layout_test.dart` / `bottom_stack_budget_test.dart` 钉住单行起步。
 
 **验收**
 - 构造「手机竖屏 360×780 + 任务运行中 + 有目标 + 7 步计划 + 记忆候选」的最坏态：

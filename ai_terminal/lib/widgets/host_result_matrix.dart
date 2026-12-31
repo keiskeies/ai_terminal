@@ -79,19 +79,19 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: tc.brand.withValues(alpha: 0.1),
+                    color: tc.runBg,
                     borderRadius: BorderRadius.circular(rXSmall),
-                    border: Border.all(color: tc.brand.withValues(alpha: 0.3)),
+                    border: Border.all(color: tc.runLine),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.refresh, size: 11, color: tc.brand),
+                      Icon(Icons.refresh, size: 11, color: tc.run),
                       const SizedBox(width: 3),
                       Text(
                         UiText.t('重试失败主机', 'Retry failed hosts'),
                         style: TextStyle(
-                          color: tc.brand,
+                          color: tc.run,
                           fontSize: fMicro,
                           fontWeight: FontWeight.w600,
                         ),
@@ -154,9 +154,8 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
     return Container(
       margin: const EdgeInsets.only(bottom: 3),
       decoration: BoxDecoration(
-        color: result.success || notRun
-            ? Colors.transparent
-            : tc.error.withValues(alpha: 0.05),
+        // v4：失败行用 error wash 标红，成功/未执行行保持透明（状态由图标+文字承担）。
+        color: result.success || notRun ? Colors.transparent : tc.errorBg,
         borderRadius: BorderRadius.circular(rXSmall),
       ),
       child: Column(
@@ -194,9 +193,10 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
                                 style: TextStyle(
                                   color: tc.textMain,
                                   fontSize: fSmall,
-                                  fontFamily: 'JetBrainsMono',
+                                  fontFamily: kMonoFontFamily,
                                   fontFamilyFallback: kMonoFontFallback,
                                   fontWeight: FontWeight.w600,
+                                  fontFeatures: kTabularFigures,
                                 ),
                               ),
                             ),
@@ -254,11 +254,12 @@ class _HostResultMatrixState extends State<HostResultMatrix> {
               child: Text(
                 combinedDetail,
                 style: TextStyle(
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
                   fontSize: fMicro,
                   color: tc.textBody,
                   height: 1.4,
+                  fontFeatures: kTabularFigures,
                 ),
               ),
             ),

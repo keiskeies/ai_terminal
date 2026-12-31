@@ -14,6 +14,13 @@ import '../services/local_file_policy.dart';
 import '../utils/agent_ui_text.dart';
 import '../utils/local_file_ops.dart';
 import '../core/app_toast.dart';
+import '../widgets/instrument.dart';
+
+/// 分节标题字号 19：v4 §5「分节标题 19/700/(-0.03em)」。
+const double _kSectionTitleSize = 19.0;
+
+/// 分节标题字距 -0.03em：收紧后读作仪表题头。
+const double _kSectionTitleTracking = -0.03;
 
 /// P1-5: Agent 设置页面
 /// 整合最大执行步骤数、内置提示词、自定义提示词
@@ -61,15 +68,19 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
       appBar: AppBar(
         title: Text(l10n.agentSettingTitle),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView(
             padding: const EdgeInsets.all(pStandard),
             children: [
               // 最大执行步骤数
               _buildSectionTitle(l10n.agentSettingAutoExecSection),
               Card(
+                elevation: 0,
                 child: Padding(
                   padding: const EdgeInsets.all(pStandard),
                   child: Column(
@@ -85,16 +96,19 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 4),
                             decoration: BoxDecoration(
-                              color: tc.brand.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(rSmall),
+                              color: tc.runBg,
+                              borderRadius: BorderRadius.circular(rXSmall),
                             ),
                             child: Text(
                               maxSteps == 0
                                   ? l10n.commonUnlimited
                                   : '$maxSteps',
                               style: TextStyle(
-                                color: tc.brand,
+                                color: tc.run,
                                 fontWeight: FontWeight.w600,
+                                fontFamily: kMonoFontFamily,
+                                fontFamilyFallback: kMonoFontFallback,
+                                fontFeatures: kTabularFigures,
                               ),
                             ),
                           ),
@@ -143,6 +157,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
 
               // AI 响应超时
               Card(
+                elevation: 0,
                 child: Padding(
                   padding: const EdgeInsets.all(pStandard),
                   child: Column(
@@ -157,14 +172,17 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 4),
                             decoration: BoxDecoration(
-                              color: tc.brand.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(rSmall),
+                              color: tc.runBg,
+                              borderRadius: BorderRadius.circular(rXSmall),
                             ),
                             child: Text(
                               '${aiTimeoutSeconds}s',
                               style: TextStyle(
-                                color: tc.brand,
+                                color: tc.run,
                                 fontWeight: FontWeight.w600,
+                                fontFamily: kMonoFontFamily,
+                                fontFamilyFallback: kMonoFontFallback,
+                                fontFeatures: kTabularFigures,
                               ),
                             ),
                           ),
@@ -213,6 +231,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
 
               // 命令超时倍数
               Card(
+                elevation: 0,
                 margin: const EdgeInsets.only(bottom: 8),
                 child: Padding(
                   padding: const EdgeInsets.all(pStandard),
@@ -230,14 +249,17 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 4),
                             decoration: BoxDecoration(
-                              color: tc.brand.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(rSmall),
+                              color: tc.runBg,
+                              borderRadius: BorderRadius.circular(rXSmall),
                             ),
                             child: Text(
                               '${_commandTimeoutMultiplier.toStringAsFixed(1)}x',
                               style: TextStyle(
-                                color: tc.brand,
+                                color: tc.run,
                                 fontWeight: FontWeight.w600,
+                                fontFamily: kMonoFontFamily,
+                                fontFamilyFallback: kMonoFontFallback,
+                                fontFeatures: kTabularFigures,
                               ),
                             ),
                           ),
@@ -279,6 +301,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
 
               // 命令执行预检
               Card(
+                elevation: 0,
                 margin: const EdgeInsets.only(bottom: 8),
                 child: Padding(
                   padding: const EdgeInsets.all(pStandard),
@@ -319,6 +342,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
 
               // 内置系统提示词（折叠面板）
               Card(
+                elevation: 0,
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ExpansionTile(
                   leading: Icon(Icons.description_outlined, color: tc.warn),
@@ -352,6 +376,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
 
               // 自定义提示词（折叠面板）
               Card(
+                elevation: 0,
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ExpansionTile(
                   leading: Icon(Icons.edit_note_rounded, color: tc.agentGreen),
@@ -383,6 +408,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
@@ -394,9 +420,12 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: fTitle,
-          fontWeight: FontWeight.w600,
-          color: tc.brand,
+          fontSize: _kSectionTitleSize,
+          fontWeight: FontWeight.w700,
+          letterSpacing: _kSectionTitleSize * _kSectionTitleTracking,
+          color: tc.textMain,
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback,
         ),
       ),
     );
@@ -435,16 +464,21 @@ class _BuiltInPromptEditorState extends State<_BuiltInPromptEditor> {
           maxLines: 8,
           minLines: 4,
           style: TextStyle(
-            color: ThemeColors.of(context).textMain,
+            color: tc.textMain,
             fontSize: fSmall,
-            fontFamily: 'JetBrainsMono',
+            fontFamily: kMonoFontFamily,
             fontFamilyFallback: kMonoFontFallback,
+            fontFeatures: kTabularFigures,
           ),
           decoration: InputDecoration(
+            filled: true,
+            fillColor: tc.inputFill,
             enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: ThemeColors.of(context).border)),
-            focusedBorder:
-                OutlineInputBorder(borderSide: BorderSide(color: tc.brand)),
+                borderRadius: BorderRadius.circular(rInput),
+                borderSide: BorderSide(color: tc.border)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(rInput),
+                borderSide: BorderSide(color: tc.run)),
           ),
         ),
         const SizedBox(height: 12),
@@ -474,7 +508,7 @@ class _BuiltInPromptEditorState extends State<_BuiltInPromptEditor> {
               icon: const Icon(Icons.save, size: 18),
               label: Text(l10n.save),
               style: ElevatedButton.styleFrom(
-                backgroundColor: tc.brand,
+                backgroundColor: tc.run,
                 foregroundColor: tc.onAccent,
               ),
             ),
@@ -525,13 +559,16 @@ class _CustomPromptEditorState extends State<_CustomPromptEditor> {
             fontSize: fBody,
           ),
           decoration: InputDecoration(
+            filled: true,
+            fillColor: tc.inputFill,
             hintText: l10n.agentSettingCustomPromptHint,
-            hintStyle: TextStyle(
-                color: ThemeColors.of(context).textMuted, fontSize: fSmall),
+            hintStyle: TextStyle(color: tc.textMuted, fontSize: fSmall),
             enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: ThemeColors.of(context).border)),
-            focusedBorder:
-                OutlineInputBorder(borderSide: BorderSide(color: tc.brand)),
+                borderRadius: BorderRadius.circular(rInput),
+                borderSide: BorderSide(color: tc.border)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(rInput),
+                borderSide: BorderSide(color: tc.run)),
           ),
         ),
         const SizedBox(height: 12),
@@ -556,7 +593,7 @@ class _CustomPromptEditorState extends State<_CustomPromptEditor> {
               icon: const Icon(Icons.save, size: 18),
               label: Text(l10n.save),
               style: ElevatedButton.styleFrom(
-                backgroundColor: tc.brand,
+                backgroundColor: tc.run,
                 foregroundColor: tc.onAccent,
               ),
             ),
@@ -812,6 +849,7 @@ class LocalFileAccessSectionState extends State<LocalFileAccessSection> {
     return widget.flat
         ? content
         : Card(
+            elevation: 0,
             margin: const EdgeInsets.only(bottom: 8),
             child: content,
           );

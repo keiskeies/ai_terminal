@@ -6,6 +6,7 @@ import '../core/constants.dart';
 import '../core/terminal_keybindings.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
+import 'instrument.dart';
 
 /// 快捷键编辑面板：列出每个可重绑动作的当前组合，点一条即可重新录入。
 ///
@@ -32,11 +33,26 @@ class _KeybindingEditorPanelState extends State<KeybindingEditorPanel> {
   TerminalKeymap get _map => TerminalKeymap.fromSettings(widget.overrides);
 
   Future<void> _edit(TerminalKeyAction action, KeyBinding? existing) async {
+    final tc = ThemeColors.of(context);
     final result = await showDialog<KeyBinding?>(
       context: context,
-      builder: (_) => _RecordShortcutDialog(
-        action: action,
-        isMac: Platform.isMacOS,
+      // v4：蒙层统一 InstrumentScrim（66% + 扫描线），路由 barrier 透明。
+      barrierColor: tc.scrim.withValues(alpha: 0),
+      builder: (ctx) => Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(ctx).maybePop(),
+            child: const InstrumentScrim(),
+          ),
+          Center(
+            child: _RecordShortcutDialog(
+              action: action,
+              isMac: Platform.isMacOS,
+            ),
+          ),
+        ],
       ),
     );
     if (result == null || !mounted) return;
@@ -142,7 +158,7 @@ class _BindingChip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.only(left: 8, right: 2, top: 2, bottom: 2),
           decoration: BoxDecoration(
-            color: tc.cardElevated,
+            color: tc.card,
             borderRadius: BorderRadius.circular(rSmall),
             border: Border.all(color: tc.border),
           ),
@@ -151,9 +167,10 @@ class _BindingChip extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: fMicro,
-                  fontFamily: 'JetBrainsMono',
+                  color: tc.textMain,
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
                 ),
               ),
@@ -241,10 +258,14 @@ class _RecordShortcutDialogState extends State<_RecordShortcutDialog> {
         captured == null ? '' : bindingVerdictLabel(verdict, isZh: isZh);
     final canAccept = captured != null && !verdict.isBlocking;
     return AlertDialog(
-      backgroundColor: tc.cardElevated,
       title: Text(
         UiText.form('为「{v1}」录入快捷键', 'Record a shortcut for "{v1}"', {'v1': widget.action.label(isZh: isZh)}),
-        style: TextStyle(color: tc.textMain, fontSize: fBody),
+        style: TextStyle(
+          color: tc.textMain,
+          fontSize: fBody,
+          fontWeight: FontWeight.w700,
+          letterSpacing: fBody * kTrackingTitle,
+        ),
       ),
       content: SizedBox(
         width: 380,
@@ -259,9 +280,9 @@ class _RecordShortcutDialogState extends State<_RecordShortcutDialog> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: tc.bg,
-                  borderRadius: BorderRadius.circular(rSmall),
-                  border: Border.all(color: canAccept ? tc.brand : tc.border),
+                  color: tc.inputFill,
+                  borderRadius: BorderRadius.circular(rXSmall),
+                  border: Border.all(color: canAccept ? tc.run : tc.border),
                 ),
                 child: Text(
                   captured?.label(isMac: isMac) ??
@@ -269,7 +290,7 @@ class _RecordShortcutDialogState extends State<_RecordShortcutDialog> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: fBody,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     color: captured == null ? tc.textMuted : tc.textMain,
                   ),

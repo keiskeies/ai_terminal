@@ -128,8 +128,9 @@ class TerminalAppearancePanel extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: fSmall,
                       color: tc.textMain,
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ),
@@ -150,7 +151,7 @@ class TerminalAppearancePanel extends ConsumerWidget {
                 ),
                 onPressed: onMore,
                 child: Text(UiText.t('终端设置', 'More terminal settings'),
-                    style: TextStyle(fontSize: fSmall, color: tc.brand)),
+                    style: TextStyle(fontSize: fSmall, color: tc.run)),
               ),
             ),
           ],
@@ -182,8 +183,9 @@ class TerminalPalettePreview extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
         color: theme.background,
+        // v4 方角 + 一档 line 边（去调色板派生 alpha）。
         borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: theme.brightBlack.withValues(alpha: 0.28)),
+        border: Border.all(color: ThemeColors.of(context).border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,7 +235,7 @@ class TerminalPalettePreview extends StatelessWidget {
           style: TextStyle(
             fontSize: fontSize,
             height: 1.2,
-            fontFamily: 'JetBrainsMono',
+            fontFamily: kMonoFontFamily,
             fontFamilyFallback: kMonoFontFallback,
           ),
         ),
@@ -335,7 +337,7 @@ class _PaletteChip extends StatelessWidget {
           color: theme.background,
           borderRadius: BorderRadius.circular(rSmall),
           border: Border.all(
-            color: selected ? tc.brand : tc.border,
+            color: selected ? tc.run : tc.border,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -441,9 +443,10 @@ class _ThemeChip extends StatelessWidget {
         // 不带 alignment —— 带了一旦落到 Wrap 宽松约束就横着撑满。
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? tc.brandBg : Colors.transparent,
-          borderRadius: BorderRadius.circular(rFull),
-          border: Border.all(color: selected ? tc.brand : tc.border),
+          // v4 方角：选中用 run wash + run 边，不再用 rFull 胶囊。
+          color: selected ? tc.runBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(rButton),
+          border: Border.all(color: selected ? tc.run : tc.border),
         ),
         child: Text(
           label,
@@ -451,7 +454,7 @@ class _ThemeChip extends StatelessWidget {
             fontSize: fSmall,
             height: 1.1,
             fontWeight: selected ? FontWeight.w500 : FontWeight.normal,
-            color: selected ? tc.brand : tc.textSub,
+            color: selected ? tc.run : tc.textSub,
           ),
         ),
       ),

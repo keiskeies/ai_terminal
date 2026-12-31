@@ -7,6 +7,7 @@ import '../core/ui_text.dart';
 import '../models/command_snippet.dart';
 import '../models/runbook.dart';
 import 'inline_form.dart';
+import 'instrument.dart';
 import 'runbook_icon.dart';
 
 const _uuid = Uuid();
@@ -56,6 +57,9 @@ class DrawerFormBody extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        // 设计稿 .modal-f：固定按钮区上沿一条 hairline（与弹窗底栏同口径）。
+        Container(height: 1, color: tc.hairline),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -253,7 +257,13 @@ class _RunbookEditorFormState extends State<RunbookEditorForm> {
       busy: _saving,
       children: [
         Text(UiText.t('图标', 'Icon'),
-            style: TextStyle(fontSize: fMicro, color: tc.textSub)),
+            style: TextStyle(
+              fontSize: fMini,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              letterSpacing: fMini * kTrackingLabel,
+              color: tc.textMuted,
+            )),
         const SizedBox(height: 4),
         // 与整页编辑器（runbooks_page.dart）共用 runbookIconOptions 一份图标表：
         // 以前这里另抄了一套 15 个 emoji，整页换了 Material 图标而抽屉没换，
@@ -273,16 +283,18 @@ class _RunbookEditorFormState extends State<RunbookEditorForm> {
                     height: 32,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: selected ? tc.brandBg : tc.surface,
-                      borderRadius: BorderRadius.circular(rSmall),
-                      border:
-                          Border.all(color: selected ? tc.brand : tc.border),
+                      // 设计稿 .fieldm：canvas 底 + 细线 rXSmall；选中 s2 底 +
+                      // 运行蓝边 + 运行蓝图标。
+                      color: selected ? tc.dataCard : tc.inputFill,
+                      borderRadius: BorderRadius.circular(rXSmall),
+                      border: Border.all(
+                          color: selected ? tc.run : tc.border),
                     ),
                     // 原 emoji 字号 15（32px 格内）；图标 15 保持同一占比，
-                    // 选中格用 tc.brand，其余 textSub（与整页 36px 格 18 的
+                    // 选中格用 tc.run，其余 textSub（与整页 36px 格 18 的
                     // 图标/格比例 0.5 一致）。
                     child: Icon(o.icon,
-                        size: 15, color: selected ? tc.brand : tc.textSub),
+                        size: 15, color: selected ? tc.run : tc.textSub),
                   ),
                 );
               }),

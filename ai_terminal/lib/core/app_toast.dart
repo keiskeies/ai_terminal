@@ -68,7 +68,7 @@ class _TopToastState extends State<_TopToast>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 160),
+    duration: animNormal,
   );
   late final Animation<double> _opacity = CurvedAnimation(
     parent: _controller,
@@ -115,7 +115,7 @@ class _TopToastState extends State<_TopToast>
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     final snackBar = widget.snackBar;
-    final accent = snackBar.backgroundColor ?? tc.brand;
+    final accent = snackBar.backgroundColor ?? tc.run;
     final action = snackBar.action;
     return Positioned(
       // 顶栏下方：顶部提示不能压在页面最上面一排功能按钮上 —— 提示存活期间
@@ -140,10 +140,11 @@ class _TopToastState extends State<_TopToast>
                   child: Container(
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
+                      // v4 浮层：s3 底 + line-strong 轮廓 + r4 + 浮影（toast 是浮层，允许浮影）。
                       color: tc.cardElevated,
-                      borderRadius: BorderRadius.circular(rLarge),
-                      border: Border.all(color: tc.borderHover),
-                      boxShadow: shadowMd,
+                      borderRadius: BorderRadius.circular(rFloat),
+                      border: Border.all(color: tc.borderStrong),
+                      boxShadow: tc.shadowFloat,
                     ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(

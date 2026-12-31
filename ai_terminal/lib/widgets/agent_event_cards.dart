@@ -46,6 +46,9 @@ Widget agentAnswerCard(Widget child, ThemeColors tc) {
       // 与命令行 / 结果卡 / 执行清单同一套边框线
       border: Border.all(color: tc.agentCardBorder, width: 1),
     ),
+    // v4 AI 事件区：24px 细网格统一铺在整块 `.ai-body`（见 terminal_page
+    // `_buildAIPanel` 的 GridBackground），卡片本身透明、不再自带网格，
+    // 否则卡内网格原点与面板不同，会错位成双线。
     child: child,
   );
 }
@@ -381,9 +384,7 @@ class AgentEventContent extends StatelessWidget {
     final showMatrix = hostResults != null && hostResults.length > 1;
 
     final statusColor = success ? tc.ok : tc.error;
-    final statusBg = success
-        ? tc.ok.withValues(alpha: 0.08)
-        : tc.error.withValues(alpha: 0.08);
+    final statusBg = success ? tc.okBg : tc.errorBg;
     final statusIcon = success ? Icons.check : Icons.close;
     final statusText =
         success ? ui.resultSuccess : ui.failureLabel(event.failureKind);
@@ -412,8 +413,8 @@ class AgentEventContent extends StatelessWidget {
                   width: 14,
                   height: 14,
                   decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(rSmall),
+                    color: statusBg,
+                    borderRadius: BorderRadius.circular(rXSmall),
                   ),
                   child: Icon(statusIcon, size: 9, color: statusColor),
                 ),
@@ -424,7 +425,7 @@ class AgentEventContent extends StatelessWidget {
                     color: statusColor,
                     fontSize: fMicro,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
+                    letterSpacing: fMicro * kTrackingCaption * 0.25,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -487,7 +488,7 @@ class AgentEventContent extends StatelessWidget {
                       _failureActionButton(
                         icon: Icons.refresh,
                         label: UiText.t('让 AI 重试', 'Ask AI to retry'),
-                        color: tc.brand,
+                        color: tc.run,
                         onTap: () => onRetryFailedCommand!(event),
                       ),
                   ],
@@ -572,7 +573,7 @@ class AgentEventContent extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.lightbulb_outline, size: 13, color: tc.brand),
+          Icon(Icons.lightbulb_outline, size: 13, color: tc.accent),
           const SizedBox(width: 5),
           Expanded(
             child: Text(
@@ -603,6 +604,7 @@ class AgentEventContent extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontSize: fMicro,
+          fontFeatures: kTabularFigures,
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -646,10 +648,12 @@ class AgentEventContent extends StatelessWidget {
   /// 任务终态卡片（完成 / 取消 / 失败 / 中断）
   Widget _buildFinishCard(AgentEvent event, ThemeColors tc) {
     final state = event.finishState ?? AgentFinishState.success;
-    final (accent, _, title, icon, defaultSummary) = switch (state) {
+    final (accent, accentBg, accentLine, title, icon, defaultSummary) =
+        switch (state) {
       AgentFinishState.success => (
           tc.ok,
           tc.okBg,
+          tc.okLine,
           UiText.t('任务完成', 'Task complete'),
           Icons.celebration,
           UiText.t('已完成所有步骤', 'All steps finished'),
@@ -657,6 +661,7 @@ class AgentEventContent extends StatelessWidget {
       AgentFinishState.cancelled => (
           tc.warn,
           tc.warnBg,
+          tc.warnLine,
           UiText.t('任务已取消', 'Task cancelled'),
           Icons.cancel_outlined,
           UiText.t('任务已取消', 'Task cancelled'),
@@ -664,6 +669,7 @@ class AgentEventContent extends StatelessWidget {
       AgentFinishState.failed => (
           tc.error,
           tc.errorBg,
+          tc.errorLine,
           UiText.t('任务失败', 'Task failed'),
           Icons.error_outline,
           UiText.t('任务执行失败', 'Task execution failed'),
@@ -671,6 +677,7 @@ class AgentEventContent extends StatelessWidget {
       AgentFinishState.interrupted => (
           tc.warn,
           tc.warnBg,
+          tc.warnLine,
           UiText.t('任务已中断', 'Task interrupted'),
           Icons.pause_circle_outline,
           UiText.t('任务被中断', 'Task was interrupted'),
@@ -683,7 +690,7 @@ class AgentEventContent extends StatelessWidget {
       decoration: BoxDecoration(
         color: tc.agentCardFill,
         borderRadius: BorderRadius.circular(rCard),
-        border: Border.all(color: accent.withValues(alpha: 0.2)),
+        border: Border.all(color: accentLine),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,8 +699,8 @@ class AgentEventContent extends StatelessWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(rLarge),
+              color: accentBg,
+              borderRadius: BorderRadius.circular(rSmall),
             ),
             child: Icon(icon, size: 15, color: accent),
           ),
@@ -739,13 +746,13 @@ class AgentEventContent extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                     code: TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
                       fontSize: fMono,
                       color: accent,
                     ),
                     codeblockDecoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.1),
+                      color: accentBg,
                       borderRadius: BorderRadius.circular(rXSmall),
                     ),
                     listBullet: TextStyle(color: accent),
@@ -852,7 +859,7 @@ class _RawOutputTailState extends State<_RawOutputTail> {
                   child: Text(
                     widget.tail,
                     style: TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
                       fontSize: fMicro,
                       color: tc.textBody,
@@ -884,10 +891,14 @@ Widget buildOptionButtons(
         final index = entry.key;
         final option = entry.value;
         final isPrimary = index == 0; // 第一个选项用主色高亮
-        final color = isPrimary ? tc.brand : tc.textMain;
+        final color = isPrimary ? tc.run : tc.textMain;
         final bgColor = isPrimary
-            ? tc.brand.withValues(alpha: disabled ? 0.1 : 0.15)
-            : tc.border.withValues(alpha: disabled ? 0.3 : 0.6);
+            ? (disabled
+                ? tc.runBg.withValues(alpha: 0.5)
+                : tc.runBg)
+            : (disabled
+                ? tc.border.withValues(alpha: 0.3)
+                : tc.surface);
 
         return GestureDetector(
           onTap: disabled ? null : () => onSelectChoice?.call(option),
@@ -895,9 +906,11 @@ Widget buildOptionButtons(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
               color: bgColor,
-              borderRadius: BorderRadius.circular(rSmall),
+              borderRadius: BorderRadius.circular(rButton),
               border: Border.all(
-                color: color.withValues(alpha: disabled ? 0.2 : 0.4),
+                color: isPrimary
+                    ? (disabled ? tc.border : tc.runLine)
+                    : tc.border,
               ),
             ),
             child: Row(
@@ -954,7 +967,7 @@ class _ResultOutputPreview extends StatelessWidget {
             : lines.take(_previewLines).join('\n'))
         : output;
     final textStyle = TextStyle(
-      fontFamily: 'JetBrainsMono',
+      fontFamily: kMonoFontFamily,
       fontFamilyFallback: kMonoFontFallback,
       fontSize: fMono,
       color: tc.textBody,

@@ -171,6 +171,14 @@ int _longestRunStart(Uint8List px, int imgW, int y) {
   return bestStart;
 }
 
+/// 渲染器第 [row] 行顶边在光栅图像里的 y（像素）。
+///
+/// TerminalView 把 xterm 包进一层文字区内缩（横向 14dp 对齐页面内容列、纵向 10dp），
+/// RenderTerminal 自己的 getOffset 只算到内缩之后，必须再经 localToGlobal 加上那层
+/// 偏移；直接乘 dpr 会整块偏掉一条内缩。RepaintBoundary 在全局原点，图像像素 = 全局 × dpr。
+double _frameRowY(RenderTerminal render, double dpr, int row) =>
+    render.localToGlobal(render.getOffset(xterm.CellOffset(0, row))).dy * dpr;
+
 /// buffer 第 [row] 行在画面上的横向框线起笔 x。
 ///
 /// 行的像素位置直接取渲染器的 getOffset，不从"墨迹带"推：少了这个耦合，横幅第一行
@@ -181,8 +189,9 @@ int _ruleRunStart({
   required double dpr,
   required int row,
 }) {
-  final top = (render.getOffset(xterm.CellOffset(0, row)).dy * dpr).round();
-  final bottom = top + (render.getOffset(const xterm.CellOffset(0, 1)).dy * dpr).round();
+  final top = _frameRowY(render, dpr, row).round();
+  final bottom = top +
+      (_frameRowY(render, dpr, 1) - _frameRowY(render, dpr, 0)).round();
   var best = -1;
   var bestY = -1;
   for (var y = math.max(0, top); y < math.min(frame.height, bottom); y++) {

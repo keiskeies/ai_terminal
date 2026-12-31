@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
 import '../services/daos.dart';
@@ -38,16 +39,18 @@ class _HostDraftsBadgeButtonState extends ConsumerState<HostDraftsBadgeButton> {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 constraints: const BoxConstraints(minWidth: 14),
                 decoration: BoxDecoration(
-                  color: tc.brand,
-                  borderRadius: BorderRadius.circular(7),
+                  // v4 角标：方角 rXSmall + run 底 + onAccent 墨色，不再用圆角胶囊。
+                  color: tc.run,
+                  borderRadius: BorderRadius.circular(rXSmall),
                 ),
                 child: Text(
                   count > 99 ? '99+' : '$count',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                      color: tc.onAccent,
+                      fontSize: fMini,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: kTabularFigures),
                 ),
               ),
             ),

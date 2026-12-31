@@ -81,15 +81,22 @@ RenderTerminal? _renderTerminal(WidgetTester tester) {
 /// 必须 x 在外、y 在内：反过来（逐像素行找第一处墨）量到的是这一行里最高的那个笔画尖
 /// —— 字母高低不同，行首几像素只有某个靠右的字符冒出来，量到的 x 跟行首没关系（实测
 /// 同一块补发文字会给出 868/650/179/…，而真正的首列是 3）。
+/// 渲染器第 [row] 行顶边在光栅图像里的 y（像素）。
+///
+/// TerminalView 把 xterm 包进一层文字区内缩（横向 14dp、纵向 10dp），RenderTerminal
+/// 的 getOffset 只算到内缩之后，必须经 localToGlobal 加上那层偏移再乘 dpr。
+double _frameRowY(RenderTerminal render, double dpr, int row) =>
+    render.localToGlobal(render.getOffset(xterm.CellOffset(0, row))).dy * dpr;
+
 int _leftmostInk({
   required _Frame frame,
   required RenderTerminal render,
   required double dpr,
   required int row,
 }) {
-  final top = (render.getOffset(xterm.CellOffset(0, row)).dy * dpr).round();
+  final top = _frameRowY(render, dpr, row).round();
   final bottom =
-      top + (render.getOffset(const xterm.CellOffset(0, 1)).dy * dpr).round();
+      top + (_frameRowY(render, dpr, 1) - _frameRowY(render, dpr, 0)).round();
   // 上下各缩 2px：相邻行的下划线/竖框线会渗进边界，把最左墨迹拽到别处。
   final from = math.max(0, top + 2);
   final to = math.min(frame.height, bottom - 2);
@@ -111,9 +118,9 @@ int _ruleRunStart({
   required double dpr,
   required int row,
 }) {
-  final top = (render.getOffset(xterm.CellOffset(0, row)).dy * dpr).round();
+  final top = _frameRowY(render, dpr, row).round();
   final bottom =
-      top + (render.getOffset(const xterm.CellOffset(0, 1)).dy * dpr).round();
+      top + (_frameRowY(render, dpr, 1) - _frameRowY(render, dpr, 0)).round();
   var bestY = -1;
   var best = -1;
   for (var y = math.max(0, top); y < math.min(frame.height, bottom); y++) {

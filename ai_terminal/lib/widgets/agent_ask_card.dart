@@ -61,10 +61,11 @@ class AgentAskCard extends StatelessWidget {
                 height: 20,
                 margin: const EdgeInsets.only(top: 1),
                 decoration: BoxDecoration(
-                  color: tc.brand.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(rCard),
+                  color: tc.warnBg,
+                  borderRadius: BorderRadius.circular(rXSmall),
+                  border: Border.all(color: tc.warnLine),
                 ),
-                child: Icon(Icons.help_outline, size: 13, color: tc.brand),
+                child: Icon(Icons.help_outline, size: 13, color: tc.warn),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -129,16 +130,15 @@ class AgentAskOptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = selectable ? tc.brand : tc.textMuted;
+    final accent = selectable ? tc.run : tc.textMuted;
     return GestureDetector(
       onTap: selectable ? () => onTap?.call(label) : null,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: tc.surface,
-          borderRadius: BorderRadius.circular(rMedium),
-          border: Border.all(
-              color: accent.withValues(alpha: selectable ? 0.3 : 0.18)),
+          color: tc.card,
+          borderRadius: BorderRadius.circular(rButton),
+          border: Border.all(color: selectable ? tc.runLine : tc.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -222,7 +222,7 @@ class _AgentAskStepRowState extends State<AgentAskStepRow> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Row(
                 children: [
-                  Icon(Icons.help_outline, size: 13, color: tc.brand),
+                  Icon(Icons.help_outline, size: 13, color: tc.warn),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -239,10 +239,9 @@ class _AgentAskStepRowState extends State<AgentAskStepRow> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: tc.ok.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(rFull),
-                          border:
-                              Border.all(color: tc.ok.withValues(alpha: 0.35)),
+                          color: tc.okBg,
+                          borderRadius: BorderRadius.circular(rXSmall),
+                          border: Border.all(color: tc.okLine),
                         ),
                         child: Text(
                           chosen,
@@ -337,13 +336,13 @@ class _AgentAskCustomAnswerFieldState extends State<AgentAskCustomAnswerField> {
   Widget build(BuildContext context) {
     final tc = widget.tc;
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(rSmall),
+      borderRadius: BorderRadius.circular(rInput),
       borderSide: BorderSide(color: tc.border),
     );
     return TextField(
       controller: _controller,
       style: TextStyle(color: tc.textMain, fontSize: fSmall),
-      cursorColor: tc.brand,
+      cursorColor: tc.run,
       textInputAction: TextInputAction.send,
       onSubmitted: (value) => _submit(value),
       decoration: InputDecoration(
@@ -352,17 +351,17 @@ class _AgentAskCustomAnswerFieldState extends State<AgentAskCustomAnswerField> {
             '按钮都不合适？直接输入你的回答…', 'None of these fit? Type your answer…'),
         hintStyle: TextStyle(color: tc.textMuted, fontSize: fSmall),
         filled: true,
-        fillColor: tc.surface,
+        fillColor: tc.card,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         border: border,
         enabledBorder: border,
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(rSmall),
-          borderSide: BorderSide(color: tc.brand.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(rInput),
+          borderSide: BorderSide(color: tc.runLine),
         ),
         suffixIcon: IconButton(
           tooltip: UiText.t('发送自定义回答', 'Send custom answer'),
-          icon: Icon(Icons.send, size: 16, color: tc.brand),
+          icon: Icon(Icons.send, size: 16, color: tc.run),
           onPressed: _submit,
         ),
         suffixIconConstraints:

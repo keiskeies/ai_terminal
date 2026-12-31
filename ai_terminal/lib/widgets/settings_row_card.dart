@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
+import 'instrument.dart';
 
 /// 设置行卡片。设计稿第 07 节的 `.rowcard` 唯一实现。
 ///
-/// 规范：1px 边框 + 10px 圆角 + `card` 底；头行 min-height 44、padding 9×11；
-/// detail 区用 1px hairline 上边框、padding 9×11、行距 6；箭头 13px `textMuted`。
+/// v4 仪表规范：2 圆角 + 1px 边框，无阴影；收起为 canvas 底 + hairline 边，
+/// 展开/跳转态为 s1 底 + line 边；头行 min-height 44、padding 9×11；
+/// detail 区用 1px hairline 上边框、padding 9×11、行距 6；箭头 14px `textMuted`。
 /// 抽屉和整页设置都走这一个组件，避免「同一个开关在两处长得不一样」。
 ///
 /// 两种形态：
@@ -67,6 +69,12 @@ class _SettingsRowCardState extends State<SettingsRowCard> {
     final tc = ThemeColors.of(context);
     final titleSize = widget.dense ? fMicro : fBody;
     final subSize = widget.dense ? fMicro : fSmall;
+    // v4 `.acc` / `.acc.open`：收起态 canvas 底 + hairline 边（hover → s1），
+    // 展开/跳转态 s1 底 + line 边（hover → s2）。
+    final highlighted = widget.expanded || _isLink;
+    final backgroundColor = highlighted
+        ? (_hovering ? tc.dataCard : tc.card)
+        : (_hovering ? tc.card : tc.inputFill);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovering = true),
@@ -75,9 +83,12 @@ class _SettingsRowCardState extends State<SettingsRowCard> {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: tc.card,
-          borderRadius: BorderRadius.circular(rMedium),
-          border: Border.all(color: tc.border, width: 1),
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(rXSmall),
+          border: Border.all(
+            color: highlighted ? tc.border : tc.hairline,
+            width: 1,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,7 +128,7 @@ class _SettingsRowCardState extends State<SettingsRowCard> {
       child: Container(
         constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        color: _hovering ? tc.surface : null,
+        color: _hovering ? ((widget.expanded || _isLink) ? tc.dataCard : tc.card) : null,
         child: Row(
           children: [
             Expanded(
@@ -131,7 +142,7 @@ class _SettingsRowCardState extends State<SettingsRowCard> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: titleSize,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       color: tc.textMain,
                     ),
                   ),
@@ -174,10 +185,10 @@ class _SettingsRowCardState extends State<SettingsRowCard> {
             children: [
               Text(
                 widget.actionLabel ?? UiText.t('打开完整设置', 'Open full settings'),
-                style: TextStyle(fontSize: fMicro, color: tc.brand),
+                style: TextStyle(fontSize: fMicro, color: tc.run),
               ),
               const SizedBox(width: 2),
-              Icon(Icons.arrow_forward_rounded, size: 12, color: tc.brand),
+              Icon(Icons.arrow_forward_rounded, size: 12, color: tc.run),
             ],
           ),
         ),
@@ -187,6 +198,7 @@ class _SettingsRowCardState extends State<SettingsRowCard> {
 }
 
 /// 分组小标题。设计稿里抽屉没有分组标题，整页设置需要它来分段。
+/// v4 `.set-lbl`：mono 10 大写 .07em 弱读数色。
 class SettingsSectionLabel extends StatelessWidget {
   const SettingsSectionLabel(this.text, {super.key});
 
@@ -198,11 +210,13 @@ class SettingsSectionLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 8),
       child: Text(
-        text,
+        text.toUpperCase(),
         style: TextStyle(
-          fontSize: fMicro,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
+          fontSize: fMini,
+          fontFamily: kMonoFontFamily,
+          fontFamilyFallback: kMonoFontFallback,
+          fontWeight: FontWeight.w500,
+          letterSpacing: fMini * kTrackingLabel,
           color: tc.textMuted,
         ),
       ),
@@ -243,7 +257,7 @@ class SettingsGroupCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: tc.card,
-        borderRadius: BorderRadius.circular(rMedium),
+        borderRadius: BorderRadius.circular(rXSmall),
         border: Border.all(color: tc.border, width: 1),
       ),
       child: Column(
@@ -262,7 +276,7 @@ class SettingsGroupCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: fBody,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     color: tc.textMain,
                   ),
                 ),

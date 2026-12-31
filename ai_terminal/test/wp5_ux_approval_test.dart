@@ -131,7 +131,7 @@ void main() {
   setUp(() async {
     // 与 bottom_stack_budget_test 一致：测试环境 DbInit 未初始化，仅写内存缓存。
     await SettingsDao.set('aiPanelVisible', true);
-    await SettingsDao.remove('aiPanelWidthV2');
+    await SettingsDao.remove('aiPanelWidthV3');
     await SettingsDao.remove('aiPanelPosition');
   });
 

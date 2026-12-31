@@ -19,6 +19,9 @@ import '../services/update_check_service.dart';
 import 'settings_row_card.dart';
 import '../core/l10n_holder.dart';
 
+/// 列表行选中态左侧内嵌条宽度：与 v4 焦点环/面板选中条同口径 2px。
+const double _kSelectedRowBarWidth = 2;
+
 /// 设置页「管理」区的入口行（**只在整页设置用**）。
 ///
 /// 这些不是设置，是独立功能页（主机、快捷命令、工作流、审计……），点进去是
@@ -185,9 +188,18 @@ class _SettingsAboutRowsState extends ConsumerState<SettingsAboutRows> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               decoration: BoxDecoration(
-                color: code == current ? tc.brandBg : Colors.transparent,
+                // v4 列表选中态：s2/runBg 底 + 左侧 2px run 内嵌条。
+                color: code == current ? tc.runBg : Colors.transparent,
                 borderRadius: BorderRadius.circular(rXSmall),
               ),
+              foregroundDecoration: code == current
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(rXSmall),
+                      border: Border(
+                        left: BorderSide(color: tc.run, width: _kSelectedRowBarWidth),
+                      ),
+                    )
+                  : null,
               child: Row(
                 children: [
                   Icon(
@@ -195,14 +207,16 @@ class _SettingsAboutRowsState extends ConsumerState<SettingsAboutRows> {
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
                     size: 12,
-                    color: code == current ? tc.brand : tc.textMuted,
+                    color: code == current ? tc.run : tc.textMuted,
                   ),
                   const SizedBox(width: 7),
                   Text(
                     name,
                     style: TextStyle(
                       fontSize: fMicro,
-                      color: code == current ? tc.brand : tc.textMain,
+                      fontWeight:
+                          code == current ? FontWeight.w600 : FontWeight.w400,
+                      color: code == current ? tc.run : tc.textMain,
                     ),
                   ),
                 ],
@@ -234,7 +248,7 @@ class _SettingsAboutRowsState extends ConsumerState<SettingsAboutRows> {
             onTap: _loadDiagnostics,
             behavior: HitTestBehavior.opaque,
             child: Text(UiText.t('重试', 'Retry'),
-                style: TextStyle(fontSize: fMicro, color: tc.brand)),
+                style: TextStyle(fontSize: fMicro, color: tc.run)),
           ),
         ],
       );
@@ -287,7 +301,7 @@ class _SettingsAboutRowsState extends ConsumerState<SettingsAboutRows> {
               },
               behavior: HitTestBehavior.opaque,
               child: Text(UiText.t('复制崩溃日志', 'Copy crash log'),
-                  style: TextStyle(fontSize: fMicro, color: tc.brand)),
+                  style: TextStyle(fontSize: fMicro, color: tc.run)),
             ),
             const SizedBox(width: 14),
             GestureDetector(
@@ -357,7 +371,13 @@ class _SettingsAboutRowsState extends ConsumerState<SettingsAboutRows> {
           ),
           Expanded(
             child: Text(value,
-                style: TextStyle(color: tc.textMain, fontSize: fMicro)),
+                style: TextStyle(
+                  color: tc.textMain,
+                  fontSize: fMicro,
+                  fontFamily: kMonoFontFamily,
+                  fontFamilyFallback: kMonoFontFallback,
+                  fontFeatures: kTabularFigures,
+                )),
           ),
         ],
       ),
@@ -488,7 +508,7 @@ class _VersionCardState extends State<_VersionCard> {
         ),
       _UpdateState.available => (
           UiText.form('发现新版本 {v1}，点击查看', 'Version {v1} available — tap to open', {'v1': _latest?.version ?? ''}),
-          tc.brand,
+          tc.run,
           Icons.system_update_alt_rounded,
         ),
       _UpdateState.upToDate => (
@@ -520,9 +540,9 @@ class _VersionCardState extends State<_VersionCard> {
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           decoration: BoxDecoration(
-            color: _hovering ? tc.cardElevated : tc.card,
-            borderRadius: BorderRadius.circular(rMedium),
-            border: Border.all(color: tc.border),
+            color: _hovering ? tc.card : tc.inputFill,
+            borderRadius: BorderRadius.circular(rXSmall),
+            border: Border.all(color: _hovering ? tc.border : tc.hairline),
           ),
           child: Row(
             children: [
@@ -537,7 +557,7 @@ class _VersionCardState extends State<_VersionCard> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: widget.dense ? fMicro : fBody,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                         color: tc.textMain,
                       ),
                     ),
@@ -548,7 +568,10 @@ class _VersionCardState extends State<_VersionCard> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: widget.dense ? fMicro : fSmall,
-                          color: subColor),
+                          color: subColor,
+                          fontFamily: kMonoFontFamily,
+                          fontFamilyFallback: kMonoFontFallback,
+                          fontFeatures: kTabularFigures),
                     ),
                   ],
                 ),

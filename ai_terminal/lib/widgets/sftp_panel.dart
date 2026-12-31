@@ -151,18 +151,44 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
     }
   }
 
+  /// 退出路径编辑态，恢复面包屑展示。
+  void _cancelPathEditing() {
+    if (!_isPathEditing) return;
+    _pathFocusNode.unfocus();
+    setState(() => _isPathEditing = false);
+  }
+
+  /// 路径栏返回：编辑中先退出编辑（丢弃未提交文本，停留在当前目录），
+  /// 回到浏览态后下一次点返回才执行真正的目录回退。
+  /// 曾经返回键只调 goBack、不清 _isPathEditing，编辑框会卡在路径栏上，
+  /// 只有回车提交才能退出。
+  void _onPathBack() {
+    if (_isPathEditing) {
+      _cancelPathEditing();
+      return;
+    }
+    _controller.goBack();
+  }
+
   void _submitPath() {
     final path = _pathController.text.trim();
-    if (path.isNotEmpty) {
-      setState(() => _isPathEditing = false);
-      _controller.navigateTo(path);
+    if (path.isEmpty) {
+      // 空串提交等同放弃编辑，否则空输入会让编辑框永久留在路径栏。
+      _cancelPathEditing();
+      return;
     }
+    _pathFocusNode.unfocus();
+    setState(() => _isPathEditing = false);
+    _controller.navigateTo(path);
   }
 
   void _startPathEditing() {
     _pathController.text = _controller.currentPath;
     setState(() => _isPathEditing = true);
     Future.delayed(const Duration(milliseconds: 50), () {
+      // 50ms 内面板可能已被关闭或已退出编辑；dispose 后 FocusNode 已释放，
+      // 直接 requestFocus 会抛异常（R8 防御式编码）。
+      if (!mounted || !_isPathEditing) return;
       _pathFocusNode.requestFocus();
     });
   }
@@ -355,7 +381,8 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: tc.warn.withValues(alpha: 0.15),
+                        color: tc.warnBg,
+                        border: Border.all(color: tc.warnLine),
                         borderRadius: BorderRadius.circular(rXSmall),
                       ),
                       child: Text(UiText.t('已修改', 'Modified'),
@@ -370,6 +397,7 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
                   decoration: BoxDecoration(
                     color: tc.bg,
                     borderRadius: BorderRadius.circular(rSmall),
+                    border: Border.all(color: tc.border),
                   ),
                   padding: const EdgeInsets.all(6),
                   child: TextField(
@@ -377,19 +405,28 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
                     maxLines: null,
                     expands: true,
                     readOnly: readOnly,
+                    // 显式关掉填充：编辑器直接坐在下面 tc.bg 的容器上，
+                    // 不吃 inputDecorationTheme 的 filled + 边框（暗色下曾是
+                    // cBgLight 白底，整块读不出来；主题已修，这里仍不依赖它）。
                     style: TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
                       fontSize: fMono,
                       color: tc.terminalGreen,
                     ),
+                    cursorColor: tc.run,
                     decoration: const InputDecoration(
+                      filled: false,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
                     ),
                     onChanged: (_) {
-                      if (!hasModified)
+                      if (!hasModified) {
                         setDialogState(() => hasModified = true);
+                      }
                     },
                   ),
                 ),
@@ -644,9 +681,13 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
     final tc = ThemeColors.of(context);
     final panel = Container(
       decoration: BoxDecoration(
-        // 设计稿 .sftp-panel 与 AI 面板同底（--m-elev = cardElevated）
+        // 设计稿 .sftp-panel 与 AI 面板同底（--m-elev = cardElevated）。
+        // 嵌入终端页时左侧分隔线由 `_panelDivider` 画在面板紧邻处，这里再画
+        // 一条会成双线；独立页面（sftp_page）没有分隔条，保留左描边。
         color: tc.cardElevated,
-        border: Border(left: BorderSide(color: tc.border, width: 1)),
+        border: widget.embedded
+            ? null
+            : Border(left: BorderSide(color: tc.border, width: 1)),
       ),
       child: Stack(
         children: [
@@ -669,20 +710,20 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
             Positioned.fill(
               child: IgnorePointer(
                 child: Container(
-                  color: tc.brand.withValues(alpha: 0.12),
+                  color: tc.runBg,
                   alignment: Alignment.center,
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: tc.card,
-                      borderRadius: BorderRadius.circular(rSmall),
-                      border: Border.all(color: tc.brand),
+                      borderRadius: BorderRadius.circular(rInput),
+                      border: Border.all(color: tc.runLine),
                     ),
                     child: Text(
                       UiText.t(
                           '松开以上传到当前目录', 'Drop to upload to the current folder'),
-                      style: TextStyle(fontSize: fSmall, color: tc.brand),
+                      style: TextStyle(fontSize: fSmall, color: tc.run),
                     ),
                   ),
                 ),
@@ -777,7 +818,10 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
           Text(
             'SFTP',
             style: TextStyle(
-                fontSize: fSmall, fontWeight: FontWeight.w500, color: tc.brand),
+                fontSize: fMicro,
+                fontWeight: FontWeight.w600,
+                letterSpacing: fMicro * kTrackingCaption,
+                color: tc.run),
           ),
           if (_controller.hostName != null) ...[
             const SizedBox(width: 6),
@@ -796,7 +840,8 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   constraints: const BoxConstraints(maxWidth: 140),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(rFull),
+                    // v4：徽标/胶囊方角 rXSmall，rFull 只留给真正的圆（状态点/头像）。
+                    borderRadius: BorderRadius.circular(rXSmall),
                     border: Border.all(color: tc.border),
                   ),
                   child: Text(
@@ -947,8 +992,9 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
         onEnter: enabled ? (_) => setState(() => _hoveredHeaderAct = id) : null,
         onExit: enabled
             ? (_) {
-                if (_hoveredHeaderAct == id)
+                if (_hoveredHeaderAct == id) {
                   setState(() => _hoveredHeaderAct = null);
+                }
               }
             : null,
         child: GestureDetector(
@@ -988,18 +1034,23 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
       color: tc.card,
       child: Row(
         children: [
-          // 返回按钮
-          IconButton(
-            icon: Icon(Icons.arrow_back,
-                size: _isMobile ? 16 : 14,
-                color: _controller.pathHistory.isNotEmpty
-                    ? tc.brand
-                    : tc.textMuted),
-            onPressed:
-                _controller.pathHistory.isNotEmpty ? _controller.goBack : null,
-            padding: EdgeInsets.zero,
-            constraints: BoxConstraints(minWidth: actSize, minHeight: actSize),
-          ),
+          // 返回按钮：编辑态下点击退出编辑（恢复面包屑），否则目录回退。
+          // 可用条件 = 编辑中 或 有历史；纯顶层目录（无历史）非编辑态仍置灰。
+          Builder(builder: (context) {
+            final canBack = _isPathEditing || _controller.pathHistory.isNotEmpty;
+            return IconButton(
+              icon: Icon(Icons.arrow_back,
+                  size: _isMobile ? 16 : 14,
+                  color: canBack ? tc.brand : tc.textMuted),
+              onPressed: canBack ? _onPathBack : null,
+              tooltip: _isPathEditing
+                  ? UiText.t('退出编辑', 'Exit editing')
+                  : UiText.t('返回上级', 'Back to parent folder'),
+              padding: EdgeInsets.zero,
+              constraints:
+                  BoxConstraints(minWidth: actSize, minHeight: actSize),
+            );
+          }),
           // 路径紧贴返回按钮
           Expanded(
             child: _isPathEditing ? _buildPathInput() : _buildBreadcrumbPath(),
@@ -1034,7 +1085,7 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
       controller: _pathController,
       focusNode: _pathFocusNode,
       style: TextStyle(
-          fontFamily: 'JetBrainsMono',
+          fontFamily: kMonoFontFamily,
           fontFamilyFallback: kMonoFontFallback,
           fontSize: fMicro,
           color: tc.textMain),
@@ -1055,6 +1106,13 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
             borderSide: BorderSide(color: tc.border)),
       ),
       onSubmitted: (_) => _submitPath(),
+      // 桌面点击输入框外部也退出编辑（手误点偏时不必再找返回箭头）。
+      onTapOutside: _isMobile
+          ? null
+          : (_) {
+              _pathFocusNode.unfocus();
+              _cancelPathEditing();
+            },
     );
     if (!_isMobile) return field;
     return SizedBox(height: kSftpHeaderActSizeMobile, child: field);
@@ -1085,7 +1143,7 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
               style: TextStyle(
                   fontSize: fMicro,
                   color: tc.textMuted,
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
                   height: 1.2)));
         }
@@ -1107,7 +1165,7 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
     final text = Text(
       name,
       style: TextStyle(
-        fontFamily: 'JetBrainsMono', fontFamilyFallback: kMonoFontFallback,
+        fontFamily: kMonoFontFamily, fontFamilyFallback: kMonoFontFallback,
         fontSize: fMicro,
         // 设计稿 .sftp-crumb：常态灰、悬停才品牌色（hover 由父级
         // InkWell 的 textColor 状态属性驱动）
@@ -1119,7 +1177,7 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
     // 高度，避免 13px 文字高度当命中区；桌面保持原样（WP5b）。
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(_isMobile ? rSmall : 3),
+      borderRadius: BorderRadius.circular(rSmall),
       child: _isMobile
           ? ConstrainedBox(
               constraints:
@@ -1275,8 +1333,8 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
       height: 24,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: tc.brand.withValues(alpha: 0.08),
-        border: Border(top: BorderSide(color: tc.brand.withValues(alpha: 0.2))),
+        color: tc.runBg,
+        border: Border(top: BorderSide(color: tc.runLine)),
       ),
       child: Row(
         children: [
@@ -1285,14 +1343,15 @@ class _SftpPanelState extends ConsumerState<SftpPanel> with RouteAware {
             height: 12,
             child: CircularProgressIndicator(
                 strokeWidth: 1.5,
-                color: tc.brand,
+                color: tc.run,
                 value: _controller.transferProgress),
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               '${_controller.transferName} ${(_controller.transferProgress * 100).toStringAsFixed(0)}%',
-              style: TextStyle(fontSize: fMini, color: tc.brand),
+              style: TextStyle(
+                  fontSize: fMini, color: tc.run, fontFeatures: kTabularFigures),
               overflow: TextOverflow.ellipsis,
             ),
           ),

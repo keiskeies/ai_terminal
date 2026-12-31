@@ -52,11 +52,15 @@ class SftpFileRow extends StatelessWidget {
     final fullTimeStr = entry.displayModifiedTime;
     final timeStr = fullTime ? fullTimeStr : entry.displayModifiedTimeCompact;
 
+    // v4：大小/时间列 = mono 11 tabular t3（textSub）；等宽 + 等宽数字保证
+    // 不同行的小数点/冒号逐列对齐。族名必须保持字面量 'JetBrainsMono'：
+    // test/sftp_row_layout_test.dart 按该族名量进给宽度校准列宽（kSftpSizeColWidth 等）。
     final valueStyle = TextStyle(
       fontSize: fMicro,
-      color: tc.textMuted,
+      color: tc.textSub,
       fontFamily: 'JetBrainsMono',
       fontFamilyFallback: kMonoFontFallback,
+      fontFeatures: kTabularFigures,
     );
 
     return MouseRegion(

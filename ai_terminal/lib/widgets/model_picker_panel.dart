@@ -94,7 +94,7 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: Row(
               children: [
-                Icon(Icons.psychology_outlined, size: 15, color: tc.brand),
+                Icon(Icons.psychology_outlined, size: 15, color: tc.run),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -144,7 +144,9 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
                                   l10n.aiEndpointModelsCount(
                                       endpoint.models.length),
                                   style: TextStyle(
-                                      color: tc.textMuted, fontSize: fMicro),
+                                      color: tc.textMuted,
+                                      fontSize: fMicro,
+                                      fontFeatures: kTabularFigures),
                                 ),
                               ],
                             ),
@@ -181,7 +183,12 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
                 if (choice == null || !choice.model.reasoningEnabled)
                   Text(
                     l10n.terminalReasoningNotEnabled,
-                    style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                    style: TextStyle(
+                      color: tc.textMuted,
+                      fontSize: fMicro,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
+                    ),
                   )
                 else
                   Wrap(
@@ -210,7 +217,7 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
                   onPressed: widget.onDone,
                   child: Text(
                     l10n.commonConfirm,
-                    style: TextStyle(fontSize: fMicro, color: tc.brand),
+                    style: TextStyle(fontSize: fMicro, color: tc.run),
                   ),
                 ),
               ],
@@ -228,13 +235,13 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
       onTap: () => _selectModel(choice),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        color: selected ? tc.brand.withValues(alpha: 0.1) : Colors.transparent,
+        color: selected ? tc.runBg : tc.cardElevated,
         child: Row(
           children: [
             Icon(
               selected ? Icons.check_circle : Icons.circle_outlined,
               size: 14,
-              color: selected ? tc.brand : tc.textMuted,
+              color: selected ? tc.run : tc.textMuted,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -246,7 +253,7 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: selected ? tc.brand : tc.textMain,
+                      color: selected ? tc.run : tc.textMain,
                       fontSize: fSmall,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
@@ -255,7 +262,12 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
                     choice.model.modelName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                    style: TextStyle(
+                      color: tc.textMuted,
+                      fontSize: fMicro,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
+                    ),
                   ),
                 ],
               ),
@@ -274,20 +286,20 @@ class _ModelPickerPanelState extends State<ModelPickerPanel> {
     final label = tier.level == 'off' ? l10n.terminalReasoningOff : tier.label;
     return InkWell(
       onTap: () => _selectTier(tier),
-      borderRadius: BorderRadius.circular(rSmall),
+      borderRadius: BorderRadius.circular(rButton),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: selected ? tc.brand.withValues(alpha: 0.15) : tc.surface,
-          borderRadius: BorderRadius.circular(rSmall),
+          color: selected ? tc.runBg : tc.card,
+          borderRadius: BorderRadius.circular(rButton),
           border: Border.all(
-            color: selected ? tc.brand : tc.border,
+            color: selected ? tc.runLine : tc.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? tc.brand : tc.textSub,
+            color: selected ? tc.run : tc.textSub,
             fontSize: fMicro,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           ),

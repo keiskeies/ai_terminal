@@ -10,6 +10,7 @@ import '../providers/terminal_provider.dart' as tp;
 import '../services/command_executor.dart';
 import '../services/daos.dart';
 import '../services/host_profile_service.dart';
+import '../widgets/instrument.dart';
 
 /// 主机画像页（WP3）
 ///
@@ -97,21 +98,25 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
     final tc = ThemeColors.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(UiText.t('主机画像', 'Host profiles'))),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _profiles.isEmpty
-                  ? _buildEmpty(tc)
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(pStandard),
-                      itemCount: _profiles.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: pSmall),
-                      itemBuilder: (context, index) =>
-                          _buildCard(tc, _profiles[index]),
-                    ),
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _profiles.isEmpty
+                    ? _buildEmpty(tc)
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(pStandard),
+                        itemCount: _profiles.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: pSmall),
+                        itemBuilder: (context, index) =>
+                            _buildCard(tc, _profiles[index]),
+                      ),
+          ),
         ),
       ),
     );
@@ -155,10 +160,10 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
     final refreshing = _refreshing.contains(p.hostId);
     final running = p.services.where((s) => s.active).length;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(pCompact),
       decoration: BoxDecoration(
-        color: tc.agentCardFill,
-        borderRadius: BorderRadius.circular(rSmall),
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.border),
       ),
       child: Column(
@@ -166,7 +171,7 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
         children: [
           Row(
             children: [
-              Icon(Icons.dns_outlined, size: 15, color: tc.brand),
+              Icon(Icons.dns_outlined, size: 15, color: tc.run),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -179,20 +184,10 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
                 ),
               ),
               if (stale)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: tc.warn.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(rXSmall),
-                  ),
-                  child: Text(
-                    UiText.t('已过期', 'Stale'),
-                    style: TextStyle(
-                        color: tc.warn,
-                        fontSize: fMicro,
-                        fontWeight: FontWeight.w600),
-                  ),
+                StatusBadge(
+                  state: InstrumentState.waiting,
+                  label: UiText.t('已过期', 'Stale'),
+                  dense: true,
                 ),
               const SizedBox(width: 6),
               TextButton.icon(
@@ -218,7 +213,13 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
               '${UiText.t('服务', 'services')} $running/${p.services.length}',
               '${UiText.t('端口', 'ports')} ${p.ports.length}',
             ].join(' · '),
-            style: TextStyle(color: tc.textSub, fontSize: fSmall),
+            style: TextStyle(
+              color: tc.textSub,
+              fontSize: fSmall,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
+            ),
           ),
           if (p.ports.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -229,8 +230,9 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
               style: TextStyle(
                 color: tc.textMuted,
                 fontSize: fMicro,
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
+                fontFeatures: kTabularFigures,
               ),
             ),
           ],
@@ -241,7 +243,12 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
                 child: Text(
                   '${UiText.t('采集于', 'Collected')} ${p.collectedAt.toIso8601String()}'
                   '${p.baselineHash.isEmpty ? '' : ' · ${p.baselineHash}'}',
-                  style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                  style: TextStyle(
+                      color: tc.textMuted,
+                      fontSize: fMicro,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures),
                 ),
               ),
               // 主机详情直接展开该主机的记忆，省去在记忆页再选一次主机
@@ -269,6 +276,10 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: tc.cardElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(rCard),
+          side: BorderSide(color: tc.border),
+        ),
         title: Text(p.hostname.isEmpty ? p.hostId : p.hostname),
         content: SizedBox(
           width: 640,
@@ -279,8 +290,9 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
                 color: tc.textBody,
                 fontSize: fSmall,
                 height: 1.45,
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
+                fontFeatures: kTabularFigures,
               ),
             ),
           ),
@@ -308,6 +320,10 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: tc.cardElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(rCard),
+          side: BorderSide(color: tc.border),
+        ),
         title: Text(UiText.form('变更历史 · {hostId}', 'Change history · {hostId}', {'hostId': p.hostId})),
         content: SizedBox(
           width: 720,
@@ -341,14 +357,19 @@ class _HostProfilesPageState extends ConsumerState<HostProfilesPage> {
                         style: TextStyle(
                           color: tc.textBody,
                           fontSize: fSmall,
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: kMonoFontFamily,
                           fontFamilyFallback: kMonoFontFallback,
+                          fontFeatures: kTabularFigures,
                         ),
                       ),
                       subtitle: Text(
                         '${r.timestamp.toString().substring(0, 19)} · ${r.type.name}',
-                        style:
-                            TextStyle(color: tc.textSub, fontSize: fMicro),
+                        style: TextStyle(
+                            color: tc.textSub,
+                            fontSize: fMicro,
+                            fontFamily: kMonoFontFamily,
+                            fontFamilyFallback: kMonoFontFallback,
+                            fontFeatures: kTabularFigures),
                       ),
                       trailing: r.isRollbackable
                           ? Tooltip(

@@ -124,7 +124,52 @@ class AgentLogger {
     }
   }
 
+  /// 单条日志消息进入环形缓冲 / 文件缓冲 / 会话日志前的最长字符数。
+  ///
+  /// sqflite 的 `DatabaseException.toString()` 会把整行 SQL 的参数（例如
+  /// conversations 整行 JSON：全部消息 + 最多 2000 条 agentLogs）拼进错误文本。
+  /// 只读库时每次写失败都会产生一条几十万字符的「日志」，1000 条的环形缓冲
+  /// 立刻膨胀到 GB 级，文件缓冲与 debugPrint 也被拖垮。截断后仍保留开头的
+  /// 错误类型与原因，足够定位问题。
+  static const int _maxMessageChars = 4096;
+
+  /// 连续重复的同一条日志合并计数（`level + tag + message` 相同，时间戳不参与）。
+  /// 数据库/磁盘持续故障时同一条错误可能每 500ms 冒一次，逐条落盘既填满
+  /// 环形缓冲又把会话日志撑爆；合并后只在下次刷盘或出现新日志时补记一行。
+  String? _lastDedupKey;
+  int _repeatCount = 0;
+
+  static String _capMessage(String message) {
+    if (message.length <= _maxMessageChars) return message;
+    var end = _maxMessageChars;
+    // 不把代理对劈成孤立的高位代理
+    final unit = message.codeUnitAt(end - 1);
+    if (unit >= 0xD800 && unit <= 0xDBFF) end--;
+    return '${message.substring(0, end)}…[已截断 ${message.length - end} 字符]';
+  }
+
   void log(String level, String tag, String message) {
+    final capped = _capMessage(message);
+    final dedupKey = '$level\x1f$tag\x1f$capped';
+    if (dedupKey == _lastDedupKey) {
+      _repeatCount++;
+      return;
+    }
+    _emitRepeatSummary();
+    _lastDedupKey = dedupKey;
+    _record(level, tag, capped);
+  }
+
+  /// 把被合并的重复次数补记为一条 WARN（有重复时才产生）
+  void _emitRepeatSummary() {
+    final repeats = _repeatCount;
+    if (repeats <= 0) return;
+    _repeatCount = 0;
+    _record('WARN', 'AgentLogger', '同上一条日志又重复 $repeats 次（已合并）');
+    _scheduleFlush();
+  }
+
+  void _record(String level, String tag, String message) {
     final timestamp = DateTime.now();
     final logEntry = '[$timestamp] [$level] [$tag] $message';
 

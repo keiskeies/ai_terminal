@@ -13,8 +13,27 @@ import '../utils/risk_explainer.dart';
 import '../services/tool_capabilities.dart';
 import '../core/ui_text.dart';
 import '../core/app_toast.dart';
+import 'instrument.dart';
 
-/// 统一命令块：左侧 3px 安全色条 + 命令文本 + 顶部状态标签与操作
+/// 证据行头部高 30：v4 `.ev-head{height:30px}`，能装下 20px dense 徽标。
+const double _kHeadHeight = 30.0;
+
+/// 证据行命令/头部字号 11.5：v4 `.ev-head{font-size:11.5px}` 的 mono 口径。
+const double _kEvidenceFontSize = 11.5;
+
+/// 状态槽宽 2：v4 `.ev.st-run/.ev.st-wait{border-left:2px solid}`。
+const double _kStatusSlotWidth = 2.0;
+
+/// `$` 提示符不透明度 0.55：v4 `.ev-cmd::before{opacity:.55}`（mono t4 55%）。
+const double _kPromptOpacity = 0.55;
+
+/// 运行态 wash 渐变终点 60%：v4 `.ev.st-run{...transparent 60%}`。
+const double _kRunWashStop = 0.6;
+
+/// 等待态 wash 渐变终点 55%：v4 `.ev.st-wait{...transparent 55%}`。
+const double _kWarnWashStop = 0.55;
+
+/// 统一命令块：左侧 2px 状态槽（运行 run / 等待 warn / 完成透明）+ 命令文本 + 顶部状态徽标与操作
 ///
 /// 由 `_TerminalPageState._buildCommandBlock` 系列方法提取而来，包含：
 /// 复制按钮、执行按钮、危险命令内联确认按钮。
@@ -111,7 +130,7 @@ class AgentCommandBlock extends StatelessWidget {
     return _buildCommandBlock(context);
   }
 
-  /// 统一命令块：左侧 3px 安全色条 + 命令文本 + 顶部状态标签与操作
+  /// 统一命令块：左侧 2px 状态槽 + 命令文本 + 顶部状态徽标与操作
   Widget _buildCommandBlock(BuildContext context) {
     final ui = AgentUiText.of(context);
     final trimmed = command.trim();
@@ -163,7 +182,7 @@ class AgentCommandBlock extends StatelessWidget {
     final blockedLevel = !isTool && safetyLevel == SafetyLevel.blocked;
 
     // 引擎正在跑的就是这一条：头部换成「执行中 + 已用时间」，
-    // 用交互主色（青）标当前状态，长命令不用去底部状态条找进度。
+    // 用 run 蓝标当前状态（v4：run 只给正在发生），长命令不用去底部状态条找进度。
     final isRunning = !executed &&
         !hardBlocked &&
         !isWaitingConfirm &&
@@ -186,16 +205,6 @@ class AgentCommandBlock extends StatelessWidget {
                 : isTool
                     ? tc.brand
                     : tc.ok;
-    final headerBg = hardBlocked
-        ? tc.error.withValues(alpha: 0.08)
-        : isRunning
-            ? tc.brand.withValues(alpha: 0.08)
-            : (dangerous || notExecuted || allowed)
-                ? tc.warn.withValues(alpha: 0.08)
-                : isTool
-                    ? tc.brand.withValues(alpha: 0.06)
-                    : tc.ok.withValues(alpha: 0.08);
-
     final label = isTool
         ? ui.toolCall
         : hardBlocked
@@ -214,71 +223,83 @@ class AgentCommandBlock extends StatelessWidget {
                                     ? ui.needsConfirm
                                     : ui.executable;
 
+    // 证据行状态映射（v4 状态语法）：
+    // 运行中 → run 蓝槽；等待确认/需权限/变更影响 → warn 琥珀槽；拦截 → error 槽；
+    // 已完成/可执行/工具调用 → 透明槽（完成态不再用颜色占位）。
+    final waitingRow = !executed &&
+        (isWaitingConfirm || notExecuted || (dangerous && !isRunning));
+    final boxedState = hardBlocked
+        ? InstrumentState.blocked
+        : isRunning
+            ? InstrumentState.running
+            : waitingRow
+                ? InstrumentState.waiting
+                : InstrumentState.done;
+    final slotColor = hardBlocked
+        ? tc.error
+        : isRunning
+            ? tc.run
+            : waitingRow
+                ? tc.warn
+                : tc.agentCardFill;
+    // 运行/等待行左侧 wash 渐变：只给正在发生或等待决定的行，完成行保持素面。
+    final rowWash = isRunning
+        ? LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [tc.runBg, tc.agentCardFill],
+            stops: const [0, _kRunWashStop],
+          )
+        : waitingRow
+            ? LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [tc.warnBg, tc.agentCardFill],
+                stops: const [0, _kWarnWashStop],
+              )
+            : null;
+
     final block = Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         color: tc.agentCardFill,
         borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.agentCardBorder, width: 1),
+        gradient: rowWash,
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 左侧色条
+          // 左侧 2px 状态槽（v4 `.ev.st-*{border-left:2px solid}`）：运行 run / 等待 warn / 完成透明
           Container(
-            width: 3,
-            color: accentColor,
+            width: _kStatusSlotWidth,
+            color: slotColor,
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 顶部栏
+                // 顶部栏：高 30（v4 `.ev-head{height:30px}`），mono 11.5，状态用 StatusBadge
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  constraints: const BoxConstraints(minHeight: _kHeadHeight),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: headerBg,
                     border: Border(bottom: BorderSide(color: tc.hairline)),
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(rSmall),
-                        ),
-                        child: isRunning
-                            ? Padding(
-                                padding: const EdgeInsets.all(3),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 1.5,
-                                  color: accentColor,
-                                ),
-                              )
-                            : Icon(
-                                isTool
-                                    ? Icons.build
-                                    : hardBlocked
-                                        ? Icons.block
-                                        : (dangerous || notExecuted || allowed)
-                                            ? Icons.warning_amber
-                                            : Icons.check,
-                                size: 9,
-                                color: accentColor,
-                              ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: fMicro,
-                          color: accentColor,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      StatusBadge(
+                        state: boxedState,
+                        label: label,
+                        dense: true,
+                        icon: isTool
+                            ? Icons.build
+                            : hardBlocked
+                                ? Icons.block
+                                : waitingRow
+                                    ? Icons.warning_amber
+                                    : Icons.check,
                       ),
                       if (isRunning) ...[
                         const SizedBox(width: 6),
@@ -306,32 +327,37 @@ class AgentCommandBlock extends StatelessWidget {
                     ],
                   ),
                 ),
-                // 命令内容
+                // 命令行：v4 `.ev-head .ev-cmd` —— mono 11.5，`$` 提示符在行首（t4 55%）
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // $ 提示符 / 工具调用前缀
+                      // `$` 提示符 / 工具调用前缀
                       Text(
-                        isTool ? '› ' : '\$ ',
+                        isTool ? '›' : '\$',
                         style: TextStyle(
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: kMonoFontFamily,
                           fontFamilyFallback: kMonoFontFallback,
-                          fontSize: fMono,
-                          color: accentColor,
-                          fontWeight: FontWeight.w600,
+                          fontSize: _kEvidenceFontSize,
+                          color: isTool
+                              ? accentColor
+                              : tc.textMuted.withValues(
+                                  alpha: tc.textMuted.a * _kPromptOpacity,
+                                ),
+                          fontWeight: FontWeight.w400,
                           height: 1.4,
                         ),
                       ),
+                      const SizedBox(width: 7),
                       // 命令文本（选区由 Agent 列表外层 SelectionArea 统一管理）
                       Expanded(
                         child: Text(
                           trimmed,
                           style: TextStyle(
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
-                            fontSize: fMono,
+                            fontSize: _kEvidenceFontSize,
                             color: cmdColor,
                             height: 1.45,
                             fontWeight: FontWeight.w500,
@@ -422,14 +448,21 @@ class AgentCommandBlock extends StatelessWidget {
     // 批准入口跟着影响说明走：两者必须在同一屏，用户是看着这段话按批准的
     final isWaitingConfirm = !executed && pendingConfirmCommand == command;
     final color = isBlocked ? tc.error : tc.warn;
+    // 等待确认条（v4 `.waitbar`）：warn 边框 + warn wash；其余风险说明保持中性底。
+    final washColor = isBlocked
+        ? tc.errorBg
+        : (isWaitingConfirm ? tc.warnBg : tc.agentCardFill);
+    final borderColor = isBlocked
+        ? tc.errorLine
+        : (isWaitingConfirm ? tc.warnLine : color.withValues(alpha: 0.2));
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.06),
+        color: washColor,
         borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,7 +650,7 @@ class AgentCommandBlock extends StatelessWidget {
             style: TextStyle(
               color: tc.textBody,
               fontSize: fMicro,
-              fontFamily: 'JetBrainsMono',
+              fontFamily: kMonoFontFamily,
               fontFamilyFallback: kMonoFontFallback,
             ),
           ),
@@ -664,7 +697,7 @@ class AgentCommandBlock extends StatelessWidget {
                   style: TextStyle(
                       color: tc.textMuted,
                       fontSize: fMicro,
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback),
                 ),
               ],
@@ -689,7 +722,7 @@ class AgentCommandBlock extends StatelessWidget {
                       style: TextStyle(
                         color: tc.terminalGreen,
                         fontSize: fMicro,
-                        fontFamily: 'JetBrainsMono',
+                        fontFamily: kMonoFontFamily,
                         fontFamilyFallback: kMonoFontFallback,
                         height: 1.35,
                       ),
@@ -729,7 +762,7 @@ class AgentCommandBlock extends StatelessWidget {
                     style: TextStyle(
                       color: dryColor,
                       fontSize: fMicro,
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
                     ),
                   ),
@@ -869,7 +902,7 @@ class AgentCommandBlock extends StatelessWidget {
         ? tc.error
         : dangerous
             ? tc.warn
-            : tc.brand;
+            : tc.run;
 
     return GestureDetector(
       onTap: isDisabled ? null : () => onExecute?.call(command, dangerous, tab),
@@ -879,7 +912,7 @@ class AgentCommandBlock extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color:
-              isDisabled ? Colors.transparent : color.withValues(alpha: 0.12),
+              isDisabled ? tc.agentCardFill : color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(rSmall),
           border: isDisabled
               ? null
@@ -913,7 +946,7 @@ class AgentCommandBlock extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: tc.surface,
+              color: tc.dataCard,
               borderRadius: BorderRadius.circular(rSmall),
               border: Border.all(color: tc.border),
             ),
@@ -933,9 +966,9 @@ class AgentCommandBlock extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: tc.warn.withValues(alpha: 0.15),
+              color: tc.warnBg,
               borderRadius: BorderRadius.circular(rSmall),
-              border: Border.all(color: tc.warn.withValues(alpha: 0.4)),
+              border: Border.all(color: tc.warnLine),
             ),
             child: Text(ui.confirmExecute,
                 style: TextStyle(
@@ -1003,7 +1036,7 @@ Widget buildPlainCodeBlock(String codeBlock, ThemeColors tc) {
     child: Text(
       codeBlock.trimRight(),
       style: TextStyle(
-        fontFamily: 'JetBrainsMono',
+        fontFamily: kMonoFontFamily,
         fontFamilyFallback: kMonoFontFallback,
         fontSize: fMono,
         color: tc.textSub,
@@ -1071,7 +1104,7 @@ class _RunningElapsedState extends State<_RunningElapsed> {
       style: TextStyle(
         color: widget.tc.textSub,
         fontSize: fMicro,
-        fontFamily: 'JetBrainsMono',
+        fontFamily: kMonoFontFamily,
         fontFamilyFallback: kMonoFontFallback,
       ),
     );

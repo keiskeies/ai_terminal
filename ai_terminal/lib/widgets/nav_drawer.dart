@@ -13,6 +13,7 @@ import '../models/runbook.dart';
 import '../pages/host_edit_page.dart';
 import '../services/daos.dart';
 import 'drawer_editors.dart';
+import 'instrument.dart';
 import 'runbook_icon.dart';
 import 'settings_extras.dart';
 import 'settings_inline_panel.dart';
@@ -32,6 +33,18 @@ const double kDrawerIconBoxSizeDesktop = 30;
 
 /// 抽屉圆角图标按钮的手机边长。依据：WP5b 手机最小触控目标 40dp。
 const double kDrawerIconBoxSizeMobile = 40;
+
+/// 抽屉分区标签高度。设计稿 .dkind：桌面 32px 紧凑密度（比顶栏 tab 矮一档）。
+const double kDrawerTabHeight = 32;
+
+/// 分区标签内边距（文字两侧的留白）。设计稿 .dkind padding 0 14。
+const EdgeInsets kDrawerTabPadding = EdgeInsets.symmetric(horizontal: 12);
+
+/// 列表行/卡片选中态左侧内嵌条宽度。设计稿 .lrowd.sel inset 2px。
+const double kDrawerSelectedBarWidth = 2;
+
+/// 卡片/行标题的投影字距。设计稿 .dr-head h3 / .tx b：-0.015em。
+const double kDrawerCardTracking = kTrackingTitle;
 
 /// 应用唯一的功能抽屉。
 ///
@@ -144,7 +157,8 @@ class NavDrawer extends StatefulWidget {
     for (final e in kSettingsEntries) e.id: e.keywords,
   };
 
-  /// 覆盖式弹出。barrier 就是设计稿的 .scrim，点它即关。
+  /// 覆盖式弹出。蒙层走 InstrumentScrim 软蒙层（与设计稿 .dim-soft 同源），
+  /// 点蒙层空白处即关。
   static Future<void> show(
     BuildContext context, {
     required String section,
@@ -153,18 +167,31 @@ class NavDrawer extends StatefulWidget {
     void Function(CommandSnippet snippet)? onRunSnippet,
     void Function(Runbook runbook)? onRunRunbook,
   }) {
+    final tc = ThemeColors.of(context);
     return showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: UiText.t('关闭抽屉', 'Close drawer'),
-      barrierColor: Colors.black.withValues(alpha: 0.38),
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (_, __, ___) => NavDrawer(
-        section: section,
-        initialGroup: initialGroup,
-        onOpenHost: onOpenHost,
-        onRunSnippet: onRunSnippet,
-        onRunRunbook: onRunRunbook,
+      // v4：蒙层底与扫描线由 page 里的 InstrumentScrim 绘制，路由 barrier
+      // 只保留透明可点区域（与原先 barrierDismissible 行为一致）。
+      barrierColor: tc.scrim.withValues(alpha: 0),
+      transitionDuration: animNormal,
+      pageBuilder: (routeContext, _, __) => Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(routeContext).maybePop(),
+            child: const InstrumentScrim(soft: true),
+          ),
+          NavDrawer(
+            section: section,
+            initialGroup: initialGroup,
+            onOpenHost: onOpenHost,
+            onRunSnippet: onRunSnippet,
+            onRunRunbook: onRunRunbook,
+          ),
+        ],
       ),
       // 设计稿 @keyframes atdp-slide：右侧滑入 24px + 淡入
       transitionBuilder: (context, animation, _, child) {
@@ -438,16 +465,16 @@ class _NavDrawerState extends State<NavDrawer> {
                   curve: Curves.easeOut,
                   width: width,
                   height: c.maxHeight,
+                  // 设计稿 .drawer：s1 底（tc.card）+ 左侧 1px 强描边，
+                  // **无阴影**（v4 抽屉靠边线分层，不再用投影压终端）。
+                  // 强描边只在抽屉是侧栏时成立：手机（< 640）抽屉占满屏宽、
+                  // 左边就是屏幕边缘，这条 34% 白线会变成贴着屏边的一道杂线
+                  // （真机实测像素 (95,98,97)），全宽时去掉。
                   decoration: BoxDecoration(
-                    color: tc.cardElevated,
-                    border: Border(left: BorderSide(color: tc.borderHover)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 40,
-                        offset: const Offset(-16, 0),
-                      ),
-                    ],
+                    color: tc.card,
+                    border: width < c.maxWidth
+                        ? Border(left: BorderSide(color: tc.borderStrong))
+                        : null,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -468,8 +495,17 @@ class _NavDrawerState extends State<NavDrawer> {
 
   Widget _head() {
     final tc = ThemeColors.of(context);
+    // 手机端左右留白统一到 16，与正文（_list / _formBody 的 16）同列：
+    // 原来标题 18、正文 16 差 2dp，真机实测标题墨迹 19.6dp、卡片边线 17.1dp。
+    // 右侧关闭按钮不缩命中区（40dp），整组贴到屏边（右 0），图标墨迹
+    // 自然落在 ~16dp 列上。
+    final isPhone = MediaQuery.sizeOf(context).width < kDrawerPhoneBreakpoint;
     return Container(
-      padding: EdgeInsets.fromLTRB(_canBack ? 8 : 16, 10, 10, 10),
+      padding: EdgeInsets.fromLTRB(
+          _canBack ? (isPhone ? 0 : 8) : (isPhone ? 16 : 18),
+          14,
+          isPhone ? 0 : 10,
+          12),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: tc.hairline)),
       ),
@@ -488,7 +524,13 @@ class _NavDrawerState extends State<NavDrawer> {
               _title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: fBody, color: tc.textMain),
+              // 设计稿 .dr-head h3：加粗仪表标题 + 负字距（字号走 fTitle 一档）。
+              style: TextStyle(
+                fontSize: fTitle,
+                fontWeight: FontWeight.w700,
+                letterSpacing: fTitle * kTrackingDisplay,
+                color: tc.textMain,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -506,8 +548,12 @@ class _NavDrawerState extends State<NavDrawer> {
   /// 五个分区的平级切换。点一下就换内容，不关闭抽屉、不新开浮层。
   Widget _sectionTabs() {
     final tc = ThemeColors.of(context);
+    // 手机端与正文同列（16）：选中标签的 s2 贴片左缘与下方搜索框/卡片对齐；
+    // 10dp 以下未选中的标签透明底，文字再缩进标签内边距 12（设计稿 .dkind）。
+    final isPhone = MediaQuery.sizeOf(context).width < kDrawerPhoneBreakpoint;
+    final hPad = isPhone ? 16.0 : 18.0;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 12),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: tc.hairline)),
       ),
@@ -527,37 +573,43 @@ class _NavDrawerState extends State<NavDrawer> {
 
   /// 分区标签高度。比顶栏 tab（36）矮一档：抽屉顶部已经有一条
   /// 标题栏，标签只是平级切换，不抢视线。
-  static const double _kSectionTabHeight = 32;
+  static const double _kSectionTabHeight = kDrawerTabHeight;
 
   /// 分区标签内边距（文字两侧的留白）。
-  static const EdgeInsets _kSectionTabPadding =
-      EdgeInsets.symmetric(horizontal: 12);
+  static const EdgeInsets _kSectionTabPadding = kDrawerTabPadding;
 
   Widget _tab(ThemeColors tc, String section) {
     final selected = _level.section == section;
-    // 选中态只保留「底色 + 文字色」两种强调：旧版同时用底色、边框、文字色、
-    // 字重四重强调，亮底 + 亮边 + 亮字抢走了标签区。未选中透明底，hover 时
-    // 给一层 surface，鼠标悬停有反馈但不与选中态混淆。
+    // v4 方角：分区标签从胶囊改为 rXSmall 贴片；选中态 = s2 底 + 底部
+    // 2px 运行蓝指示条（与设计稿 .dkind.on border-bottom accent 一致），
+    // 文字色保留一项强调。未选中透明底，hover 给 s4（tc.surface）。
     return _Hover(
       builder: (hovering) => _Tap(
         onTap: () => _selectSection(section),
-        // 分区标签是胶囊（底色圆角 rFull），焦点环必须跟着胶囊走。
-        borderRadius: BorderRadius.circular(rFull),
+        // 焦点环跟随标签的方角轮廓。
+        borderRadius: BorderRadius.circular(rXSmall),
         child: Container(
           height: _kSectionTabHeight,
           padding: _kSectionTabPadding,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? tc.brandBg
+                ? tc.dataCard
                 : (hovering ? tc.surface : Colors.transparent),
-            borderRadius: BorderRadius.circular(rFull),
+            borderRadius: BorderRadius.circular(rXSmall),
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? tc.run : Colors.transparent,
+                width: kDrawerSelectedBarWidth,
+              ),
+            ),
           ),
           child: Text(
             NavDrawer.shortTitleOf(section),
             style: TextStyle(
               fontSize: fSmall,
-              color: selected ? tc.brand : tc.textSub,
+              color: selected ? tc.textMain : tc.textSub,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
         ),
@@ -659,25 +711,26 @@ class _NavDrawerState extends State<NavDrawer> {
             widget.onOpenHost?.call(h);
           },
           tooltip: L10n.str.ut_7c37c17c72(h.name),
-          // 主机卡底色圆角是 rMedium，焦点环贴合卡片轮廓。
-          borderRadius: BorderRadius.circular(rMedium),
+          // 主机卡是 s2 级列表卡（设计稿 .lrowd），圆角 rXSmall，焦点环贴合。
+          borderRadius: BorderRadius.circular(rXSmall),
           child: Container(
             padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
             decoration: BoxDecoration(
-              color: hovering ? tc.surface : tc.card,
-              borderRadius: BorderRadius.circular(rMedium),
+              // 常态 s1 卡 + 细边；悬停升到 s2（tc.dataCard）+ 强边。
+              color: hovering ? tc.dataCard : tc.card,
+              borderRadius: BorderRadius.circular(rXSmall),
               border: Border.all(
-                  color: hovering ? tc.borderHover : tc.border, width: 1),
+                  color: hovering ? tc.borderStrong : tc.border, width: 1),
             ),
             child: Row(
               children: [
-                // 3px 语义色条（.host-card::before）：分组色优先，否则品牌青
+                // 3px 语义色条（.host-card::before）：分组色优先，否则品牌蓝
                 Container(
                   width: 3,
                   height: 30,
                   decoration: BoxDecoration(
                     color: _groupAccent(tc, h),
-                    borderRadius: const BorderRadius.all(Radius.circular(2)),
+                    borderRadius: BorderRadius.circular(rXSmall),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -690,9 +743,10 @@ class _NavDrawerState extends State<NavDrawer> {
                       Text(h.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          // 设计稿 .lrowd .tx b：13/600。
                           style: TextStyle(
                               fontSize: fSmall,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                               color: tc.textMain)),
                       const SizedBox(height: 3),
                       Text('${h.host}:${h.port}',
@@ -700,9 +754,9 @@ class _NavDrawerState extends State<NavDrawer> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: fMicro,
-                              fontFamily: 'JetBrainsMono',
+                              fontFamily: kMonoFontFamily,
                               fontFamilyFallback: kMonoFontFallback,
-                              color: tc.textSub)),
+                              color: tc.textMuted)),
                     ],
                   ),
                 ),
@@ -724,7 +778,7 @@ class _NavDrawerState extends State<NavDrawer> {
 
   Color _groupAccent(ThemeColors tc, HostConfig h) {
     final parsed = _parseHex(h.tagColor ?? '');
-    return parsed ?? tc.brand;
+    return parsed ?? tc.run;
   }
 
   Widget _avatar(ThemeColors tc, String name) {
@@ -738,12 +792,18 @@ class _NavDrawerState extends State<NavDrawer> {
       height: 30,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: tc.brandBg,
-        borderRadius: BorderRadius.circular(rSmall),
+        // 设计稿 .lrowd .ic：28~30px 方角 rXSmall、s2 底 + hairline。
+        color: tc.dataCard,
+        borderRadius: BorderRadius.circular(rXSmall),
+        border: Border.all(color: tc.hairline),
       ),
       child: Text(initials,
           style: TextStyle(
-              fontSize: fMicro, fontWeight: FontWeight.w500, color: tc.brand)),
+              fontSize: fMicro,
+              fontWeight: FontWeight.w500,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              color: tc.textBody)),
     );
   }
 
@@ -807,8 +867,10 @@ class _NavDrawerState extends State<NavDrawer> {
   void _confirmDeleteSnippet(ThemeColors tc, CommandSnippet s) {
     showDialog<void>(
       context: context,
+      // v4：确认弹窗走 dialogTheme（s1 底 / rLarge / borderStrong / 无 elevation），
+      // 蒙层与 utils/confirm_dialog.dart 同源（tc.scrim）。
+      barrierColor: tc.scrim,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: tc.cardElevated,
         title: Text(L10n.str.snippetDeleteTitle,
             style: TextStyle(color: tc.textMain, fontSize: fBody)),
         content: Text(L10n.str.snippetDeleteConfirm(s.name),
@@ -825,7 +887,11 @@ class _NavDrawerState extends State<NavDrawer> {
               await SnippetsDao.delete(s.id);
               if (mounted) setState(() {});
             },
-            style: ElevatedButton.styleFrom(backgroundColor: tc.error),
+            // 破坏性确认：错误色实底 + onAccent 文字（与 .btnm.danger 同语义）。
+            style: ElevatedButton.styleFrom(
+              backgroundColor: tc.error,
+              foregroundColor: tc.onAccent,
+            ),
             child: Text(L10n.str.delete,
                 style: const TextStyle(fontSize: fSmall)),
           ),
@@ -1177,7 +1243,7 @@ class _NavDrawerState extends State<NavDrawer> {
       padding: const EdgeInsets.only(bottom: 4),
       child: _Tap(
         onTap: () => setState(() => _changedAll = !_changedAll),
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rXSmall),
         child: Container(
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1186,7 +1252,7 @@ class _NavDrawerState extends State<NavDrawer> {
             _changedAll
                 ? UiText.t('收起', 'Show less')
                 : L10n.str.ut_63f8cd8765(rest),
-            style: TextStyle(fontSize: fMicro, color: tc.brand),
+            style: TextStyle(fontSize: fMicro, color: tc.run),
           ),
         ),
       ),
@@ -1206,13 +1272,14 @@ class _NavDrawerState extends State<NavDrawer> {
           // 这和收起锚定（_anchorIfMoved：真被挪走了才滚）是两条路。
           _anchorCard(_cardKey(row.groupId));
         },
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rXSmall),
         child: Container(
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: tc.surface,
-            borderRadius: BorderRadius.circular(rSmall),
+            // 设计稿 .changed-row：r2 + hairline + canvas 底（弱于卡片层级）。
+            color: tc.inputFill,
+            borderRadius: BorderRadius.circular(rXSmall),
             border: Border.all(color: tc.hairline),
           ),
           child: Row(
@@ -1230,7 +1297,12 @@ class _NavDrawerState extends State<NavDrawer> {
                 row.value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: fMicro, color: tc.textMuted),
+                style: TextStyle(
+                    fontSize: fMicro,
+                    color: tc.textMuted,
+                    fontFamily: kMonoFontFamily,
+                    fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures),
               ),
             ],
           ),
@@ -1321,24 +1393,29 @@ class _NavDrawerState extends State<NavDrawer> {
     return _Hover(
       builder: (hovering) => _Tap(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rXSmall),
         child: Container(
+          // 设计稿 .btnadd：高 36、r2、方角、细边（不再是圆角胶囊）。
+          // 高度保持 40，满足手机触控目标 ≥40dp。
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: hovering ? tc.brandBg : tc.surface,
-            borderRadius: BorderRadius.circular(rSmall),
-            border: Border.all(color: hovering ? tc.brand : tc.border),
+            color: hovering ? tc.runBg : tc.card,
+            borderRadius: BorderRadius.circular(rXSmall),
+            border: Border.all(color: hovering ? tc.run : tc.border),
           ),
           child: Row(
             children: [
-              Icon(icon, size: 15, color: tc.brand),
+              Icon(icon, size: 15, color: tc.run),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: fSmall, color: tc.brand)),
+                    style: TextStyle(
+                        fontSize: fSmall,
+                        fontWeight: FontWeight.w500,
+                        color: tc.textBody)),
               ),
             ],
           ),
@@ -1387,8 +1464,17 @@ class _NavDrawerState extends State<NavDrawer> {
       padding: const EdgeInsets.only(top: 6, bottom: 8),
       child: Row(
         children: [
-          Text(groupLabel(label),
-              style: TextStyle(fontSize: fSmall, color: tc.textSub)),
+          // 设计稿 .grp：组名 mono 10.5 大写，字距 .06em，弱化读数色。
+          Text(
+            groupLabel(label).toUpperCase(),
+            style: TextStyle(
+              fontSize: fMicro,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              letterSpacing: fMicro * kTrackingLabel,
+              color: tc.textSub,
+            ),
+          ),
           const SizedBox(width: 6),
           _countChip(tc, '$count'),
           const Spacer(),
@@ -1400,24 +1486,35 @@ class _NavDrawerState extends State<NavDrawer> {
 
   Widget _countChip(ThemeColors tc, String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(rFull),
+        // 设计稿 .badge：rXSmall 方角贴片 + mono 10。
+        borderRadius: BorderRadius.circular(rXSmall),
         border: Border.all(color: tc.border),
       ),
-      child: Text(text, style: TextStyle(fontSize: fMicro, color: tc.textSub)),
+      child: Text(text,
+          style: TextStyle(
+            fontSize: fMini,
+            fontFamily: kMonoFontFamily,
+            fontFamilyFallback: kMonoFontFallback,
+            color: tc.textMuted,
+            fontFeatures: kTabularFigures,
+          )),
     );
   }
 
   Widget _statusChip(ThemeColors tc,
       {required String text, required Color fg, required Color bg}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(rFull)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        // 设计稿 .badge.state：rXSmall 方角状态贴片（旧版是 rFull 胶囊）。
+        color: bg,
+        borderRadius: BorderRadius.circular(rXSmall),
+      ),
       child: Text(text,
           style: TextStyle(
-              fontSize: fMicro, fontWeight: FontWeight.w500, color: fg)),
+              fontSize: fMicro, fontWeight: FontWeight.w600, color: fg)),
     );
   }
 
@@ -1426,14 +1523,15 @@ class _NavDrawerState extends State<NavDrawer> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
+        // 设计稿 .diff/.kvbox：canvas 底 + 细线 rXSmall。
         color: tc.terminalBg,
-        borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: tc.hairline),
+        borderRadius: BorderRadius.circular(rXSmall),
+        border: Border.all(color: tc.border),
       ),
       child: SelectableText(text,
           style: TextStyle(
               fontSize: fSmall,
-              fontFamily: 'JetBrainsMono',
+              fontFamily: kMonoFontFamily,
               fontFamilyFallback: kMonoFontFallback,
               height: 1.5,
               color: tc.textBody)),
@@ -1490,21 +1588,24 @@ class _RowCard extends StatelessWidget {
       builder: (hovering) => Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: tc.card,
-          borderRadius: BorderRadius.circular(rMedium),
-          border: Border.all(color: tc.border, width: 1),
+          // 设计稿 .acc：折叠卡是 canvas 底 + hairline 细边、rXSmall、无阴影；
+          // 展开升到 s1（tc.card）+ 细线（.acc.open）。
+          color: expanded ? tc.card : tc.inputFill,
+          borderRadius: BorderRadius.circular(rXSmall),
+          border: Border.all(
+              color: expanded ? tc.border : tc.hairline, width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Tap(
               onTap: onToggle,
-              borderRadius: BorderRadius.circular(rSmall),
+              borderRadius: BorderRadius.circular(rXSmall),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                color: hovering ? tc.surface : null,
+                color: hovering ? tc.dataCard : null,
                 child: Row(
                   children: [
                     if (leading != null) ...[
@@ -1520,9 +1621,10 @@ class _RowCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   fontSize: fSmall,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: fSmall * kDrawerCardTracking,
                                   fontFamily:
-                                      titleMono ? 'JetBrainsMono' : null,
+                                      titleMono ? kMonoFontFamily : null,
                                   fontFamilyFallback:
                                       titleMono ? kMonoFontFallback : null,
                                   color: tc.textMain)),
@@ -1531,7 +1633,7 @@ class _RowCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: fMicro, color: tc.textSub)),
+                                  fontSize: fMicro, color: tc.textMuted)),
                         ],
                       ),
                     ),
@@ -1591,19 +1693,19 @@ class _MiniButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = danger ? tc.error : tc.brand;
-    final hoverBg = danger ? tc.error.withValues(alpha: 0.08) : tc.brandBg;
+    final accent = danger ? tc.error : tc.run;
+    final hoverBg = danger ? tc.errorBg : tc.runBg;
     return _Hover(
       builder: (hovering) => _Tap(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rXSmall),
         child: Container(
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: hovering ? hoverBg : null,
-            borderRadius: BorderRadius.circular(rSmall),
+            borderRadius: BorderRadius.circular(rXSmall),
             border: Border.all(color: accent),
           ),
           child: Text(label, style: TextStyle(fontSize: fSmall, color: accent)),
@@ -1642,7 +1744,7 @@ class _IconBox extends StatelessWidget {
         // 焦点节点直接挂在 _Tap 的 FAD 上，去掉内层 Focus —— 否则外层的
         // FAD 是焦点树里另一个节点，Tab 会在同一按钮上停两次。
         focusNode: node,
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rXSmall),
         onTap: onTap,
         tooltip: tooltip,
         child: Container(
@@ -1650,7 +1752,9 @@ class _IconBox extends StatelessWidget {
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(rSmall),
+            // 方角图标按钮：hover 给 s4 底色 + 细边（v4 无胶囊、无阴影）。
+            color: hovering ? tc.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(rXSmall),
             border: Border.all(
                 color: hovering ? tc.border : Colors.transparent, width: 1),
           ),

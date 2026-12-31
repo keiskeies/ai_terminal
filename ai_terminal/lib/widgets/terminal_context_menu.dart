@@ -74,8 +74,20 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
   String? _hovered;
 
   static const double _width = 224;
-  static const double _itemHeight = 32;
+
+  /// 设计稿 v4 `.mi{height:30px;font-size:12.5px;border-radius:2px}`。
+  static const double _itemHeight = 30;
+  static const double _itemFontSize = 12.5;
+
+  /// 触摸端行高保持 44（不小于 40dp 触控目标）。
   static const double _itemHeightTouch = 44;
+
+  /// 设计稿 `.menu{padding:4px}`：菜单内边距四周 4。
+  static const double _menuPadding = 4;
+
+  /// 设计稿 `.msep{margin:4px 6px}`：分隔线上下 4、左右 6。
+  static const double _sepVGap = 4;
+  static const double _sepHGap = 6;
 
   double get _rowHeight => widget.compact ? _itemHeightTouch : _itemHeight;
 
@@ -94,9 +106,9 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
   }
 
   double get _estimatedHeight {
-    var height = 8.0;
+    var height = _menuPadding * 2;
     for (final item in widget.items) {
-      if (item.separatorBefore) height += 9;
+      if (item.separatorBefore) height += 1 + _sepVGap * 2;
       height += _rowHeight;
     }
     return height;
@@ -125,8 +137,11 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
         for (final item in widget.items) ...[
           if (item.separatorBefore)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Container(height: 1, color: tc.border),
+              padding: const EdgeInsets.symmetric(
+                vertical: _sepVGap,
+                horizontal: _sepHGap,
+              ),
+              child: Container(height: 1, color: tc.hairline),
             ),
           _buildItem(item, tc),
         ],
@@ -163,20 +178,13 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
                 constraints: BoxConstraints(maxHeight: maxHeight),
                 decoration: BoxDecoration(
                   color: tc.cardElevated,
-                  borderRadius: BorderRadius.circular(rSmall),
-                  border: Border.all(color: tc.border, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black
-                          .withValues(alpha: tc.isLight ? 0.12 : 0.5),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(rFloat),
+                  border: Border.all(color: tc.borderStrong, width: 1),
+                  boxShadow: tc.shadowFloat,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.all(_menuPadding),
                   child: content,
                 ),
               ),
@@ -211,9 +219,11 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
         child: Container(
           height: _rowHeight,
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          color: hovered && enabled
-              ? tc.brand.withValues(alpha: 0.10)
-              : Colors.transparent,
+          decoration: BoxDecoration(
+            // 设计稿 `.mi.on{background:s4}`：悬停/选中用 s4，不用品牌蓝。
+            color: hovered && enabled ? tc.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(rXSmall),
+          ),
           child: Row(
             children: [
               if (item.icon != null) ...[
@@ -226,7 +236,7 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: compact ? fBody : fSmall, color: color),
+                      fontSize: compact ? fBody : _itemFontSize, color: color),
                 ),
               ),
               if (item.shortcut != null && !compact) ...[
@@ -241,8 +251,9 @@ class _TerminalContextMenuState extends State<TerminalContextMenu> {
                     style: TextStyle(
                       fontSize: fMicro,
                       color: tc.textMuted,
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ),

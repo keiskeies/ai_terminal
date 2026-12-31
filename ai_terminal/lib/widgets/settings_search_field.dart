@@ -93,7 +93,7 @@ class _SettingsSearchFieldState extends State<SettingsSearchField> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     OutlineInputBorder border(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(rSmall),
+          borderRadius: BorderRadius.circular(rInput),
           borderSide: BorderSide(color: c),
         );
     // 有内容时尾部给一个 ✕：设置分区的搜索会改变列表结构（未命中的组直接
@@ -105,6 +105,7 @@ class _SettingsSearchFieldState extends State<SettingsSearchField> {
         controller: widget.controller,
         focusNode: widget.focusNode,
         onChanged: widget.onChanged,
+        cursorColor: tc.run,
         style: TextStyle(fontSize: fSmall, color: tc.textMain),
         decoration: InputDecoration(
           isDense: true,
@@ -143,10 +144,10 @@ class _SettingsSearchFieldState extends State<SettingsSearchField> {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
           filled: true,
-          fillColor: tc.surface,
+          fillColor: tc.inputFill,
           border: border(tc.border),
           enabledBorder: border(tc.border),
-          focusedBorder: border(tc.brand),
+          focusedBorder: border(tc.run),
         ),
       ),
     );

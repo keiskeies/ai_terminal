@@ -164,8 +164,9 @@ class _RunbookDraftsPanelState extends ConsumerState<RunbookDraftsPanel> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: tc.agentCardFill,
-        borderRadius: BorderRadius.circular(rSmall),
+        // v4：草案卡是列表数据卡，s1 底 + rCard + 1px line，无阴影。
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.border),
       ),
       child: Column(
@@ -199,17 +200,24 @@ class _RunbookDraftsPanelState extends ConsumerState<RunbookDraftsPanel> {
           ),
           const SizedBox(height: 6),
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: tc.border.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(rXSmall),
+              // 工作流正文是命令/步骤文本：inset 底 + mono 等宽，与终端/代码块同层。
+              color: tc.terminalBg,
+              borderRadius: BorderRadius.circular(rInput),
+              border: Border.all(color: tc.border),
             ),
             child: Text(
               d.content,
               maxLines: 6,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  color: tc.textMain, fontSize: fSmall, height: 1.35),
+                  color: tc.textBody,
+                  fontSize: fSmall,
+                  height: 1.35,
+                  fontFamily: kMonoFontFamily,
+                  fontFamilyFallback: kMonoFontFallback),
             ),
           ),
           if (d.rationale.isNotEmpty) ...[
@@ -242,13 +250,13 @@ class _RunbookDraftsPanelState extends ConsumerState<RunbookDraftsPanel> {
   Widget _badge(ThemeColors tc, String text) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: tc.brand.withValues(alpha: 0.12),
+          color: tc.runBg,
           borderRadius: BorderRadius.circular(rXSmall),
         ),
         child: Text(
           text,
           style: TextStyle(
-              color: tc.brand, fontSize: fMicro, fontWeight: FontWeight.w600),
+              color: tc.run, fontSize: fMicro, fontWeight: FontWeight.w600),
         ),
       );
 }

@@ -33,9 +33,10 @@ class InterruptedTurnBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: tc.warn.withValues(alpha: 0.08),
+        // v4 语义底/线槽：中断归入等待决定（琥珀），不误用失败红。
+        color: tc.warnBg,
         borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: tc.warn.withValues(alpha: 0.25)),
+        border: Border.all(color: tc.warnLine),
       ),
       child: Row(
         children: [
@@ -73,19 +74,20 @@ class InterruptedTurnBanner extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: tc.brand.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(rXSmall),
-                  border: Border.all(color: tc.brand.withValues(alpha: 0.3)),
+                  // 继续任务 = 主操作（run 蓝 wash + runLine），方角 rSmall。
+                  color: tc.runBg,
+                  borderRadius: BorderRadius.circular(rSmall),
+                  border: Border.all(color: tc.runLine),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.play_circle_outline, size: 12, color: tc.brand),
+                    Icon(Icons.play_circle_outline, size: 12, color: tc.run),
                     const SizedBox(width: 4),
                     Text(
                       UiText.t('继续任务', 'Continue task'),
                       style: TextStyle(
-                        color: tc.brand,
+                        color: tc.run,
                         fontSize: fMicro,
                         fontWeight: FontWeight.w600,
                       ),

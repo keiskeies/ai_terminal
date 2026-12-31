@@ -12,7 +12,14 @@ import '../models/verification_report.dart';
 import '../models/plan_step.dart';
 import '../utils/agent_ui_text.dart';
 import 'plan_panel.dart';
+import 'instrument.dart';
 import '../core/l10n_holder.dart';
+
+/// 结论标题 15/700：v4 `.result h4{font-size:15px;font-weight:700}`。
+const double _kConclusionTitleSize = 15.0;
+
+/// kicker 下距 7：v4 `.result .kicker{margin-bottom:7px}`。
+const double _kKickerGap = 7.0;
 
 /// 操作单：一轮 Agent 任务的结论 + 元数据 + 可折叠证据
 ///
@@ -103,135 +110,117 @@ class OperationSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = AgentUiText.of(context);
-    final statusColor = _statusColor();
-    final statusLabel = _statusLabel(ui);
     final planSteps = (plan != null && plan!.isNotEmpty) ? plan! : report.plan;
     final answerBody = _visibleAnswerBody;
 
+    // v4 `.result`：s1 底 1px line r3 无阴影；状态由顶部 StatusBadge 承担。
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 结果层：目标 + 结论 + 指标 + 状态合成一块。
+        // 结果层：kicker（结论）+ 目标标题 + 结论正文 + 指标合成一块。
         // 原来"目标头"和"结论卡"是两套容器，下面还跟着回答正文，同一件事讲三遍；
         // 合成一块后，第一眼看到的就是"这件事做成了什么"。
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
           decoration: BoxDecoration(
-            color: tc.agentCardFill,
+            color: tc.card,
             borderRadius: BorderRadius.circular(rCard),
-            border: Border.all(color: tc.agentCardBorder, width: 1),
+            border: Border.all(color: tc.border, width: 1),
           ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  width: 3,
-                  decoration: BoxDecoration(
-                    color: statusColor,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (showGoal) ...[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                report.goal.isEmpty
-                                    ? ui.taskRecord
-                                    : report.goal,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: tc.textMain,
-                                  fontSize: fBody,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _statusPill(statusColor, statusLabel),
-                          ],
-                        ),
-                        const SizedBox(height: pSmall),
-                      ],
-                      if (showConclusion) ...[
-                        Row(
-                          children: [
-                            Text(
-                              ui.conclusion,
-                              style: TextStyle(
-                                color: tc.textSub,
-                                fontSize: fMicro,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            if (report.verified)
-                              _badge(ui.verifiedEvidence, tc.ok)
-                            else if (report.aiGenerated)
-                              _badge(ui.aiConclusion, tc.textSub),
-                            const Spacer(),
-                            // 目标不复述时，状态要挪到这一行，否则卡片没有状态标记
-                            if (!showGoal) ...[
-                              _statusPill(statusColor, statusLabel),
-                              const SizedBox(width: 6),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: pXSmall),
-                        markdownBuilder(
-                          report.conclusion.isEmpty
-                              ? UiText.t('任务已结束，详见执行记录。',
-                                  'Task finished. See the execution record for details.')
-                              : report.conclusion,
-                          tc,
-                        ),
-                        // 结论走 Markdown，自带 4px 底距；这里再补 4，
-                        // 视觉上就是 8，和"结论标签 → 正文"的 4 拉开一档
-                        const SizedBox(height: pXSmall),
-                      ],
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          // 结论整块隐藏时，状态胶囊落到这一行的最前面
-                          if (!showGoal && !showConclusion) ...[
-                            _statusPill(statusColor, statusLabel),
-                            const SizedBox(width: pSmall),
-                          ],
-                          Expanded(child: _buildMetaLine(ui)),
-                          // 继续任务贴着"失败"状态放：它原来是单独一行右对齐，
-                          // 上下各 12px，结果在清单和过程之间留出一条空带
-                          if (!report.isSuccess &&
-                              onContinueOperation != null) ...[
-                            const SizedBox(width: pSmall),
-                            _buildContinueButton(ui),
-                          ],
-                        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (showConclusion) ...[
+                Row(
+                  children: [
+                    // kicker：mono 10 大写感 0.09em accent（v4 `.result .kicker`）
+                    Text(
+                      ui.conclusion,
+                      style: TextStyle(
+                        color: tc.accent,
+                        fontSize: fMini,
+                        fontFamily: kMonoFontFamily,
+                        fontFamilyFallback: kMonoFontFallback,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: fMini * kTrackingLabel,
                       ),
-                      if (report.stateBadges.isNotEmpty) ...[
-                        const SizedBox(height: pSmall),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children:
-                              report.stateBadges.map(_buildStateBadge).toList(),
+                    ),
+                    const SizedBox(width: 6),
+                    if (report.verified)
+                      _badge(ui.verifiedEvidence, tc.ok)
+                    else if (report.aiGenerated)
+                      _badge(ui.aiConclusion, tc.textSub),
+                    const Spacer(),
+                    // 目标不复述时，状态要挪到这一行，否则卡片没有状态标记
+                    if (!showGoal) _statusBadge(ui),
+                  ],
+                ),
+                const SizedBox(height: _kKickerGap),
+              ],
+              if (showGoal) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        report.goal.isEmpty ? ui.taskRecord : report.goal,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tc.textMain,
+                          fontSize: _kConclusionTitleSize,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: _kConclusionTitleSize * kTrackingTitle,
+                          height: 1.35,
                         ),
-                      ],
-                    ],
-                  ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _statusBadge(ui),
+                  ],
+                ),
+                const SizedBox(height: pSmall),
+              ],
+              if (showConclusion) ...[
+                markdownBuilder(
+                  report.conclusion.isEmpty
+                      ? UiText.t('任务已结束，详见执行记录。',
+                          'Task finished. See the execution record for details.')
+                      : report.conclusion,
+                  tc,
+                ),
+                // 结论走 Markdown，自带 4px 底距；这里再补 4，
+                // 视觉上就是 8，和"结论标签 → 正文"的 4 拉开一档
+                const SizedBox(height: pXSmall),
+              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // 结论整块隐藏时，状态徽标落到这一行的最前面
+                  if (!showGoal && !showConclusion) ...[
+                    _statusBadge(ui),
+                    const SizedBox(width: pSmall),
+                  ],
+                  Expanded(child: _buildMetaLine(ui)),
+                  // 继续任务贴着"失败"状态放：它原来是单独一行右对齐，
+                  // 上下各 12px，结果在清单和过程之间留出一条空带
+                  if (!report.isSuccess &&
+                      onContinueOperation != null) ...[
+                    const SizedBox(width: pSmall),
+                    _buildContinueButton(ui),
+                  ],
+                ],
+              ),
+              if (report.stateBadges.isNotEmpty) ...[
+                const SizedBox(height: pSmall),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: report.stateBadges.map(_buildStateBadge).toList(),
                 ),
               ],
-            ),
+            ],
           ),
         ),
 
@@ -391,15 +380,16 @@ class OperationSheet extends StatelessWidget {
     return normalize(a) == normalize(b);
   }
 
-  Color _statusColor() {
+  /// 结论状态映射到 v4 仪表状态：失败=拦截红、取消/中断=等待琥珀、完成=绿。
+  InstrumentState _statusState() {
     switch (report.finishState) {
       case 'failed':
-        return tc.error;
+        return InstrumentState.blocked;
       case 'cancelled':
       case 'interrupted':
-        return tc.warn;
+        return InstrumentState.waiting;
       default:
-        return tc.ok;
+        return InstrumentState.done;
     }
   }
 
@@ -426,8 +416,9 @@ class OperationSheet extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontSize: fMicro,
-          fontFamily: mono ? 'JetBrainsMono' : null,
+          fontFamily: mono ? kMonoFontFamily : null,
           fontFamilyFallback: mono ? kMonoFontFallback : null,
+          fontFeatures: mono ? kTabularFigures : null,
           fontWeight: FontWeight.w500,
         ),
       );
@@ -527,7 +518,7 @@ class OperationSheet extends StatelessWidget {
                         style: TextStyle(
                           color: tc.textBody,
                           fontSize: fMicro,
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: kMonoFontFamily,
                           fontFamilyFallback: kMonoFontFallback,
                         ),
                       ),
@@ -548,39 +539,14 @@ class OperationSheet extends StatelessWidget {
   }
 
   Widget _buildStateBadge(OperationBadge badge) {
-    final color = badge.level == 'success'
-        ? tc.ok
+    // v4 状态徽标语法（左语义槽 + wash 底 + 图标 + 文字）：success=完成绿、
+    // warning=待处理琥珀、其余=未验证灰。
+    final state = badge.level == 'success'
+        ? InstrumentState.done
         : badge.level == 'warning'
-            ? tc.warn
-            : tc.textSub;
-    final icon = badge.level == 'success'
-        ? Icons.check_circle_outline
-        : badge.level == 'warning'
-            ? Icons.error_outline
-            : Icons.info_outline;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(rXSmall),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: color),
-          const SizedBox(width: 4),
-          Text(
-            badge.text,
-            style: TextStyle(
-              color: color,
-              fontSize: fMicro,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
+            ? InstrumentState.waiting
+            : InstrumentState.untested;
+    return StatusBadge(state: state, label: badge.text, dense: true);
   }
 
   Widget _buildChangeRow(OperationChange change) {
@@ -624,7 +590,7 @@ class OperationSheet extends StatelessWidget {
                           style: TextStyle(
                             color: tc.textBody,
                             fontSize: fMicro,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
                             fontWeight: FontWeight.w500,
                           ),
@@ -643,8 +609,9 @@ class OperationSheet extends StatelessWidget {
                           style: TextStyle(
                             color: tc.ok,
                             fontSize: fMicro,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
+                            fontFeatures: kTabularFigures,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -656,8 +623,9 @@ class OperationSheet extends StatelessWidget {
                           style: TextStyle(
                             color: tc.error,
                             fontSize: fMicro,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
+                            fontFeatures: kTabularFigures,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -707,7 +675,7 @@ class OperationSheet extends StatelessWidget {
   /// 任务级快照行：说明“改了几项、可整体退回”，按钮由页面执行确认与回滚
   Widget _buildTaskCheckpointRow() {
     final rolledBack = rolledBackTaskIds.contains(report.checkpointId);
-    final color = rolledBack ? tc.ok : tc.brand;
+    final color = rolledBack ? tc.ok : tc.run;
     final enabled = !rollbackBusy && !rolledBack && onRollbackCheckpoint != null;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -872,19 +840,19 @@ class OperationSheet extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: tc.brand.withValues(alpha: 0.08),
+          color: tc.runBg,
           borderRadius: BorderRadius.circular(rSmall),
-          border: Border.all(color: tc.brand.withValues(alpha: 0.3)),
+          border: Border.all(color: tc.runLine),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.play_circle_outline, size: 12, color: tc.brand),
+            Icon(Icons.play_circle_outline, size: 12, color: tc.run),
             const SizedBox(width: 4),
             Text(
               ui.continueTask,
               style: TextStyle(
-                color: tc.brand,
+                color: tc.run,
                 fontSize: fMicro,
                 fontWeight: FontWeight.w600,
               ),
@@ -895,23 +863,8 @@ class OperationSheet extends StatelessWidget {
     );
   }
 
-  Widget _statusPill(Color color, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(rFull),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: fMicro,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
+  Widget _statusBadge(AgentUiText ui) {
+    return StatusBadge(state: _statusState(), label: _statusLabel(ui));
   }
 
   Widget _badge(String text, Color color) {
@@ -969,7 +922,7 @@ class _NextActionsState extends State<_NextActions> {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(Icons.arrow_forward, size: 11, color: tc.brand),
+            child: Icon(Icons.arrow_forward, size: 11, color: tc.run),
           ),
           const SizedBox(width: 4),
           Flexible(
@@ -1266,8 +1219,9 @@ List<MetricEntry> buildMetricEntries({
     final style = TextStyle(
       color: color,
       fontSize: fMicro,
-      fontFamily: mono ? 'JetBrainsMono' : null,
+      fontFamily: mono ? kMonoFontFamily : null,
       fontFamilyFallback: mono ? kMonoFontFallback : null,
+      fontFeatures: mono ? kTabularFigures : null,
       fontWeight: FontWeight.w500,
     );
     entries.add(MetricEntry(
@@ -1325,6 +1279,7 @@ List<MetricEntry> buildMetricEntries({
     final labelStyle = TextStyle(
       color: ringColor,
       fontSize: fMicro,
+      fontFeatures: kTabularFigures,
       fontWeight: FontWeight.w500,
     );
     final labelWidth = _measureMetricText(label, labelStyle, textScaler)
@@ -1479,8 +1434,9 @@ class AgentMetricsBar extends StatelessWidget {
       final elapsedStyle = TextStyle(
         color: tc.gold,
         fontSize: fMicro,
-        fontFamily: 'JetBrainsMono',
+        fontFamily: kMonoFontFamily,
         fontFamilyFallback: kMonoFontFallback,
+        fontFeatures: kTabularFigures,
         fontWeight: FontWeight.w500,
       );
       prefixWidth = _measureMetricText(statusText, statusStyle, textScaler) +
@@ -1787,12 +1743,13 @@ class _LiveOperationBarState extends State<LiveOperationBar> {
       ),
       child: Row(
         children: [
+          // v4 状态 LED 方点：语义色只做信号。
           Container(
             width: 7,
             height: 7,
             decoration: BoxDecoration(
               color: statusColor,
-              shape: BoxShape.circle,
+              shape: BoxShape.rectangle,
             ),
           ),
           const SizedBox(width: 8),
@@ -1864,8 +1821,9 @@ class _LiveOperationBarState extends State<LiveOperationBar> {
     final monoStyle = TextStyle(
       color: tc.textSub,
       fontSize: fMicro,
-      fontFamily: 'JetBrainsMono',
+      fontFamily: kMonoFontFamily,
       fontFamilyFallback: kMonoFontFallback,
+      fontFeatures: kTabularFigures,
       fontWeight: FontWeight.w500,
     );
 
@@ -1964,7 +1922,7 @@ class _LiveOperationBarState extends State<LiveOperationBar> {
     switch (widget.status) {
       case AgentStatus.thinking:
       case AgentStatus.executing:
-        return tc.brand;
+        return tc.run;
       case AgentStatus.waitingConfirm:
         return tc.warn;
       case AgentStatus.paused:

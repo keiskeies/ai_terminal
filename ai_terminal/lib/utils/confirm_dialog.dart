@@ -18,9 +18,13 @@ Future<bool> showConfirmDialog(BuildContext context, CommandBlock cmd) async {
     return false;
   }
 
+  // v4：确认弹窗统一走 tc.scrim 蒙层（与 InstrumentScrim 同底色），
+  // 弹窗本身由 dialogTheme 提供 s1 底 / rLarge / borderStrong / 无 elevation。
+  final barrierColor = ThemeColors.of(context).scrim;
   if (cmd.safetyLevel == 'warn') {
     final result = await showDialog<bool>(
       context: context,
+      barrierColor: barrierColor,
       builder: (context) => _WarnConfirmDialog(cmd: cmd),
     );
     return result ?? false;
@@ -29,6 +33,7 @@ Future<bool> showConfirmDialog(BuildContext context, CommandBlock cmd) async {
   // safe 或 info
   final result = await showDialog<bool>(
     context: context,
+    barrierColor: barrierColor,
     builder: (context) => _SimpleConfirmDialog(cmd: cmd),
   );
   return result ?? false;
@@ -56,12 +61,13 @@ class _SimpleConfirmDialog extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: tc.terminalBg,
-              borderRadius: BorderRadius.circular(rSmall),
+              borderRadius: BorderRadius.circular(rInput),
+              border: Border.all(color: tc.border),
             ),
             child: SelectableText(
               cmd.command,
               style: TextStyle(
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
                 fontSize: fMono,
                 color: tc.terminalGreen,
@@ -124,12 +130,13 @@ class _WarnConfirmDialogState extends State<_WarnConfirmDialog> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: tc.terminalBg,
-              borderRadius: BorderRadius.circular(rSmall),
+              borderRadius: BorderRadius.circular(rInput),
+              border: Border.all(color: tc.border),
             ),
             child: SelectableText(
               widget.cmd.command,
               style: TextStyle(
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
                 fontSize: fMono,
                 color: tc.warn,
@@ -140,9 +147,9 @@ class _WarnConfirmDialogState extends State<_WarnConfirmDialog> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: tc.error.withValues(alpha: 0.1),
+              color: tc.errorBg,
               borderRadius: BorderRadius.circular(rSmall),
-              border: Border.all(color: tc.error.withValues(alpha: 0.3)),
+              border: Border.all(color: tc.errorLine),
             ),
             child: Row(
               children: [

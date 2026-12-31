@@ -118,6 +118,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   style: TextStyle(
                       fontSize: fTitle,
                       fontWeight: FontWeight.w500,
+                      letterSpacing: fTitle * kTrackingTitle,
                       color: tc.textMain),
                 ),
                 const SizedBox(height: 12),
@@ -215,15 +216,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: tc.card,
-                                borderRadius: BorderRadius.circular(rXLarge),
-                                border: Border.all(color: tc.border),
-                                boxShadow: [
-                                  BoxShadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.3),
-                                      blurRadius: 6)
-                                ],
+                                // v4 浮层：s3 底 + line-strong + rFloat + 唯一允许的浮影。
+                                color: tc.cardElevated,
+                                borderRadius: BorderRadius.circular(rFloat),
+                                border: Border.all(color: tc.borderStrong),
+                                boxShadow: tc.shadowFloat,
                               ),
                               child: Icon(Icons.keyboard_arrow_down,
                                   size: 20, color: tc.textSub),
@@ -237,8 +234,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           // 错误提示
           if (chatState.error != null)
             Container(
-              padding: const EdgeInsets.all(12),
-              color: tc.error.withValues(alpha: 0.2),
+              padding: const EdgeInsets.all(pCompact),
+              decoration: BoxDecoration(
+                color: tc.errorBg,
+                border: Border(top: BorderSide(color: tc.errorLine)),
+              ),
               child: Row(
                 children: [
                   Icon(Icons.error, color: tc.error, size: 16),
@@ -266,7 +266,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             ),
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(pSmall),
                 child: Row(
                   children: [
                     Expanded(
@@ -359,7 +359,8 @@ class _SendButton extends StatelessWidget {
               height: 24,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Icon(Icons.send, color: canSend ? tc.brand : tc.textSub),
+          // 发送 = 主操作，v4 主操作语义色 run。
+          : Icon(Icons.send, color: canSend ? tc.run : tc.textSub),
       onPressed: canSend && !isLoading ? onPressed : null,
     );
   }

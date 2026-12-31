@@ -4,6 +4,7 @@ import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
 
 /// 标签颜色选择：v3 色板 + 选中态外圈环（色环 + 深色对勾），首位提供「无颜色」。
+/// v4 仪表语言：色块与色环均为 2px 圆角方块（工业色卡语言，不再用圆点）。
 class ColorPickerRow extends StatelessWidget {
   final String? selectedColor;
   final ValueChanged<String?> onColorSelected;
@@ -13,6 +14,15 @@ class ColorPickerRow extends StatelessWidget {
     this.selectedColor,
     required this.onColorSelected,
   });
+
+  /// 色块边长（沿用 20，与设置抽屉原有视觉尺寸一致）。
+  static const double kSwatchSize = 20;
+  /// 选中/悬停色环外框（色块 20 + 2×2px 环 + 2px 呼吸间隙）。
+  static const double kSwatchRingSize = 28;
+  /// 色环线宽，与 v4 焦点环/选中条同口径。
+  static const double kSwatchRingWidth = 2;
+  /// 色块圆角，走 v4 最小圆角档。
+  static const double kSwatchRadius = rXSmall;
 
   Color? get _selectedColor {
     if (selectedColor == null) return null;
@@ -36,11 +46,11 @@ class ColorPickerRow extends StatelessWidget {
           ringColor: tc.textSub,
           tooltip: UiText.t('无颜色', 'No color'),
           child: Container(
-            width: 20,
-            height: 20,
+            width: ColorPickerRow.kSwatchSize,
+            height: ColorPickerRow.kSwatchSize,
             decoration: BoxDecoration(
               color: tc.surface,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(ColorPickerRow.kSwatchRadius),
               border: Border.all(color: tc.border),
             ),
             child: Icon(Icons.block, size: 12, color: tc.textMuted),
@@ -52,9 +62,12 @@ class ColorPickerRow extends StatelessWidget {
             onTap: () => onColorSelected(_colorToHex(color)),
             ringColor: color,
             child: Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              width: ColorPickerRow.kSwatchSize,
+              height: ColorPickerRow.kSwatchSize,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(ColorPickerRow.kSwatchRadius),
+              ),
               child: _selectedColor == color
                   // 勾选色跟随主题：深色下是近黑、浅色下是白，与 accent 底上的前景
                   // 同口径（原先写死 cBg，浅色色块上的近黑勾对比不稳定）。
@@ -100,14 +113,16 @@ class _SwatchState extends State<_Swatch> {
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: animFast,
-          width: 28,
-          height: 28,
+          width: ColorPickerRow.kSwatchRingSize,
+          height: ColorPickerRow.kSwatchRingSize,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: ring, width: 2),
+            borderRadius: BorderRadius.circular(rMedium),
+            border: Border.all(
+                color: ring, width: ColorPickerRow.kSwatchRingWidth),
           ),
           child: Center(child: widget.child),
         ),

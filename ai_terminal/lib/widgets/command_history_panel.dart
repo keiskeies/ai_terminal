@@ -55,7 +55,13 @@ class _CommandHistoryPanelState extends State<CommandHistoryPanel> {
       builder: (ctx) {
         final tc = ThemeColors.of(ctx);
         return AlertDialog(
-          backgroundColor: tc.cardElevated,
+          // v4 模态材质：s1 底 + rFloat 方角 + line-strong 边（elevation 0）。
+          backgroundColor: tc.card,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(rFloat),
+            side: BorderSide(color: tc.borderStrong),
+          ),
           content: Text(UiText.t('清空全部命令历史？', 'Clear all command history?'),
               style: TextStyle(color: tc.textMain, fontSize: fBody)),
           actions: [
@@ -87,10 +93,13 @@ class _CommandHistoryPanelState extends State<CommandHistoryPanel> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     return Dialog(
-      backgroundColor: tc.cardElevated,
+      backgroundColor: tc.card,
+      elevation: 0,
       insetPadding: const EdgeInsets.all(32),
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rFloat),
+        side: BorderSide(color: tc.borderStrong),
+      ),
       child: ConstrainedBox(
         // 小屏按视口 92% 缩放，大屏保持 680 上限；高度加 85% 视口保护
         constraints: BoxConstraints(
@@ -103,7 +112,7 @@ class _CommandHistoryPanelState extends State<CommandHistoryPanel> {
               padding: const EdgeInsets.fromLTRB(pStandard, pStandard, 8, 0),
               child: Row(
                 children: [
-                  Icon(Icons.history, color: tc.brand, size: 18),
+                  Icon(Icons.history, color: tc.run, size: 18),
                   const SizedBox(width: 8),
                   Text(UiText.t('命令历史', 'Command history'),
                       style: TextStyle(
@@ -149,10 +158,18 @@ class _CommandHistoryPanelState extends State<CommandHistoryPanel> {
                           },
                         ),
                   filled: true,
-                  fillColor: tc.bg,
+                  fillColor: tc.inputFill,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(rSmall),
+                    borderRadius: BorderRadius.circular(rInput),
                     borderSide: BorderSide(color: tc.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(rInput),
+                    borderSide: BorderSide(color: tc.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(rInput),
+                    borderSide: BorderSide(color: tc.run, width: 1.5),
                   ),
                 ),
                 onChanged: (_) => _refresh(),
@@ -207,15 +224,22 @@ class _CommandHistoryPanelState extends State<CommandHistoryPanel> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontFamily: 'JetBrainsMono',
+          fontFamily: kMonoFontFamily,
           fontFamilyFallback: kMonoFontFallback,
+          fontFeatures: kTabularFigures,
           fontSize: fSmall,
           color: tc.textMain,
         ),
       ),
       subtitle: Text(
         '${entry.useCount}× · ${_ago(entry.usedAt)}',
-        style: TextStyle(fontSize: fMicro, color: tc.textMuted),
+        style: TextStyle(
+          fontSize: fMicro,
+          color: tc.textMuted,
+          fontFamily: kMonoFontFamily,
+          fontFamilyFallback: kMonoFontFallback,
+          fontFeatures: kTabularFigures,
+        ),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -242,7 +266,7 @@ class _CommandHistoryPanelState extends State<CommandHistoryPanel> {
             iconSize: 15,
             visualDensity: VisualDensity.compact,
             onPressed: () => _insert(entry, run: true),
-            icon: Icon(Icons.play_arrow_rounded, color: tc.brand),
+            icon: Icon(Icons.play_arrow_rounded, color: tc.run),
           ),
           IconButton(
             tooltip: UiText.t('删除', 'Delete'),

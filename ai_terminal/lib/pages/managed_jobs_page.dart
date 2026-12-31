@@ -11,6 +11,7 @@ import '../providers/terminal_provider.dart' as tp;
 import '../services/command_executor.dart';
 import '../services/daos.dart';
 import '../services/managed_job_service.dart';
+import '../widgets/instrument.dart';
 
 /// 托管后台作业页（WP5）
 ///
@@ -152,9 +153,19 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: tc.cardElevated,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(rCard),
+            side: BorderSide(color: tc.border),
+          ),
           title: Text(
             '${UiText.t('作业日志', 'Job logs')} · ${latest.id}',
-            style: TextStyle(color: tc.textMain, fontSize: fBody),
+            style: TextStyle(
+              color: tc.textMain,
+              fontSize: fBody,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
+            ),
           ),
           content: SizedBox(
             width: 720,
@@ -168,8 +179,9 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
                   color: tc.textBody,
                   fontSize: fMono,
                   height: 1.4,
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
+                  fontFeatures: kTabularFigures,
                 ),
               ),
             ),
@@ -195,6 +207,10 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: tc.cardElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(rCard),
+          side: BorderSide(color: tc.border),
+        ),
         title: Text(UiText.t('取消作业', 'Cancel job'),
             style: TextStyle(color: tc.textMain, fontSize: fBody)),
         content: Text(
@@ -245,18 +261,19 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
     );
   }
 
-  Color _statusColor(ThemeColors tc, ManagedJobStatus status) {
+  /// v4 语义：运行/启动=run 蓝、已完成=ok 绿、失败/丢失=error 红、已取消=warn 琥珀。
+  InstrumentState _statusState(ManagedJobStatus status) {
     switch (status) {
       case ManagedJobStatus.starting:
       case ManagedJobStatus.running:
-        return tc.brand;
+        return InstrumentState.running;
       case ManagedJobStatus.exited:
-        return tc.ok;
+        return InstrumentState.done;
       case ManagedJobStatus.failed:
       case ManagedJobStatus.lost:
-        return tc.error;
+        return InstrumentState.blocked;
       case ManagedJobStatus.cancelled:
-        return tc.warn;
+        return InstrumentState.waiting;
     }
   }
 
@@ -274,24 +291,28 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860),
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _jobs.isEmpty
-                  ? _buildEmpty(tc)
-                  : RefreshIndicator(
-                      onRefresh: _refreshActive,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(pStandard),
-                        itemCount: _jobs.length,
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(height: pSmall),
-                        itemBuilder: (context, index) =>
-                            _buildCard(tc, _jobs[index]),
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _jobs.isEmpty
+                    ? _buildEmpty(tc)
+                    : RefreshIndicator(
+                        onRefresh: _refreshActive,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.all(pStandard),
+                          itemCount: _jobs.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: pSmall),
+                          itemBuilder: (context, index) =>
+                              _buildCard(tc, _jobs[index]),
+                        ),
                       ),
-                    ),
+          ),
         ),
       ),
     );
@@ -332,7 +353,7 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
   }
 
   Widget _buildCard(ThemeColors tc, ManagedJob job) {
-    final color = _statusColor(tc, job.status);
+    final state = _statusState(job.status);
     final busy = _busy.contains(job.id);
     final dur = job.duration;
     final durationText = dur == null
@@ -341,10 +362,10 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
             ? '${dur.inMinutes}m ${dur.inSeconds % 60}s'
             : '${dur.inSeconds}s';
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(pCompact),
       decoration: BoxDecoration(
-        color: tc.agentCardFill,
-        borderRadius: BorderRadius.circular(rSmall),
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.border),
       ),
       child: Column(
@@ -355,7 +376,13 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
               Icon(
                 job.isActive ? Icons.hourglass_top : Icons.task_alt,
                 size: 15,
-                color: color,
+                color: switch (state) {
+                  InstrumentState.running => tc.run,
+                  InstrumentState.done => tc.ok,
+                  InstrumentState.blocked => tc.error,
+                  InstrumentState.waiting => tc.warn,
+                  _ => tc.textSub,
+                },
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -370,20 +397,10 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
                   ),
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(rXSmall),
-                ),
-                child: Text(
-                  job.statusLabel,
-                  style: TextStyle(
-                      color: color,
-                      fontSize: fMicro,
-                      fontWeight: FontWeight.w600),
-                ),
+              StatusBadge(
+                state: state,
+                label: job.statusLabel,
+                dense: true,
               ),
             ],
           ),
@@ -397,7 +414,13 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
               if (durationText.isNotEmpty) durationText,
               job.platform,
             ].join(' · '),
-            style: TextStyle(color: tc.textSub, fontSize: fMicro),
+            style: TextStyle(
+              color: tc.textSub,
+              fontSize: fMicro,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -407,8 +430,9 @@ class _ManagedJobsPageState extends ConsumerState<ManagedJobsPage> {
             style: TextStyle(
               color: tc.textMuted,
               fontSize: fMicro,
-              fontFamily: 'JetBrainsMono',
+              fontFamily: kMonoFontFamily,
               fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
             ),
           ),
           const SizedBox(height: 6),

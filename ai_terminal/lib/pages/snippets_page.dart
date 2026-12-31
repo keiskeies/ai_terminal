@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/command_snippet.dart';
 import '../providers/app_providers.dart';
 import '../core/app_toast.dart';
+import '../widgets/instrument.dart';
 
 const _uuid = Uuid();
 
@@ -37,19 +38,23 @@ class _SnippetsPageState extends ConsumerState<SnippetsPage> {
       appBar: AppBar(
         title: Text(l10n.snippetTitle),
       ),
-      body: snippets.isEmpty
-          ? _buildEmptyState()
-          : ListView.builder(
-              padding: const EdgeInsets.all(pStandard),
-              itemCount: snippets.length,
-              itemBuilder: (context, index) {
-                final snippet = snippets[index];
-                return _buildSnippetCard(snippet);
-              },
-            ),
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: snippets.isEmpty
+            ? _buildEmptyState()
+            : ListView.builder(
+                padding: const EdgeInsets.all(pStandard),
+                itemCount: snippets.length,
+                itemBuilder: (context, index) {
+                  final snippet = snippets[index];
+                  return _buildSnippetCard(snippet);
+                },
+              ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showSnippetDialog(),
-        backgroundColor: tc.brand,
+        backgroundColor: tc.run,
         child: Icon(Icons.add, color: tc.onAccent),
       ),
     );
@@ -81,7 +86,12 @@ class _SnippetsPageState extends ConsumerState<SnippetsPage> {
   Widget _buildSnippetCard(CommandSnippet snippet) {
     final tc = ThemeColors.of(context);
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: pCompact),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rCard),
+        side: BorderSide(color: tc.border),
+      ),
       child: ListTile(
         title: Text(snippet.name),
         subtitle: Text(
@@ -89,8 +99,9 @@ class _SnippetsPageState extends ConsumerState<SnippetsPage> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontFamily: 'JetBrainsMono',
+            fontFamily: kMonoFontFamily,
             fontFamilyFallback: kMonoFontFallback,
+            fontFeatures: kTabularFigures,
             fontSize: fSmall,
             color: tc.terminalGreen,
           ),
@@ -153,13 +164,15 @@ class _SnippetsPageState extends ConsumerState<SnippetsPage> {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: tc.terminalBg,
-                  borderRadius: BorderRadius.circular(rSmall),
+                  borderRadius: BorderRadius.circular(rCard),
+                  border: Border.all(color: tc.hairline),
                 ),
                 child: SelectableText(
                   snippet.command,
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
                     fontSize: fMono,
                     color: tc.terminalGreen,
                   ),
@@ -232,7 +245,8 @@ class _SnippetsPageState extends ConsumerState<SnippetsPage> {
               Navigator.pop(context);
               ref.read(snippetsProvider.notifier).deleteSnippet(snippet.id);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: tc.error),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: tc.error, foregroundColor: tc.onAccent),
             child: Text(l10n.delete),
           ),
         ],
@@ -305,8 +319,9 @@ class _SnippetDialogState extends State<SnippetDialog> {
                   hintStyle: TextStyle(color: tc.textSub, fontSize: fSmall),
                 ),
                 style: const TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
                     fontSize: fMono),
                 validator: (v) =>
                     v?.isEmpty == true ? l10n.snippetCommandRequired : null,

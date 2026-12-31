@@ -313,13 +313,13 @@ class _HostMemoryPanelState extends State<HostMemoryPanel> {
     return ChoiceChip(
       label: Text(label,
           style: TextStyle(
-              fontSize: fMicro, color: selected ? tc.brand : tc.textSub)),
+              fontSize: fMicro, color: selected ? tc.run : tc.textSub)),
       selected: selected,
       showCheckmark: false,
       visualDensity: VisualDensity.compact,
-      side: BorderSide(color: selected ? tc.brand : tc.border),
-      backgroundColor: tc.agentCardFill,
-      selectedColor: tc.brand.withValues(alpha: 0.12),
+      side: BorderSide(color: selected ? tc.run : tc.border),
+      backgroundColor: tc.card,
+      selectedColor: tc.runBg,
       onSelected: (_) => setState(() => _kindFilter = kind),
     );
   }
@@ -461,7 +461,6 @@ class _HostMemoryPanelState extends State<HostMemoryPanel> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: tc.cardElevated,
         title: Text(UiText.form('版本历史 · {memKey}', 'Version history · {memKey}', {'memKey': m.memKey})),
         content: SizedBox(
           width: 560,
@@ -536,10 +535,11 @@ class _HostMemoryPanelState extends State<HostMemoryPanel> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: tc.agentCardFill,
-        borderRadius: BorderRadius.circular(rSmall),
+        // v4：记忆条目是列表数据卡，s1 底 + rCard + 1px line（待复核用 warn 描边）。
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(
-          color: needsReview ? tc.warn.withValues(alpha: 0.5) : tc.border,
+          color: needsReview ? tc.warnLine : tc.border,
         ),
       ),
       child: Column(
@@ -547,7 +547,7 @@ class _HostMemoryPanelState extends State<HostMemoryPanel> {
         children: [
           Row(
             children: [
-              _badge(tc, m.kind.name, tc.brand),
+              _badge(tc, m.kind.name, tc.run),
               const SizedBox(width: 6),
               _badge(tc, _scopeLabel(m), tc.textSub),
               if (needsReview) ...[

@@ -10,6 +10,7 @@ import '../providers/agent_provider.dart';
 import '../providers/app_providers.dart';
 import '../providers/knowledge_rule_provider.dart';
 import '../services/mcp_manager.dart';
+import '../widgets/instrument.dart';
 import '../widgets/settings_extras.dart';
 import '../widgets/settings_inline_panel.dart';
 import '../widgets/settings_search_field.dart';
@@ -103,9 +104,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+      // v4 §5：一级页大面积底铺仪表网格（major 48px 细网）。
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(pStandard, 4, pStandard, 40),
             children: [
@@ -148,6 +152,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 const SettingsAboutRows(),
               ],
             ],
+          ),
           ),
         ),
       ),

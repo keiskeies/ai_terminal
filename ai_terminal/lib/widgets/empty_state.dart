@@ -44,10 +44,11 @@ class EmptyStateWidget extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: tc.brand.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(rLarge),
+                  color: tc.accentBg,
+                  borderRadius: BorderRadius.circular(rCard),
+                  border: Border.all(color: tc.okLine),
                 ),
-                child: Icon(icon, size: 32, color: tc.brand),
+                child: Icon(icon, size: 32, color: tc.accent),
               ),
             const SizedBox(height: 24),
             // 标题
@@ -55,7 +56,8 @@ class EmptyStateWidget extends StatelessWidget {
               title,
               style: TextStyle(
                 fontSize: fTitle,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
+                letterSpacing: fTitle * kTrackingTitle,
                 color: tc.textMain,
               ),
               textAlign: TextAlign.center,

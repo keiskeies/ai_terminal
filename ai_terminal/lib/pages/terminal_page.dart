@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +41,7 @@ import '../widgets/reconnecting_banner.dart';
 import '../widgets/memory_candidate_card.dart';
 import '../models/host_memory_candidate.dart';
 import '../widgets/local_dir_auth_dialog.dart';
+import '../widgets/instrument.dart';
 import '../widgets/tab_item_widget.dart';
 import '../utils/interrupted_turn_detector.dart';
 import '../utils/command_tracker.dart';
@@ -96,7 +96,8 @@ import '../utils/terminal_panes.dart';
 import '../utils/quick_keys.dart';
 import '../services/pane_session_service.dart';
 import '../core/app_toast.dart';
-import '../widgets/ai_fox_avatar.dart';
+// AI 面板头左侧的 SparkGlyph（brand_mark.dart 里的星标符号）。
+import '../widgets/brand_mark.dart' show SparkGlyph;
 
 enum _AiPanelPosition { bottom, right }
 
@@ -206,7 +207,7 @@ MarkdownStyleSheet buildAgentMarkdownStyle(ThemeColors theme) {
     h3: TextStyle(
         color: theme.textMain, fontSize: fBody, fontWeight: FontWeight.w600),
     code: TextStyle(
-      fontFamily: 'JetBrainsMono',
+      fontFamily: kMonoFontFamily,
       fontFamilyFallback: kMonoFontFallback,
       fontSize: fMono,
       fontWeight: FontWeight.w500,
@@ -259,6 +260,23 @@ const double kTopActDesktopExtent = 32;
 /// 不改密度。
 const double kTopActMobileExtent = 40;
 
+/// "+" 新标签按钮宽度（桌面）：v4 `.tab.add{width:34px;padding:0;justify-content:center}`。
+/// 手机端沿用 [kTopActMobileExtent]（≥40dp 触控目标，R6）。
+const double kAddTabWidth = 34;
+
+/// 面板 / 坞 / 消息区 / 终端文字共用的水平内边距（v4 内容列 14dp）。
+///
+/// 顶栏右侧动作组也用它收边：最后一个图标的可见右缘 = 内容列，与左侧首个
+/// 标签的文字起点对齐；顶栏内标签区靠左、动作组靠右，两边都不再有独立口径。
+const double _kAiPanelHPad = 14;
+
+/// 底坞四边留白与坞内行间距：统一 14（与 [_kAiPanelHPad] 同档）。
+/// 之前按方案页 `.dock{padding:10px 14px 10px}` 做成「上下 10 / 左右 14」，
+/// 加上分隔线居中在 5px 热区里留下的 2dp 死边，肉眼看到的是上 10 / 下 10 /
+/// 右 14 / 左 16 四个不同的数。现在四边同为 14：分隔线贴面板侧、坞顶到工具
+/// 栏 14、工具栏到输入框 14、输入框到窗口底 14。
+const double _kDockVPad = 14;
+
 /// 顶栏动作按钮（WP5b/WP5c）：纯图标、圆角方块，键盘可聚焦、读屏可识别。
 ///
 /// - 尺寸：桌面 [kTopActDesktopExtent]（32×32），手机 [kTopActMobileExtent]
@@ -302,8 +320,11 @@ class _TopActButtonState extends State<_TopActButton> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     final enabled = widget.onTap != null;
+    // v4 `.tbtn`：默认透明底 + t3 图标；开启态 s2 底（dataCard）+ line 边 +
+    // t1 图标 —— 中性色表达「已开」，不再用亮蓝底 + 亮蓝边抢标签区。
+    // 图标压到 14，26×26 的可见块居中放在 32/40 命中区里（命中区尺寸由测试钉死）。
     final color =
-        widget.active ? tc.brand : (enabled ? tc.textSub : tc.textMuted);
+        widget.active ? tc.textMain : (enabled ? tc.textSub : tc.textMuted);
     return Tooltip(
       message: widget.tooltip,
       waitDuration: const Duration(milliseconds: 500),
@@ -327,36 +348,36 @@ class _TopActButtonState extends State<_TopActButton> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: _showFocusRing
-                  ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(rSmall),
+            child: SizedBox(
+              width: widget.extent,
+              height: widget.extent,
+              child: Center(
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: _showFocusRing
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(rXSmall),
+                          border: Border.all(
+                            color: tc.brand,
+                            width: kFocusRingWidth,
+                          ),
+                        )
+                      : const BoxDecoration(),
+                  child: AnimatedContainer(
+                    duration: animFast,
+                    width: widget.extent > 36 ? 34 : 26,
+                    height: widget.extent > 36 ? 34 : 26,
+                    decoration: BoxDecoration(
+                      color: widget.active ? tc.dataCard : Colors.transparent,
+                      borderRadius: BorderRadius.circular(rXSmall),
                       border: Border.all(
-                        color: tc.brand,
-                        width: kFocusRingWidth,
+                        color: widget.active ? tc.border : Colors.transparent,
+                        width: 1,
                       ),
-                    )
-                  : const BoxDecoration(),
-              child: AnimatedContainer(
-                duration: animFast,
-                width: widget.extent,
-                height: widget.extent,
-                decoration: BoxDecoration(
-                  color: widget.active ? tc.brandBg : Colors.transparent,
-                  borderRadius: BorderRadius.circular(rSmall),
-                  // 开启态原来用 tc.border 描边，和 brandBg 底几乎同色，等于没有边界。
-                  // 换成 brand 色能让「已开」在 42px 深色顶栏上一眼可辨；但直接用
-                  // 实色 brand 会变成「亮底 + 亮边 + 亮图标」三重强调，廉价且抢标签区。
-                  // 取 45% 透明度：够勾勒形状，不至于发光。
-                  border: Border.all(
-                    color: widget.active
-                        ? tc.brand.withValues(alpha: 0.45)
-                        : Colors.transparent,
-                    width: 1,
+                    ),
+                    child: Icon(widget.icon, size: 15, color: color),
                   ),
                 ),
-                child: Icon(widget.icon, size: 15, color: color),
               ),
             ),
           ),
@@ -508,14 +529,25 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
 
   // AI 面板默认布局（从设置加载，新 tab 继承；每个 tab 可在会话内独立覆盖）
   _AiPanelPosition _defaultAiPanelPosition = _AiPanelPosition.right;
-  // 设计稿 `.shell-body{grid-template-columns:minmax(0,1fr) 320px}` 的 AI 列宽
-  // 是 **固定 320 逻辑 px**，不随窗口缩放。之前存的是比例：1280 窗口下 0.25
-  // 正好 320，但窗口一放大（或老库里存着 0.4）面板就跟着涨到 500 多，终端被
-  // 挤成一条，画面和 mockup 完全两回事。
-  // 所以默认值改成 null = 未自定义 → 按 320px 渲染；只有用户真的拖过分隔条
-  // 才写入比例（键 aiPanelRatioV2），此后按比例跟随窗口。
-  static const double _kAiPanelDefaultWidth = 320;
-  // 真正参与布局的是像素宽度（null = 用 320）。比例只在渲染时按容器换算，
+  // 设计稿 v4 `.ai{width:436px}`：AI 列是 **固定 436 逻辑 px**，不随窗口缩放。
+  // 之前存的是比例（1280 窗口下 0.25 正好 320），窗口一放大面板就跟着涨到
+  // 500 多，终端被挤成一条；后来改成固定像素但沿用旧稿的 320 —— 比 v4 方案页
+  // 窄了 116px，头部/底坞里的 chip 一行排不开、空态示例被迫折三行，实机看着
+  // 逼仄。现在默认就是 436px（1280 窗口下终端仍剩 844px ≥ 80 列 713.6px）；
+  // 只有用户真的拖过分隔条才写入像素键 aiPanelWidthV3。
+  //
+  // 为什么升到 V3：V2 是在 v4 之前存的（旧默认 320 / 旧比例口径），老用户一拖
+  // 过的宽度（实测 748px，占满 1269 窗口的 59%）会一直盖住 v4 的 436 默认 ——
+  // 面板被撑成一大片，工具栏右侧空出近 900px、空态示例孤零零浮在中间，看着
+  // 就不是方案页那滋味。旧键 V2 彻底忽略，下次重启回到 436；在 v4 下重新拖动
+  // 才写 V3。
+  static const double _kAiPanelDefaultWidth = 436;
+  // 底部堆叠（窄窗口 / 手机竖屏）的默认高度：旧稿 320px，底坞四边内边距统一
+  // 14 后最坏态底栏 326px（10 垂直边距时是 318），320 会让面板列溢出 6px，
+  // 所以升到 336。横向 436px 是列宽，不能直接拿来当行高——360×640 竖屏下
+  // 436 → clamp 到 448 会 overflow；336 仍 ≤ 0.7×640。
+  static const double _kAiPanelBottomDefaultHeight = 336;
+  // 真正参与布局的是像素宽度（null = 用 436）。比例只在渲染时按容器换算，
   // 不再持久化 —— 旧键 aiPanelRatioV2 里 0.4 这类历史值正是把面板撑大的原因。
   double? _defaultAiPanelWidth;
   bool _defaultAiPanelVisible = false;
@@ -825,10 +857,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
   void _savePanelLayout({required bool savePosition}) {
     final tabId = _currentTabId;
     final width = _aiPanelWidthFor(tabId);
-    // 没拖过就保持 null，下次启动仍然按设计稿的 320px 渲染。
+    // 没拖过就保持 null，下次启动仍然按设计稿的 436px 渲染。
     if (width != null) {
       _defaultAiPanelWidth = width;
-      SettingsDao.set('aiPanelWidthV2', width);
+      SettingsDao.set('aiPanelWidthV3', width);
     }
     if (!savePosition || _isMobile) return;
     final position = _aiPanelPositionFor(tabId);
@@ -883,10 +915,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
           ? _AiPanelPosition.bottom
           : _AiPanelPosition.right;
     } catch (_) {}
-    // 宽度：只认新键 aiPanelWidth（像素）。旧键 aiPanelRatioV2 里的 0.4
-    // 是老实现的默认值，读到就会把面板撑到终端的一半，必须彻底忽略。
+    // 宽度：只认 V3 键（v4 之后用户亲手拖出来的像素宽）。旧键 aiPanelRatioV2
+    // 里的 0.4 与 v4 前存下的 aiPanelWidthV2（最大可达 748）都会把面板撑到
+    // 终端的一半以上，必须彻底忽略。
     try {
-      final storedWidth = SettingsDao.getCached('aiPanelWidthV2');
+      final storedWidth = SettingsDao.getCached('aiPanelWidthV3');
       if (storedWidth is num) _defaultAiPanelWidth = storedWidth.toDouble();
     } catch (_) {}
     // 加载监控面板可见的 host 默认列表（每个 tab 可在会话内独立覆盖）
@@ -2136,7 +2169,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                           style: TextStyle(
                               fontSize: fMicro,
                               color: tc.textSub,
-                              fontFamily: 'JetBrainsMono',
+                              fontFamily: kMonoFontFamily,
                               fontFamilyFallback: kMonoFontFallback)),
                       trailing: Icon(Icons.open_in_new,
                           size: 14, color: tc.textMuted),
@@ -2417,47 +2450,59 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         child: Focus(
           canRequestFocus: false,
           skipTraversal: true,
-          child: Column(
-            children: [
-              // 顶部栏（标签 + 工具）
-              _buildTopBar(host, terminalState, activeTab),
+          // v4 §3.4：窗口主体底叠 48px 更淡网格（tc.grid 50%）；只在大面积底上，
+          // 不进入卡片/终端/面板内部。
+          child: GridBackground(
+            major: true,
+            child: Column(
+              // 顶栏必须横贯全宽（默认 center 会让无 width 的子项收缩居中）。
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 顶部栏（标签 + 工具）
+                _buildTopBar(host, terminalState, activeTab),
 
-              // 每个 tab 一棵常驻工作区；切换只改 Offstage，不销毁/重建
-              Expanded(
-                child: _buildTabWorkspaces(
-                    chatError, agentState, terminalState, activeTab),
-              ),
-
-              // 快捷按键行（仅 Android / iOS 显示，桌面端不需要）
-              //
-              // 键盘顶起时隐藏这一行腾出空间 —— 但只对「Agent 输入框」生效：
-              // 终端里这排 Esc/Ctrl/方向键是手指唯一能用的修饰键，终端键盘弹出时
-              // 必须留在键盘上方（Scaffold 会按 IME 高度收缩 body，这行自然贴到
-              // 键盘上沿）；Agent 输入时它只会挤占消息区，让 IME 直接顶掉更舒服。
-              //
-              // 判据必须带上键盘状态：只用输入框焦点会把「按返回键收起键盘但输入框
-              // 仍持有焦点」也算成隐藏，此时键盘已不在，而这行是 Column 最后一段、
-              // 负责顶开底部 inset —— 一隐藏，那 90px 就空出来，底栏内容被手势导航
-              // 条压住（真机实测）。
-              //
-              // 键盘状态来自 `_keyboardUp`（didChangeMetrics + View.of），不能用
-              // MediaQuery.viewInsetsOf：本页开了 resizeToAvoidBottomInset，Scaffold
-              // 会把 body 这层 MediaQuery 的 bottom inset 摘掉（scaffold.dart 的
-              // `removeBottomInset: _resizeToAvoidBottomInset`），body 里读到的
-              // viewInsets.bottom 恒为 0 —— 之前那条 `> 0` 判定永远不成立，这行
-              // 于是从来没被隐藏过。只在 notifier 变化时重建这一棵子树，页面不会
-              // 跟着 IME 动画每帧重建。
-              if (_isMobile)
-                ValueListenableBuilder<bool>(
-                  valueListenable: _keyboardUp,
-                  builder: (context, keyboardUp, __) {
-                    if (_aiInputFocused && keyboardUp) {
-                      return const SizedBox.shrink();
-                    }
-                    return _buildQuickKeysBar(activeTab);
-                  },
+                // 每个 tab 一棵常驻工作区；切换只改 Offstage，不销毁/重建
+                Expanded(
+                  child: _buildTabWorkspaces(
+                      chatError, agentState, terminalState, activeTab),
                 ),
-            ],
+
+                // 窗口底读数条已按用户要求移除（连接状态 / 终端尺寸 / 模型 / tokens
+                // 一行占 24dp 纯属多余）：Agent 进度与 tokens 由输入框下的
+                // AgentMetricsBar 承担，模型在面板头与输入框底部 chip 里，连接状态
+                // 在标签圆点上。Column 最后一段回到移动端快捷按键行。
+
+                // 快捷按键行（仅 Android / iOS 显示，桌面端不需要）
+                //
+                // 键盘顶起时隐藏这一行腾出空间 —— 但只对「Agent 输入框」生效：
+                // 终端里这排 Esc/Ctrl/方向键是手指唯一能用的修饰键，终端键盘弹出时
+                // 必须留在键盘上方（Scaffold 会按 IME 高度收缩 body，这行自然贴到
+                // 键盘上沿）；Agent 输入时它只会挤占消息区，让 IME 直接顶掉更舒服。
+                //
+                // 判据必须带上键盘状态：只用输入框焦点会把「按返回键收起键盘但输入框
+                // 仍持有焦点」也算成隐藏，此时键盘已不在，而这行是 Column 最后一段、
+                // 负责顶开底部 inset —— 一隐藏，那 90px 就空出来，底栏内容被手势导航
+                // 条压住（真机实测）。
+                //
+                // 键盘状态来自 `_keyboardUp`（didChangeMetrics + View.of），不能用
+                // MediaQuery.viewInsetsOf：本页开了 resizeToAvoidBottomInset，Scaffold
+                // 会把 body 这层 MediaQuery 的 bottom inset 摘掉（scaffold.dart 的
+                // `removeBottomInset: _resizeToAvoidBottomInset`），body 里读到的
+                // viewInsets.bottom 恒为 0 —— 之前那条 `> 0` 判定永远不成立，这行
+                // 于是从来没被隐藏过。只在 notifier 变化时重建这一棵子树，页面不会
+                // 跟着 IME 动画每帧重建。
+                if (_isMobile)
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _keyboardUp,
+                    builder: (context, keyboardUp, __) {
+                      if (_aiInputFocused && keyboardUp) {
+                        return const SizedBox.shrink();
+                      }
+                      return _buildQuickKeysBar(activeTab);
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2732,11 +2777,15 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
           valueListenable: panelDrag,
           builder: (context, draggedWidth, __) {
             // 80 列保护：横向分栏时终端一侧不得被面板挤到 80 列以下。
-            // 像素宽度 → 本次容器的比例。默认 320（设计稿固定列宽），
-            // 拖过分隔条就用手动值；240px 下限同样换算成比例交给同一条 clamp。
+            // 像素宽度 → 本次容器的比例。横向默认 436（设计稿 v4 `.ai{width:436px}`
+            // 的固定列宽），拖过分隔条就用手动值；240px 下限同样换算成比例交给
+            // 同一条 clamp。底部堆叠（窄窗口/手机竖屏）沿用旧高度 320px：
+            // 436 是「列宽」不是「行高」，直接当高度会在 360×640 竖屏 overflow。
             final wantWidth = draggedWidth ??
                 _aiPanelWidthFor(tab?.id) ??
-                _kAiPanelDefaultWidth;
+                (isRight
+                    ? _kAiPanelDefaultWidth
+                    : _kAiPanelBottomDefaultHeight);
             final ratio = panelExtent > 0
                 ? (wantWidth / panelExtent).clamp(0.0, 1.0)
                 : 0.25;
@@ -2857,14 +2906,18 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
   /// 终端与面板（AI / SFTP）之间的分隔线。
   ///
   /// 设计稿只有一条 1px 发丝线（tc.border）。「能拖的热区」与「看得见的线」
-  /// 必须分开：热区留 5px（太窄拖不住），可见部分收成居中 1px。以前 SFTP
+  /// 必须分开：热区留 5px（太窄拖不住），可见部分收成 1px。以前 SFTP
   /// 把整条 4px 都填成 60% 灰，在两块深色面板之间像一道亮缝 —— 现在 AI 与
   /// SFTP 共用这一份，视觉真正同源，不会再一边细线一边灰条。
+  ///
+  /// 线贴在面板一侧（竖线靠右、横线靠下），不再居中：居中时热区里线到面板
+  /// 之间还剩 2dp 死边，底坞左内边距 14 会看成 16，比右侧 14 宽出一截。
   Widget _panelDivider({required bool vertical, required ThemeColors tc}) {
     return SizedBox(
       width: vertical ? 5 : double.infinity,
       height: vertical ? double.infinity : 5,
-      child: Center(
+      child: Align(
+        alignment: vertical ? Alignment.centerRight : Alignment.bottomCenter,
         child: Container(
           width: vertical ? 1 : double.infinity,
           height: vertical ? double.infinity : 1,
@@ -2928,10 +2981,17 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     // 否则标签与右侧动作组会画在状态栏底下（真机实测 padding.top=32.7dp）。
     final topInset = MediaQuery.paddingOf(context).top;
     return Container(
-      // 设计稿 .topbar：42px 高、左右 8px 内边距，控件统一 32px 见方。
-      // 比原来的 48px 更贴终端类应用的密度，也让 32px 的标签/按钮上下各留 5px。
+      // v4 .tbar：42px 高 canvas 底 + 下边线 line；标签满高铺到顶栏上下沿，
+      // 选中态底部的 2px run 指示条因此贴在下边线上（§5 WP1）。
       height: _kTopBarHeight + topInset,
-      padding: EdgeInsets.fromLTRB(8, topInset, 8, 0),
+      // 右侧动作组收 4：最后一个 ⋯ 图标 16px 居中在 32 命中区里，可见墨迹的
+      // 右缘约 4 + 8 + 2.5 = 14.5dp，恰好与左侧首个标签内容（2 + 12 = 14dp）
+      // 落在同一内容列，两侧留白对称。动作组内 32 命中区不能缩，所以不能把
+      // padding 设成 14（那会把可见右缘推到 24dp 外）。
+      // 手机端命中区放大到 40（kTopActMobileExtent）后，同样的 4 会把 ⋯ 可见
+      // 右缘推到 4 + 12 + 2.5 = 18.5dp（真机实测 18.2dp，左列 14.9dp）；命中区
+      // 不能缩、只能把整组贴到屏边：0 + 12 + 2.5 = 14.5dp，与桌面同列。
+      padding: EdgeInsets.fromLTRB(0, topInset, _isMobile ? 0 : 4, 0),
       decoration: BoxDecoration(
         color: tc.bg,
         border: Border(bottom: BorderSide(color: tc.border, width: 1)),
@@ -2939,8 +2999,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 左侧不再放 LOGO + 应用名：终端窗口标题栏已经写着应用名，
-          // 这里再占一块只会挤走标签区。需要回主页用左侧标签或快捷键。
+          // 左上角不放 LOGO + 应用名（用户明确要求去掉：与标签并排纯属多余，
+          // 窗口标题栏已写着应用名）。标签区直接从顶栏左端开始。
+          //
           // 标签区 + 末尾 "+"，整段 Expanded 吃掉左侧全部剩余宽度。
           //
           // 之前是 Flexible(ListView) 与 Spacer 两个弹性兄弟：RenderFlex 把
@@ -2951,8 +3012,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
           Expanded(
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              // 42 高顶栏里给 32px 的标签/加号留 5px 上下留白（设计稿同值）
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              // v4 .tbar：无品牌区后首个标签的内容（圆点/标题）要与下方终端文字、
+              // AI 面板、输入区落在同一条 14dp 内容列上。标签自身还有 margin 2 +
+              // 内边距 12，所以列表左内边距只补 0（2+12=14）。
+              padding: EdgeInsets.zero,
               itemCount: terminalState.tabs.length + 1,
               itemBuilder: (context, index) {
                 if (index == terminalState.tabs.length) {
@@ -2993,6 +3056,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
   }
 
   /// 命令面板按钮（Ctrl+K 的可视化入口）
+  ///
+  /// v4 `.tbtn`：无边框透明底 + `·i` 15px 图标 + 裸键位文字（`.kbd` 无框、
+  /// 9.5px、字距 .04em）。原先是带 1px 描边的盒子 + 深色键帽，顶栏上多出
+  /// 一块「按钮」的重量，和方案页里轻量的一枚检索动作不一样。
   Widget _buildCommandPaletteButton() {
     final tc = ThemeColors.of(context);
     return Tooltip(
@@ -3000,40 +3067,24 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       waitDuration: const Duration(milliseconds: 500),
       child: _clickable(
         onTap: _showCommandPalette,
+        borderRadius: BorderRadius.circular(rXSmall),
         child: Container(
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 9),
-          // 设计稿 .pal-btn：透底 + 12% 描边（不填 surface，顶栏上更轻），
-          // 键帽单独成盒：muted 字、surface 底、下沿加粗。
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(rSmall),
-            border: Border.all(color: tc.border),
-          ),
+          height: 26,
+          constraints: const BoxConstraints(minWidth: 26),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.search_rounded, size: 13, color: tc.textSub),
+              Icon(Icons.search_rounded, size: 15, color: tc.textSub),
               if (MediaQuery.sizeOf(context).width > 720) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(5, 1, 5, 0),
-                  decoration: BoxDecoration(
-                    color: tc.surface,
-                    borderRadius: BorderRadius.circular(rXSmall),
-                    border: Border(
-                      top: BorderSide(color: tc.border),
-                      left: BorderSide(color: tc.border),
-                      right: BorderSide(color: tc.border),
-                      bottom: BorderSide(color: tc.border, width: 2),
-                    ),
-                  ),
-                  child: Text('Ctrl K',
-                      style: TextStyle(
-                          fontSize: fMicro,
-                          color: tc.textMuted,
-                          fontFamily: 'JetBrainsMono',
-                          fontFamilyFallback: kMonoFontFallback)),
-                ),
+                const SizedBox(width: 5),
+                Text('Ctrl K',
+                    style: TextStyle(
+                        fontSize: 9.5,
+                        letterSpacing: 9.5 * 0.04,
+                        color: tc.textMuted,
+                        fontFamily: kMonoFontFamily,
+                        fontFamilyFallback: kMonoFontFallback)),
               ],
             ],
           ),
@@ -3067,19 +3118,20 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // v4 `.tbar-acts{gap:2px}`：动作之间只留 2px，不再各隔 4px。
         if (!compact) ...[
           _buildAppearanceButton(),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
         ],
         _buildAIPanelToggleButton(),
         if (!compact) ...[
-          const SizedBox(width: 4),
-          // SFTP 常驻开关（设计稿右侧动作组：菜单 / AI / SFTP / 监控）
+          const SizedBox(width: 2),
+          // SFTP 常驻开关
           _buildSftpToggleButton(),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           _buildMonitorToggleButton(),
         ],
-        const SizedBox(width: 4),
+        const SizedBox(width: 2),
         _buildGridMenuButton(),
       ],
     );
@@ -3093,13 +3145,17 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       // 按钮贴着右边缘，菜单要往左展开，否则会顶出窗口
       style: MenuStyle(
         alignment: AlignmentDirectional.bottomEnd,
+        // v4 浮层材质（与 Popover / 右键菜单同一套）：s3 底 rFloat
+        // line-strong + shadowFloat，elevation 由阴影承担，去掉 Material 12。
         backgroundColor: WidgetStatePropertyAll(tc.cardElevated),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        elevation: const WidgetStatePropertyAll(12),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(rMedium),
-            side: BorderSide(color: tc.border),
+            borderRadius: BorderRadius.circular(rFloat),
+            side: BorderSide(color: tc.borderStrong),
           ),
         ),
       ),
@@ -3136,8 +3192,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       isScrollControlled: true,
       // 撑满屏时也避开状态栏 / 刘海（仅 top/left/right，底部由内部 SafeArea 管）
       useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      // v4 浮层方角 rFloat（原 14 是胶囊化遗留）；底 sheet 只收上沿圆角。
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(rFloat)),
+        side: BorderSide(color: tc.borderStrong),
       ),
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
@@ -3209,8 +3268,15 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     return PopupMenuButton<String>(
       tooltip: UiText.t('菜单', 'Menu'),
       color: tc.cardElevated,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(rFloat)),
+      // v4 浮层材质：s3 底 + rFloat + line-strong（与主题 popupMenuTheme 同源），
+      // Material 自绘浮影关闭，浮影只走 tc.shadowFloat 那一套。
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rFloat),
+        side: BorderSide(color: tc.borderStrong),
+      ),
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
       offset: const Offset(0, 36),
       position: PopupMenuPosition.under,
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 320),
@@ -3219,7 +3285,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      icon: Icon(Icons.more_horiz, color: tc.textSub, size: 20),
+      icon: Icon(Icons.more_horiz, color: tc.textSub, size: 16),
       onSelected: (value) async {
         if (value.startsWith('drawer:')) {
           // drawer:<section>[:<group>] —— 带组名时直接摊开对应设置组。
@@ -3275,9 +3341,37 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
             final tab = ref.read(tp.terminalProvider).activeTab;
             if (tab != null) _toggleMonitorVisible(tab);
             break;
+          // AI 会话组：桌面输入坞上方快捷工具栏与手机工具胶囊里的 6 个动作，
+          // 在 ⋯ 菜单 / 命令面板（Ctrl K）里仍保留一份次级入口。
+          case 'act:agentlog':
+            _showAgentLogDialog(context);
+            break;
+          case 'act:sessionhistory':
+            _showSessionHistoryPanel(context);
+            break;
+          case 'act:newsession':
+            await _startNewSession();
+            break;
+          case 'act:websearch':
+            final notifier = ref.read(agentProvider.notifier);
+            notifier.toggleWebSearch();
+            _showGoalHint(ref.read(agentProvider).isWebSearchEnabled
+                ? l10n.ut_5f55be5f65
+                : l10n.ut_921c3a3d3c);
+            break;
+          case 'act:runbooks':
+            _showRunbookTemplates(tc);
+            break;
+          case 'act:orchestrator':
+            ref.read(agentProvider.notifier).toggleOrchestratorMode();
+            break;
         }
       },
-      itemBuilder: (context) => [
+      itemBuilder: (context) {
+        final agent = ref.read(agentProvider);
+        final aiOn = UiText.t('已开启', 'On');
+        final aiOff = UiText.t('未开启', 'Off');
+        return [
         // 前往组只留「菜单是唯一入口」或「带状态读数」的项。
         // 快捷命令 / 运维工作流不在这里：抽屉顶部标签一键可达，工作流底部面板
         // 也有自己的「管理」按钮指向同一个分区 —— 同一目的地三条路径，用户
@@ -3329,6 +3423,32 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
               _monitorVisibleFor(activeTab)
                   ? l10n.ut_c56382e3ee
                   : l10n.ut_55b60aaf25),
+
+        // AI 会话组：桌面快捷工具栏（已恢复）与手机工具胶囊之外，⋯ 菜单
+        // 再给一份稳定入口。联网搜索 / 多机编排是开关，尾注显示开/关。
+        const PopupMenuDivider(height: 8),
+        _menuGroupLabel(tc, UiText.t('AI 会话', 'AI session')),
+        _gridMenuItem('act:agentlog', Icons.terminal_outlined,
+            l10n.terminalAgentLog),
+        _gridMenuItem('act:sessionhistory', Icons.history_outlined,
+            l10n.terminalSessionHistory),
+        _gridMenuItem('act:newsession', Icons.add_comment_outlined,
+            l10n.sessionNew),
+        _gridMenuItem(
+            'act:websearch',
+            Icons.travel_explore_rounded,
+            UiText.t('联网搜索', 'Web search'),
+            trailing: agent.isWebSearchEnabled ? aiOn : aiOff),
+        _gridMenuItem('act:runbooks', Icons.bolt_outlined,
+            l10n.terminalRunbookTemplates),
+        _gridMenuItem(
+            'act:orchestrator',
+            Icons.hub_outlined,
+            agent.isOrchestratorMode
+                ? l10n.orchExitMode
+                : l10n.orchEnterMode,
+            trailing: agent.isOrchestratorMode ? aiOn : aiOff),
+
         if (snippets.isNotEmpty) ...[
           const PopupMenuDivider(height: 8),
           _menuGroupLabel(tc, l10n.quickCommands),
@@ -3353,7 +3473,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
           _gridMenuItem('act:cycle', Icons.view_sidebar_outlined,
               UiText.t('切换 AI 面板位置', 'Move AI panel'),
               trailing: UiText.t('右 / 底', 'right / bottom')),
-      ],
+        ];
+      },
     );
   }
 
@@ -3433,6 +3554,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       tab: tab,
       isActive: isActive,
       tc: tc,
+      // v4 §5：运行中标签的连接点用 run 旋转环（后台 tab 的 Agent 也在跑，
+      // isRunningFor 以 tab 自己的 scope 为准，不看活跃 tab）。
+      running: ref.read(agentProvider.notifier).isRunningFor(tab.id),
       onTap: () {
         ref.read(tp.terminalProvider.notifier).setActiveTab(tab.id);
         _switchToTab(tab);
@@ -3523,28 +3647,21 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     }
   }
 
-  /// "+" 新标签按钮
+  /// "+" 新标签按钮（v4 `.tab.add`：34 宽、满高 42、纯 "+" 无描边）。
   Widget _buildAddTabButton() {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
+    // 移动端仍保持 ≥40dp 触控目标（R6 硬规则），桌面按设计稿 34 宽。
+    final width = _isMobile ? kTopActMobileExtent : kAddTabWidth;
     return Tooltip(
       message: l10n.terminalNewConnection,
       child: _clickable(
         onTap: _showAddHostDialog,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: CustomPaint(
-            // 设计稿 .tab-add：透底 + 虚线描边。虚线在视觉上天然读作
-            // 「这里还缺一块」，比实线底更贴合“新建”语义。
-            foregroundPainter:
-                _DashedRoundedRectPainter(color: tc.border, radius: rSmall),
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Center(
-                child: Icon(Icons.add, size: 14, color: tc.textSub),
-              ),
-            ),
+        child: SizedBox(
+          width: width,
+          height: _kTopBarHeight,
+          child: Center(
+            child: Icon(Icons.add, size: 14, color: tc.textMuted),
           ),
         ),
       ),
@@ -3733,7 +3850,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
               style: TextStyle(
                   color: tc.textMuted,
                   fontSize: fMicro,
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback),
             ),
           ],
@@ -3945,12 +4062,12 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     final color = retrying ? tc.warn : tc.error;
     return _clickable(
       onTap: retrying ? null : _reconnect,
-      borderRadius: BorderRadius.circular(rFull),
+      borderRadius: BorderRadius.circular(rXSmall),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(rFull),
+          borderRadius: BorderRadius.circular(rXSmall),
           border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Row(
@@ -4046,19 +4163,20 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     final tc = ThemeColors.of(context);
 
     return Container(
-      // 设计稿 .ai-panel 只有 border-left（右侧态）/ 分割条（底部态）。
-      // 面板自己再画一条上边线会和顶栏的下边线叠成双线，这里只保留底色。
-      color: tc.cardElevated,
+      // v4 `.ai{background:var(--canvas)}`：面板与窗口底同色（canvas），不再
+      // 用浮层档 s3（#171D1C）。之前整列是比终端底亮两档的灰块，右栏像一张
+      // 浮在窗口上的大卡片，和方案页「canvas 底 + 细发丝线分区」完全相反。
+      // 面板自己不再画上边线：顶栏下边线已经在上面了，再画一条会叠成双线。
+      color: tc.bg,
       child: Column(
         children: [
           // 会话压缩中横幅
           if (agentState.isCompacting) _buildCompactingBanner(tc),
-          // 面板头（设计稿 .ai-head）：星形 + 标题 + 模型胶囊。
-          // 位置切换钮仍留在分隔条上，这里只做身份标识。
+          // 面板头（v4 `.ai-head`）：星标 + 「AI 会话」+ 状态徽标 + 模型 chip。
           //
-          // 移动端整行不渲染：模型胶囊要 >560dp 宽才显示（输入框下方已有模型
-          // 胶囊），切换方位/收起按钮也只给桌面端，手机上这 38dp 纯粹是装饰。
-          if (!_isMobile) _buildAiPanelHead(),
+          // 移动端整行不渲染：模型 chip 只在 >560dp 宽才显示（输入框下方已有
+          // 模型 chip），切换方位/收起也只给桌面端，手机上这 46dp 纯装饰。
+          if (!_isMobile) _buildAiPanelHead(agentState),
           // 等待确认的常驻条（§8.2/E-1）
           //
           // WP5：手机竖屏下批准条已经钉在底栏（同一命令 + 取消/确认），再加上
@@ -4072,37 +4190,44 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
           // 目标横幅已下移到输入框之上（见 _buildBottomBar），与参考图顺序一致：
           // 清单 → 目标 → 输入 → 底边指标。这里不再渲染，避免同屏两条目标行。
           // 消息列表 + 回到底部按钮
+          //
+          // v4 `.ai-body`：整块消息区铺 24px 细网格底（`--grid` 3% 白），
+          // 网格在内容之下、透过透明底的卡片与空态可见 —— 与面板头/输入坞
+          // 的纯色面形成层次。之前网格只铺在回答卡片里（WP2），卡内卡外
+          // 网格原点不同、相邻卡片还会错位；现在统一铺在整块 body 上。
           Expanded(
-            child: Stack(
-              children: [
-                _buildAgentChatList(agentState, tab),
-                // 回到底部按钮
-                if (_tabShowScrollToBottom[tab?.id] ?? false)
-                  Positioned(
-                    right: 8,
-                    bottom: 8,
-                    child: _clickable(
-                      onTap: _scrollChatToBottomManual,
-                      borderRadius: BorderRadius.circular(rFull),
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: tc.cardElevated,
-                          borderRadius: BorderRadius.circular(rFull),
-                          border: Border.all(color: tc.border),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.3),
-                                blurRadius: 6),
-                          ],
+            child: GridBackground(
+              child: Stack(
+                children: [
+                  _buildAgentChatList(agentState, tab),
+                  // 回到底部按钮
+                  if (_tabShowScrollToBottom[tab?.id] ?? false)
+                    Positioned(
+                      right: _kAiPanelHPad,
+                      bottom: 10,
+                      child: _clickable(
+                        onTap: _scrollChatToBottomManual,
+                        borderRadius: BorderRadius.circular(rXSmall),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: tc.cardElevated,
+                            borderRadius: BorderRadius.circular(rXSmall),
+                            border: Border.all(color: tc.border),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  blurRadius: 6),
+                            ],
+                          ),
+                          child: Icon(Icons.keyboard_arrow_down,
+                              size: 18, color: tc.textSub),
                         ),
-                        child: Icon(Icons.keyboard_arrow_down,
-                            size: 18, color: tc.textSub),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           // 错误
@@ -4125,8 +4250,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     final command = (agentState.pendingConfirmCommand ?? '').trim();
     final summary = command.length > 120 ? '${command.substring(0, 120)}…' : command;
     return Container(
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      margin: const EdgeInsets.fromLTRB(_kAiPanelHPad, 10, _kAiPanelHPad, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: tc.warn.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(rSmall),
@@ -4183,7 +4308,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
                 fontSize: fMicro,
                 color: tc.textBody,
@@ -4203,82 +4328,180 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     );
   }
 
-  /// 面板头（设计稿 .ai-head）：狐狸头像 + 「AI 助手」+ 当前模型胶囊。
-  Widget _buildAiPanelHead() {
+  /// 面板头（v4 `.ai-head`）：
+  /// `[绿星标 22] [AI 会话] [状态徽标?] ……… [模型 chip] [切换方位] [收起]`
+  ///
+  /// 高度 46、padding 左 14 右 8、下沿 1px `line`（不是发丝线）。
+  /// 原先是狐狸头像 + 「AI 助手」+ 全圆角胶囊模型框，和方案页的工业仪表
+  /// 头部不是同一套语言；现在换成方角星标 + 粗标题 + 等宽模型 chip + 状态徽标。
+  Widget _buildAiPanelHead(AgentState agentState) {
     final tc = ThemeColors.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final modelName = _currentModelConfig?.name;
+    final modelConfig = _currentModelConfig;
+    // v4 `.ai-head` 的 `.chip.mono`：显示模型展示名（与选择器一致），
+    // 查不到配置项时回退保存的原始名。
+    final modelName = modelConfig == null
+        ? null
+        : AIModelSelectionService.findChoice(
+                    ref.read(aiEndpointsProvider), modelConfig.id)
+                ?.displayName ??
+            modelConfig.name;
+    final statusBadge = _aiHeadStatusBadge(agentState);
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      height: 46,
+      padding: const EdgeInsets.only(left: _kAiPanelHPad, right: 8),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: tc.hairline)),
+        border: Border(bottom: BorderSide(color: tc.border)),
       ),
       child: Row(
-        // 用 spaceBetween 而不是 Spacer()：Spacer 是 flex 1 的占位，会和下面
-        // 那个 Flexible 平分剩余空间，宽面板里按钮就只能停在四分之三处。
+        // spaceBetween 而不是 Spacer()：Spacer 是 flex 1，会和 Flexible 平分
+        // 剩余空间，宽面板里按钮就停在四分之三处。
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // 标题 + 模型胶囊整组包一层 Flexible：宽面板里它按自然宽度排布，
-          // 按钮照旧贴右边缘；面板拖窄时整组被压缩，组内标题再走省略号。原来
-          // 这一行没有任何可收缩的一层，长模型名会把「切换方位 / 收起」两个按钮
-          // 直接挤出可视区 —— RenderFlex overflow，收起按钮点不到。
-          // 三种写法已用 test/ai_panel_head_overflow_test.dart 实测比较过。
+          // 左组（星标 + 标题 + 状态徽标）与右组（模型 chip + 控件）各包一层
+          // Flexible：面板拖窄时整组被压缩，组内标题/chip 走省略号，不会把
+          // 「切换方位 / 收起」挤出可视区（见 test/ai_panel_head_overflow_test）。
           Flexible(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 面板头是身份标识，不承担"运行中"语义：常驻眨眼等于每 3.2s
-                // 让整窗重绘 320ms（Impeller 不做局部重绘）。空会话引导块
-                // 的那只仍保留眨眼，它只在没有内容时出现。
-                const AiFoxAvatar(size: 16, showScarf: false, animate: false),
-                const SizedBox(width: 7),
+                // v4 `.ai-mark`：22×22、方角 2、accent wash 底 + accent line 边 +
+                // accent 色星形。它是静态的（不眨眼），不产生常驻重绘。
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: tc.accentBg,
+                    borderRadius: BorderRadius.circular(rXSmall),
+                    border: Border.all(color: tc.okLine),
+                  ),
+                  child: SparkGlyph(size: 13, color: tc.accent),
+                ),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    l10n.commonAIAssistant,
+                    // v4 标题：13px w700、字距 -.01em、t1 色。
+                    UiText.t('AI 会话', 'AI session'),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     style: TextStyle(
-                        fontSize: fSmall,
+                        fontSize: 13,
+                        letterSpacing: 13 * kTrackingTitle,
                         color: tc.textMain,
-                        fontWeight: FontWeight.w500),
+                        fontWeight: FontWeight.w700),
                   ),
                 ),
-                if (modelName != null &&
-                    MediaQuery.sizeOf(context).width > 560) ...[
+                if (statusBadge != null) ...[
                   const SizedBox(width: 8),
-                  Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 1),
-                      constraints: const BoxConstraints(maxWidth: 180),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(rFull),
-                        border: Border.all(color: tc.border),
-                      ),
-                      child: Text(
-                        modelName,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                        style: TextStyle(fontSize: fMicro, color: tc.textSub),
-                      ),
-                    ),
-                  ),
+                  statusBadge,
                 ],
               ],
             ),
           ),
-          _buildAiHeadControls(ref.read(tp.terminalProvider).activeTab?.id),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (modelName != null &&
+                  MediaQuery.sizeOf(context).width > 560)
+                Flexible(
+                  child: Container(
+                    // v4 `.chip.mono`：高 22、方角 2、等宽 10.5、line 边、t3 色。
+                    // 220 宽够放「deepseek-v4.1-flash-1214_gyrx」这类 28 字符
+                    // 长模型名（默认 436 面板内完整显示）；面板拖窄时外层
+                    // Flexible 仍会把它压缩并走省略号。
+                    height: 22,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(rXSmall),
+                      border: Border.all(color: tc.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            modelName,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              letterSpacing: 10.5 * 0.02,
+                              color: tc.textSub,
+                              fontFamily: kMonoFontFamily,
+                              fontFamilyFallback: kMonoFontFallback,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              _buildAiHeadControls(ref.read(tp.terminalProvider).activeTab?.id),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  /// AI 面板头右侧的微型控件：切换方位（右 ↔ 下）+ 收起。
+  /// 面板头的状态徽标：只在有任务态时出现（与设计稿一致 —— 空闲不出徽标，
+  /// 运行中 `run 执行中`、等待确认 `warn 等待确认`、完成 `ok 已完成`）。
+  /// 文案全部走现有本地化键，不写死中英文；运行中/思考中映射到 run 色，
+  /// 失败/取消/暂停按语义落到 error/waiting/untested。
+  Widget? _aiHeadStatusBadge(AgentState agentState) {
+    final l10n = AppLocalizations.of(context)!;
+    switch (agentState.status) {
+      case AgentStatus.idle:
+        return null;
+      case AgentStatus.thinking:
+        return StatusBadge(
+          state: InstrumentState.running,
+          label: l10n.agentUiThinking,
+          dense: true,
+        );
+      case AgentStatus.executing:
+        return StatusBadge(
+          state: InstrumentState.running,
+          label: l10n.agentUiExecuting,
+          dense: true,
+        );
+      case AgentStatus.waitingConfirm:
+        return StatusBadge(
+          state: InstrumentState.waiting,
+          label: l10n.agentUiWaitingConfirm,
+          dense: true,
+        );
+      case AgentStatus.completed:
+        return StatusBadge(
+          state: InstrumentState.done,
+          label: l10n.agentUiCompleted,
+          dense: true,
+        );
+      case AgentStatus.failed:
+        return StatusBadge(
+          state: InstrumentState.blocked,
+          label: l10n.agentUiFailed,
+          dense: true,
+        );
+      case AgentStatus.cancelled:
+        return StatusBadge(
+          state: InstrumentState.untested,
+          label: l10n.agentUiCancelled,
+          dense: true,
+        );
+      case AgentStatus.paused:
+        return StatusBadge(
+          state: InstrumentState.waiting,
+          label: l10n.agentUiPaused,
+          dense: true,
+        );
+    }
+  }
+
+  /// AI 面板头右侧的微型控件：会话历史 + 切换方位（右 ↔ 下）+ 收起。
   ///
-  /// 设计稿的面板头只有「星 + 标题 + 模型胶囊」，没有一条常驻竖条放这些
-  /// 操作；把两个入口收进头部后，终端与面板之间就只剩 1px 发丝线。
-  ///
-  /// 只在桌面端调用：移动端连面板头一起渲染掉了（见 `_buildAIPanel`）。
+  /// v4 `.ai-head` 的 `.iconbtn`：28×28 方角 2、t3 图标。只在桌面端调用
+  /// （移动端整行不渲染）。
   Widget _buildAiHeadControls(String? tabId) {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
@@ -4294,14 +4517,15 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         waitDuration: const Duration(milliseconds: 500),
         child: _clickable(
           onTap: onTap,
+          borderRadius: BorderRadius.circular(rXSmall),
           child: Container(
-            width: 24,
-            height: 24,
+            width: 28,
+            height: 28,
             margin: const EdgeInsets.only(left: 2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(rXSmall),
             ),
-            child: Icon(ic, size: 14, color: tc.textSub),
+            child: Icon(ic, size: 15, color: tc.textSub),
           ),
         ),
       );
@@ -4310,6 +4534,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // v4 `.ai-head` 的 `.iconbtn(s-history)`：会话历史紧挨模型 chip。
+        act(Icons.history_rounded, l10n.terminalSessionHistory,
+            () => _showSessionHistoryPanel(context)),
         act(icon, UiText.t('切换面板位置（右 / 下）', 'Move panel (right / bottom)'),
             _cycleAiPanelPosition),
         act(Icons.close_rounded, l10n.terminalCollapseAIPanel,
@@ -4322,7 +4549,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
   Widget _buildCompactingBanner(ThemeColors tc) {
     final l10n = AppLocalizations.of(context)!;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+          horizontal: _kAiPanelHPad, vertical: 8),
       decoration: BoxDecoration(
         color: tc.brandBg,
         border: Border(
@@ -4515,7 +4743,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         addRepaintBoundaries: false,
         // 两侧留白与下方底栏对齐：内容贴着面板边缘时，11px 小字 + 细边框
         // 会显得拥挤，留出一档呼吸空间也让卡片左边缘和输入框左边缘齐平。
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        // v4 `.ai-body{padding:12px 14px 0}`：水平 14，与 `.dock` 的左右 14 同列。
+        padding: const EdgeInsets.fromLTRB(_kAiPanelHPad, 10, _kAiPanelHPad, 10),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];
@@ -4933,7 +5162,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                 child: SelectableText(
                   isLocalRestore ? change.command : rollbackCommand,
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     fontSize: fMono,
                     color: tc.warn,
@@ -5122,7 +5351,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                           style: TextStyle(
                             color: e.isRestorable ? tc.textBody : tc.warn,
                             fontSize: fMicro,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
                           ),
                         ),
@@ -5258,7 +5487,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                                 style: TextStyle(
                                   color: tc.textBody,
                                   fontSize: fMicro,
-                                  fontFamily: 'JetBrainsMono',
+                                  fontFamily: kMonoFontFamily,
                                   fontFamilyFallback: kMonoFontFallback,
                                 ),
                               ),
@@ -6487,8 +6716,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       final currentLabel = labels[_currentModelConfig?.id] ??
           _currentModelConfig?.name ??
           UiText.t('未选择', 'none');
-      final tier = _currentModelConfig?.reasoningLabel;
-      _showGoalHint('当前：$currentLabel${tier == null ? '' : ' $tier'}\n'
+      final tier = _localizedReasoningLabel(
+          _currentModelConfig?.reasoningLabel, AppLocalizations.of(context)!);
+      _showGoalHint('当前：$currentLabel${tier == null ? '' : ' · $tier'}\n'
           '可选：${labels.values.join('、')}\n用法：/model <名称>');
       return true;
     }
@@ -6631,7 +6861,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
                 fontSize: fMono,
                 color: tc.textSub,
@@ -6699,7 +6929,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                           c.command,
                           style: TextStyle(
                             color: tc.brand,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
                             fontSize: fSmall,
                           ),
@@ -6965,7 +7195,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
                   fontSize: fMicro,
                   color: tc.warn,
@@ -7045,7 +7275,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
   //   PlanPanel 贴底        | 可折叠           | 默认折叠为一行头部（含当前步）  | 按步数自动展开
   //   AgentGoalBanner       | 常驻·单行        | 与贴底清单同时在场时压成单行    | 两行
   //   模式胶囊（手机编排态）| 常驻（≤32）      | 不变                            | —
-  //   AIPromptInput         | 常驻             | dense：一行起步，随输入长高     | 两行起步
+  //   AIPromptInput         | 常驻             | 单行起步，随输入长高            | 同左
   //   AgentMetricsBar       | 常驻·单行        | 见 WP3                          | 不变
   //
   // 规则见 ai_bottom_stack.dart 文件头（R-A 高层至多 2 个 / R-B 折叠一行化 /
@@ -7098,15 +7328,18 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       hasTask: agentState.currentTask != null,
     );
     return Container(
-      // 设计稿 .ai-footer：上下 8/10、左右 10。左右从 14 收到 12，和消息列表
-      // 的 12 对齐；上边线用发丝线（hairline），面板内部的横向分隔比外框
-      // 12% 更轻，否则底栏像被焊死在面板上。
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      // 输入坞与 AI 面板同用 canvas 底（不再用 s1 卡片底，否则底坞像一块贴在
+      // 面板下的独立卡片），上沿是一条 `line` 实线，不是发丝线。四边内边距
+      // 统一 [_kAiPanelHPad] = [_kDockVPad] = 14：方案页 `.dock` 的
+      // `10px 14px 10px` 上下左右不同档，真机上沿/下沿比左右窄 4dp，看着不齐。
+      padding: const EdgeInsets.all(_kAiPanelHPad),
       // 底部 inset 不在此处补偿：移动端这一栏下方还有快捷按键行，由它统一顶开
       // 手势导航条；键盘弹出时快捷行隐藏，但那时 IME 已经盖住导航条区域。
+      // 注意：保持 BoxDecoration + Border(top)（test/bottom_stack_budget_test
+      // 的 `_bottomBarFinder` 靠这个形状定位底栏），不要改成渐变或嵌套边框。
       decoration: BoxDecoration(
-        color: tc.card,
-        border: Border(top: BorderSide(color: tc.hairline)),
+        color: tc.bg,
+        border: Border(top: BorderSide(color: tc.border)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -7212,19 +7445,19 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                   .read(agentProvider.notifier)
                   .editGoal(agentState.goal!.hostId, text),
             ),
-          // 工具栏
+          // 输入框上方快捷工具栏（桌面端）：模式胶囊 + 6 个 30px 图标按钮
+          // （日志 / 历史 / 新建会话 / 联网搜索 / 运维模板 / 多机编排），右侧运行状态。
           //
           // 左侧是模式胶囊 + 6 个 30px 图标按钮（固定约 360px），右侧是运行状态。
           // AI 面板拖到 370px 以下时 Spacer 被挤成负值，整行 RenderFlex overflow，
           // 最右边的按钮直接出了可视区、点不到。改成「左侧整组可横向滚动 +
-          // spaceBetween」：宽度够时和原来一模一样（贴左排布、状态贴右），不够时
-          // 按钮能滚出来，而不是消失。
+          // spaceBetween」：宽度够时贴左排布、状态贴右，不够时按钮能滚出来，
+          // 而不是消失。
           //
           // 移动端整行不渲染，6 个动作折进输入框底部的工具菜单
-          // （[_AgentToolMenu]）。这一行在手机上没有信息量：
-          // 模式胶囊不编排时只是一个「Agent」字样；右侧的「思考中/执行中」
-          // 与常驻运行条 LiveOperationBar 的阶段重复（operation_sheet.dart
-          // _phaseLabelForStatus 走的就是同一组 thinking/executing 文案）。
+          // （[_AgentToolMenu]）。这一行在手机上没有信息量：模式胶囊不编排时
+          // 只是一个「Agent」字样；右侧的「思考中/执行中」与常驻运行条
+          // LiveOperationBar 的阶段重复。
           if (!_isMobile)
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -7249,7 +7482,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                               ? () => _showOrchestratorHosts(tc)
                               : null,
                         ),
-                        const SizedBox(width: 6),
+                        // 与图标之间的统一间隙 4（此前是 6，模式胶囊到首个
+                        // 图标比图标彼此之间多 2dp，整行看上去一浓一淡）。
+                        const SizedBox(width: 4),
                         // 日志按钮
                         _buildToolbarIconButton(
                           icon: Icons.terminal_outlined,
@@ -7297,7 +7532,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                           tc: tc,
                         ),
                         const SizedBox(width: 4),
-                        // 多机编排开关：原来挤在输入框里和发送按钮并排，挪到这一排工具按钮之后
+                        // 多机编排开关
                         _buildToolbarIconButton(
                           icon: Icons.hub_outlined,
                           tooltip: agentState.isOrchestratorMode
@@ -7348,28 +7583,29 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                   ),
               ],
             ),
-          // 编排态的模式胶囊：手机上工具栏整行撤了，但这里带的是活信息
+          // 编排态的模式胶囊：手机工具栏整行撤了，但这里带的是活信息
           // （已连接主机数 + 雷达动画），点进去还要选机器，所以单独留下。
           if (_isMobile && agentState.isOrchestratorMode)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _ModeCapsule(
-                isOrchestratorMode: true,
-                connectedCount: ref
-                    .read(tp.terminalProvider)
-                    .tabs
-                    .where((t) => t.isConnected && !t.isLocal)
-                    .length,
-                totalHosts: HostsDao.cached.length,
-                onTap: () => _showOrchestratorHosts(tc),
-              ),
+            _ModeCapsule(
+              isOrchestratorMode: true,
+              connectedCount: ref
+                  .read(tp.terminalProvider)
+                  .tabs
+                  .where((t) => t.isConnected && !t.isLocal)
+                  .length,
+              totalHosts: HostsDao.cached.length,
+              onTap: () => _showOrchestratorHosts(tc),
             ),
-          const SizedBox(height: 8),
-          // 输入框
+          // 工具栏（或手机编排胶囊）到输入框：与坞顶 / 坞底同档 [_kDockVPad]。
+          // 只有上方真的渲染了这一行才加这段间距：手机非编排态没有工具栏，
+          // 坞顶 padding(14) 本身就是到输入框的距离，无条件再加一段会变成 28dp
+          // （真机实测上 28 / 左右下 14，同一毛病在安卓端复现）。
+          if (!_isMobile || agentState.isOrchestratorMode)
+            const SizedBox(height: _kDockVPad),
+          // 输入框（单行起步，随输入长到 5 行；不再按桌面/手机分两套起始行数）
           AIPromptInput(
             enabled: isConnected,
             isRunning: agentState.isRunning,
-            dense: compactStack,
             hintText: _getInputHint(isConnected, agentState.isRunning,
                 agentState.isOrchestratorMode,
                 connecting: tab?.isConnecting == true),
@@ -7391,7 +7627,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
             onStop: () => ref.read(agentProvider.notifier).cancel(),
             onSend: (text) => _sendToAgent(text, isConnected: isConnected),
             onSteer: (text) => _steerToAgent(text, isConnected: isConnected),
-            // 手机上工具栏撤了，6 个动作挪到权限胶囊右边这一枚图标胶囊里。
+            // 手机上工具栏撤了，6 个动作挪到权限胶囊右边这一枚图标胶囊里；
+            // 桌面端只在右侧放「模型 · 档位」chip。
             footer: _isMobile
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
@@ -7432,7 +7669,13 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     );
   }
 
-  /// 工具栏图标按钮
+  /// 输入框上方快捷工具栏里的 30px 图标按钮。
+  ///
+  /// 对齐 v4 `.iconbtn`：默认**透明底**、t3/t2 单色图标 —— 之前每枚都填
+  /// `tc.surface`（s4，最亮一档控件底），六块亮灰方块排成一条，比输入框和
+  /// 发送按钮还抢眼，整排像贴上去的按钮墙。开启态沿用顶栏 `_TopActButton`
+  /// 的语言：s2（dataCard）底 + line 边 + t1 图标，中性色表达「已开」，不再
+  /// 用 warn 橙（橙色留给「等待决定」：批准条与询问档）。
   Widget _buildToolbarIconButton({
     required IconData icon,
     required String tooltip,
@@ -7442,23 +7685,32 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
   }) {
     return Tooltip(
       message: tooltip,
+      waitDuration: const Duration(milliseconds: 500),
       child: _clickable(
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: animFast,
           width: 30,
           height: 30,
           decoration: BoxDecoration(
-            color: active ? tc.warn.withValues(alpha: 0.10) : tc.surface,
-            borderRadius: BorderRadius.circular(rSmall),
-            border: active ? Border.all(color: tc.warn) : null,
+            color: active ? tc.dataCard : Colors.transparent,
+            borderRadius: BorderRadius.circular(rXSmall),
+            border: Border.all(
+              color: active ? tc.border : Colors.transparent,
+            ),
           ),
-          child: Icon(icon, size: 14, color: active ? tc.warn : tc.textSub),
+          child: Icon(icon,
+              size: 15, color: active ? tc.textMain : tc.textSub),
         ),
       ),
     );
   }
 
-  /// 输入框底部的模型 + 思考档位胶囊。点开是按端点分组的模型选择面板。
+  /// 输入框底部的模型 + 思考档位选择 chip（v4 `.selchip` + `.dot.ok`）。
+  ///
+  /// 方角 2、高 30（与左侧权限 chip、发送按钮同高，行内四边留白才能同档）、canvas 底 + `line` 边，名字前
+  /// 一颗 5px 绿色圆点（v4 `.selchip .dot.ok`）。原先是透明底的全圆角胶囊，
+  /// 在一排方角控件里是唯一的异形，也和方案页「绿点 + 等宽感中性 chip」不同。
   Widget _buildModelCapsule(
       AIModelConfig? currentModel, List<AIEndpoint> endpoints, ThemeColors tc) {
     final l10n = AppLocalizations.of(context)!;
@@ -7470,13 +7722,13 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         child: InkWell(
           // 模型管理就在抽屉设置里，不再跳整页。
           onTap: () => _showNavDrawer(NavDrawer.sectionSettings, group: 'ai'),
-          borderRadius: BorderRadius.circular(rFull),
+          borderRadius: BorderRadius.circular(rXSmall),
           child: Container(
             height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               color: tc.warn.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(rFull),
+              borderRadius: BorderRadius.circular(rXSmall),
               border: Border.all(color: tc.warn.withValues(alpha: 0.4)),
             ),
             child: Row(
@@ -7500,10 +7752,11 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         : AIModelSelectionService.findChoice(endpoints, currentModel.id);
     final labelBase =
         currentChoice?.displayName ?? currentModel?.name ?? l10n.terminalModel;
-    final effort = currentModel?.reasoningLabel;
-    // 模型与思考程度之间用中点分隔（英文名中间那种点 ·），不再用普通空格。
-    final label =
-        effort == null || effort.isEmpty ? labelBase : '$labelBase · $effort';
+    // v4 `.selchip`：模型名后跟本地化的档位短名（`· 高` / `· High`）。
+    // 档位来自 AIModelConfig.reasoningLabel（'High' 等固定英文），这里按
+    // 当前语言映射；自定义档位原样保留。
+    final effortLabel =
+        _localizedReasoningLabel(currentModel?.reasoningLabel, l10n);
 
     String? currentTierLevel;
     if (currentChoice != null) {
@@ -7517,13 +7770,16 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
       controller: _modelMenuController,
       alignmentOffset: const Offset(0, -8),
       style: MenuStyle(
+        // v4 浮层材质：s3 底 + rFloat + line-strong，elevation 归零。
         backgroundColor: WidgetStatePropertyAll(tc.cardElevated),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        elevation: const WidgetStatePropertyAll(10),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(rMedium),
-            side: BorderSide(color: tc.border),
+            borderRadius: BorderRadius.circular(rFloat),
+            side: BorderSide(color: tc.borderStrong),
           ),
         ),
       ),
@@ -7547,7 +7803,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
         return Tooltip(
           message: l10n.terminalModelAndReasoning,
           child: InkWell(
-            borderRadius: BorderRadius.circular(rFull),
+            borderRadius: BorderRadius.circular(rXSmall),
             onTap: () {
               if (_activeAgentBusy) {
                 _showGoalHint(l10n.terminalModelLockedRunning);
@@ -7556,29 +7812,43 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
               controller.isOpen ? controller.close() : controller.open();
             },
             child: Container(
-              // 与左侧权限胶囊同高（设计稿两个 cap-wrap 都是 30）、透明底 + 细描边，
-              // 一排控件的高度基线才统一。
+              // `.selchip`：高 30，与左侧权限 chip、发送按钮、工具栏按钮同高，
+              // 在控件行里上下不再内缩（26 高居中时会比发送按钮矮 2dp，底边
+              // 离输入框内壁比发送按钮多 2dp）。方角 2、canvas 底 + line 边，
+              // 字 11、字距 .01em、t2/t3 色；名字前一颗 5px 绿点。
               height: 30,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(rFull),
+                color: tc.bg,
+                borderRadius: BorderRadius.circular(rXSmall),
                 border: Border.all(color: tc.border),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // AI 面板按设计稿收到 320px 后，输入框里的胶囊只剩 ~130px：
-                  // 模型名必须可压缩，否则 Row 直接溢出（原来靠面板够宽蒙混过去）。
+                  // 模型已配置：绿点表示「可用/在线」（v4 `.dot.ok`）。
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: tc.accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  // AI 面板拖窄后模型名必须可压缩，否则 Row 直接溢出。
+                  // v4 `.selchip` 里档位短名是独立的一段：名字被省略号截掉时
+                  // 档位仍要完整可见（`deepseek… · 高`，而不是 `deepseek… · …`）。
                   Flexible(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 190),
                       child: Text(
-                        label,
+                        labelBase,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: fMicro,
+                          fontSize: 11,
+                          letterSpacing: 11 * 0.01,
                           color: tc.textSub,
                           height: 1.0,
                           fontWeight: FontWeight.w500,
@@ -7586,9 +7856,19 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                       ),
                     ),
                   ),
-                  // 这里原本还有一个 11px 的 unfold_more：320px 面板下它和
-                  // 权限胶囊一起把模型名挤成 "...flash-n..."。胶囊整体可点，
-                  // 箭头不是必须的，省下的 14px 正好让 "…-next High" 完整露出来。
+                  if (effortLabel != null)
+                    Text(
+                      ' · $effortLabel',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 11 * 0.01,
+                        color: tc.textSub,
+                        height: 1.0,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -7689,7 +7969,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                   style: TextStyle(
                     fontSize: fMicro,
                     color: fg,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     fontWeight: isNav || active ? FontWeight.w600 : FontWeight.w500,
                     height: 1.0,
@@ -7971,6 +8251,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
 
   List<CommandPaletteEntry> _buildPaletteEntries() {
     final entries = <CommandPaletteEntry>[];
+    final l10n = AppLocalizations.of(context)!;
     final activeTab = ref.read(tp.terminalProvider).activeTab;
 
     // —— 操作 ——
@@ -8047,6 +8328,23 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     op(UiText.t('新建 AI 会话', 'New AI session'), Icons.add_comment_outlined,
         _startNewSession,
         keywords: const ['session', 'new']);
+    // 快捷工具栏（桌面）与手机工具胶囊之外，命令面板也给出同一组 AI 动作的检索入口。
+    op(UiText.t('Agent 日志', 'Agent logs'), Icons.terminal_outlined,
+        () => _showAgentLogDialog(context),
+        keywords: const ['agent', 'log']);
+    op(UiText.t('联网搜索', 'Web search'), Icons.travel_explore_rounded,
+        () => ref.read(agentProvider.notifier).toggleWebSearch(),
+        keywords: const ['web', 'search']);
+    op(l10n.terminalRunbookTemplates, Icons.bolt_outlined,
+        () => _showRunbookTemplates(ThemeColors.of(context)),
+        keywords: const ['runbook', 'template']);
+    op(
+        ref.read(agentProvider).isOrchestratorMode
+            ? l10n.orchExitMode
+            : l10n.orchEnterMode,
+        Icons.hub_outlined,
+        () => ref.read(agentProvider.notifier).toggleOrchestratorMode(),
+        keywords: const ['orchestrator', 'multi']);
 
     // —— 整页 ——
     // 只有台账留在这里：它是多列的规则编辑，塞进 600 宽的抽屉会被挤成一团。
@@ -8252,7 +8550,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                 child: SelectableText(
                   rb.content,
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     fontSize: fMono,
                     color: tc.terminalGreen,
@@ -8272,7 +8570,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                       labelStyle: TextStyle(
                         color: tc.textSub,
                         fontSize: fSmall,
-                        fontFamily: 'JetBrainsMono',
+                        fontFamily: kMonoFontFamily,
                         fontFamilyFallback: kMonoFontFallback,
                       ),
                       filled: true,
@@ -8440,7 +8738,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
                 style: TextStyle(
                     color: tc.textSub,
                     fontSize: fSmall,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback)),
             const SizedBox(height: 12),
             ...variables.map((v) => Padding(
@@ -8505,6 +8803,25 @@ class _TerminalPageState extends ConsumerState<TerminalPage>
     );
   }
 
+  /// 把 [AIModelConfig.reasoningLabel]（'Off'/'Low'/'Medium'/'High' 或自定义）
+  /// 映射到当前语言；自定义档位原样返回，空值返回 null。
+  static String? _localizedReasoningLabel(String? raw, AppLocalizations l10n) {
+    final label = raw?.trim();
+    if (label == null || label.isEmpty) return null;
+    switch (label) {
+      case 'Off':
+        return l10n.terminalReasoningOff;
+      case 'Low':
+        return UiText.t('低', 'Low');
+      case 'Medium':
+        return UiText.t('中', 'Medium');
+      case 'High':
+        return UiText.t('高', 'High');
+      default:
+        return label;
+    }
+  }
+
   /// 命令历史面板：搜历史、填进命令行或直接执行。
   /// 写入走 `writeToTerminal`（与用户按键同一条编码队列），不是 execute，
   /// 这样填入后仍停在命令行等用户确认，非 UTF-8 主机也不会错位。
@@ -8541,11 +8858,9 @@ class _ContentSegment {
   _ContentSegment(this.content, this.isCodeBlock, {this.language});
 }
 
-/// 移动端输入框底部的工具菜单：桌面端工具栏那一排 6 个动作折进这一枚胶囊。
-///
-/// 样式与 [PermissionModeSelector] 一致（透明底 + 1px 同色描边，向上弹菜单）。
-/// 联网搜索与多机编排是开关，右侧带勾选且点击后菜单保持打开，方便连着看两个
-/// 状态；其余四个是动作，先关菜单再执行，免得对话框压在菜单上面。
+/// 手机端输入框底部的工具胶囊（[_AgentToolMenu]）：桌面端快捷工具栏整行撤掉，
+/// 6 个动作（日志 / 历史 / 新建会话 / 联网搜索 / 运维模板 / 多机编排）折进这枚
+/// 魔棒图标弹出的菜单里。
 class _AgentToolMenu extends StatefulWidget {
   final ThemeColors tc;
   final bool webSearchOn;
@@ -8690,12 +9005,12 @@ class _AgentToolMenuState extends State<_AgentToolMenu> {
         return _clickable(
           onTap: () =>
               controller.isOpen ? controller.close() : controller.open(),
-          borderRadius: BorderRadius.circular(rFull),
+          borderRadius: BorderRadius.circular(rXSmall),
           child: Container(
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(rFull),
+              borderRadius: BorderRadius.circular(rXSmall),
               border: Border.all(color: color.withValues(alpha: 0.75)),
             ),
             child: Row(
@@ -8707,7 +9022,8 @@ class _AgentToolMenuState extends State<_AgentToolMenu> {
                   Container(
                     width: 5,
                     height: 5,
-                    decoration: BoxDecoration(color: tc.warn, shape: BoxShape.circle),
+                    decoration:
+                        BoxDecoration(color: tc.warn, shape: BoxShape.circle),
                   ),
                 ],
               ],
@@ -8779,23 +9095,26 @@ class _ModeCapsuleState extends State<_ModeCapsule>
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
     final isOrch = widget.isOrchestratorMode;
-    // 描边/底色在 build 里按 .mode-capsule 配方走品牌青；图标与文字同色，
-    // 编排态继续用橙色保持模式可辨。
-    final accent = isOrch ? tc.warn : tc.brand;
+    // 编排态是必须被看见的模式（warn wash 底 + warn line 边 + warn 字）。
+    // 普通 Agent 态只是一个静态标签（不可点），用中性色：透明底 + line 边 +
+    // t2/t3 字 —— 之前给它品牌蓝底 + 蓝边 + 蓝字，和右侧发送键（真正的
+    // 主操作）抢同一种蓝，工具栏整排又被六块 s4 方块压着，看着又重又散。
+    // 底色/描边：Agent 态走 `.chip` 中性方角；编排态保留 warn 警示 chip。
+    final accent = isOrch ? tc.warn : tc.textSub;
+    final borderColor =
+        isOrch ? tc.warn.withValues(alpha: 0.4) : tc.border;
+    final fill = isOrch ? tc.warn.withValues(alpha: 0.10) : Colors.transparent;
 
     return _clickable(
       onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(rFull),
+      borderRadius: BorderRadius.circular(rXSmall),
       child: Container(
         height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        // 设计稿 .mode-capsule：Agent 态用品牌青 10% 底 + 中性发丝边；
-        // 编排态保留橙色以示模式差异。
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: (isOrch ? tc.warn : tc.brand).withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(rFull),
-          border: Border.all(
-              color: isOrch ? tc.warn.withValues(alpha: 0.4) : tc.border),
+          color: fill,
+          borderRadius: BorderRadius.circular(rXSmall),
+          border: Border.all(color: borderColor),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -9287,38 +9606,4 @@ class _CachedMarkdownTextState extends State<_CachedMarkdownText> {
     _cached = widget.builder(widget.text, widget.tc);
     return _cached!;
   }
-}
-
-/// 虚线圆角描边（设计稿 .tab-add 的 CSS dashed border 等价实现）。
-class _DashedRoundedRectPainter extends CustomPainter {
-  const _DashedRoundedRectPainter({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  static const double _dash = 4.0;
-  static const double _gap = 3.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final rect = Rect.fromLTWH(0.5, 0.5, size.width - 1, size.height - 1);
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
-    for (final metric in path.computeMetrics()) {
-      double distance = 0;
-      while (distance < metric.length) {
-        final next = math.min(distance + _dash, metric.length);
-        canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance = next + _gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRoundedRectPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
 }

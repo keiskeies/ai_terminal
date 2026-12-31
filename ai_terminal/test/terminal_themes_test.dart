@@ -45,10 +45,10 @@ void main() {
       expect(luminance, greaterThan(0.5));
     });
 
-    test('默认配色的暗色主题与改动前一致（防止误改品牌色）', () {
+    test('默认配色的暗色主题为 v4 工业仪表值（底=inset，光标=accentHi）', () {
       final dark = terminalPaletteById(kDefaultTerminalPalette).dark;
-      expect(dark.background.toARGB32(), 0xFF040707);
-      expect(dark.cursor.toARGB32(), 0xFF45C8C3);
+      expect(dark.background.toARGB32(), 0xFF020404);
+      expect(dark.cursor.toARGB32(), 0xFF93D61F);
     });
   });
 

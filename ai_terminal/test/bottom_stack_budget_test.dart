@@ -441,9 +441,7 @@ void main() {
       final goal = tester.widget<AgentGoalBanner>(find.byType(AgentGoalBanner));
       expect(goal.dense, isTrue);
 
-      // 输入框：手机一行起步
-      final input = tester.widget<AIPromptInput>(find.byType(AIPromptInput));
-      expect(input.dense, isTrue);
+      // 输入框：单行起步（桌面与手机同口径，输入后仍可长到 5 行）
       final field = tester.widget<TextField>(find.descendant(
           of: find.byType(AIPromptInput), matching: find.byType(TextField)));
       expect(field.minLines, 1);
@@ -489,7 +487,7 @@ void main() {
     // 桌面验收原话是「所有层在场时与改前像素级一致」。记忆候选只在任务成功后
     // 出现（与运行条/贴底清单互斥），所以「所有层在场」拆成两个真实态来钉：
     // 运行态（运行条 + 展开清单 + 目标），终态（记忆候选完整卡）。
-    testWidgets('运行态：运行条元信息仍折行、清单自动展开、目标两行、输入两行', (tester) async {
+    testWidgets('运行态：运行条元信息仍折行、清单自动展开、目标两行、输入单行起步', (tester) async {
       await _pumpTerminalPage(tester, size: _desktop, mobile: false,
           seed: _worstCase(withMemory: false));
       expect(tester.takeException(), isNull);
@@ -505,9 +503,10 @@ void main() {
           tester.widget<LiveOperationBar>(find.byType(LiveOperationBar)).dense,
           isFalse);
       expect(find.textContaining('计划 2/7'), findsOneWidget);
-      // HEAD 基线实测（1280×800 同种子）：运行条 79px（含下边距 8）
+      // v4 基线实测（1280×800 同种子，AI 列按设计稿 436px）：运行条 66px（含下边距 8）
+      // HEAD 320px 列宽时元信息折成两行是 79px；列宽对齐方案页后少折一行，只降不升。
       expect(tester.getSize(find.byType(LiveOperationBar)).height,
-          closeTo(79, 1), reason: '与改前基线一致（WP2 桌面不劣化）');
+          closeTo(66, 1), reason: '与改前基线一致（WP2 桌面不劣化）');
 
       expect(tester.widget<PlanPanel>(find.byType(PlanPanel)).initiallyCollapsed,
           isFalse);
@@ -522,11 +521,11 @@ void main() {
       expect(tester.getSize(find.byType(AgentGoalBanner)).height,
           closeTo(61, 1));
 
-      final input = tester.widget<AIPromptInput>(find.byType(AIPromptInput));
-      expect(input.dense, isFalse);
       final field = tester.widget<TextField>(find.descendant(
           of: find.byType(AIPromptInput), matching: find.byType(TextField)));
-      expect(field.minLines, 2);
+      // 单行起步：不再为桌面预留空的第二行（四边内边距同档后，空行会让
+      // 文字与控件行之间多出 ~27dp 的空白）。输入后仍可长到 5 行。
+      expect(field.minLines, 1);
     });
 
     testWidgets('终态：记忆候选走完整卡片（不是 chip）', (tester) async {
@@ -550,9 +549,9 @@ void main() {
       expect(find.textContaining('建议记住：'), findsNothing);
       expect(find.textContaining('nginx 配置位于'), findsOneWidget);
       expect(find.textContaining('这台主机是生产 web 节点'), findsOneWidget);
-      // HEAD 基线实测：两张候选的完整卡片 289px
+      // v4 基线实测（AI 列 436px）：两张候选的完整卡片 277px（HEAD 320px 时 289）
       expect(tester.getSize(find.byType(MemoryCandidateCard)).height,
-          closeTo(289, 1));
+          closeTo(277, 1));
     });
   });
 }

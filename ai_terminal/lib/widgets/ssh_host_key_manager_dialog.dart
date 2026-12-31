@@ -8,12 +8,23 @@ import '../core/security/ssh_host_key_store.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
 import '../models/ssh_host_key.dart';
+import 'instrument.dart';
 
-Future<void> showSshHostKeyManagerDialog(BuildContext context) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => const SshHostKeyManagerDialog(),
-    );
+Future<void> showSshHostKeyManagerDialog(BuildContext context) async {
+  final tc = ThemeColors.of(context);
+  await showDialog<void>(
+    context: context,
+    // v4：蒙层统一 InstrumentScrim（66% + 扫描线），路由 barrier 透明。
+    barrierColor: tc.scrim.withValues(alpha: 0),
+    builder: (_) => const Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(child: InstrumentScrim()),
+        SshHostKeyManagerDialog(),
+      ],
+    ),
+  );
+}
 
 class SshHostKeyManagerDialog extends StatefulWidget {
   const SshHostKeyManagerDialog({super.key, this.store});
@@ -117,8 +128,8 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
     final tc = ThemeColors.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierColor: tc.scrim,
       builder: (ctx) => AlertDialog(
-        backgroundColor: tc.cardElevated,
         title: Text(UiText.t('撤销主机信任', 'Revoke host trust')),
         content: Text(
           UiText.t(
@@ -131,7 +142,10 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(UiText.t('取消', 'Cancel'))),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: tc.warn),
+              style: FilledButton.styleFrom(
+                backgroundColor: tc.warn,
+                foregroundColor: tc.onAccent,
+              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(UiText.t('确认撤销', 'Revoke'))),
         ],
@@ -147,6 +161,7 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
   }
 
   void _export() {
+    final tc = ThemeColors.of(context);
     final selected = _keys.where(_selectedExports.contains).toList();
     if (selected.isEmpty) {
       setState(
@@ -162,11 +177,22 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
     });
     showDialog<void>(
       context: context,
+      barrierColor: tc.scrim,
       builder: (ctx) => AlertDialog(
         title: Text(UiText.t('导出 known_hosts', 'Export known_hosts')),
         content: SizedBox(
           width: 520,
-          child: SingleChildScrollView(child: SelectableText(result.content)),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              result.content,
+              style: TextStyle(
+                fontFamily: kMonoFontFamily,
+                fontFamilyFallback: kMonoFontFallback,
+                fontSize: fMicro,
+                color: tc.textMain,
+              ),
+            ),
+          ),
         ),
         actions: [
           TextButton(
@@ -188,8 +214,15 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     return AlertDialog(
-      backgroundColor: tc.cardElevated,
-      title: Text(UiText.t('SSH 主机信任', 'SSH host trust')),
+      title: Text(
+        UiText.t('SSH 主机信任', 'SSH host trust'),
+        style: TextStyle(
+          color: tc.textMain,
+          fontSize: fBody,
+          fontWeight: FontWeight.w700,
+          letterSpacing: fBody * kTrackingTitle,
+        ),
+      ),
       content: SizedBox(
         width: 720,
         height: (MediaQuery.sizeOf(context).height * 0.68).clamp(260.0, 620.0),
@@ -202,7 +235,12 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
                     Text(
                         UiText.t('导入 OpenSSH known_hosts',
                             'Import OpenSSH known_hosts'),
-                        style: TextStyle(color: tc.textMain, fontSize: fBody)),
+                        style: TextStyle(
+                          color: tc.textMain,
+                          fontSize: fBody,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: fBody * kTrackingTitle,
+                        )),
                     const SizedBox(height: 6),
                     Text(
                       UiText.t(
@@ -214,6 +252,7 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _routeController,
+                      cursorColor: tc.run,
                       decoration: InputDecoration(
                         labelText: UiText.t('路由（direct 或 jump[...]）',
                             'Route (direct or jump[...])'),
@@ -225,11 +264,22 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
                       controller: _contentController,
                       minLines: 4,
                       maxLines: 6,
-                      style: const TextStyle(
-                          fontFamily: 'monospace', fontSize: fMicro),
+                      cursorColor: tc.run,
+                      style: TextStyle(
+                        fontFamily: kMonoFontFamily,
+                        fontFamilyFallback: kMonoFontFallback,
+                        fontSize: fMicro,
+                        color: tc.textMain,
+                      ),
                       decoration: InputDecoration(
                         hintText:
                             'host ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...',
+                        hintStyle: TextStyle(
+                          fontFamily: kMonoFontFamily,
+                          fontFamilyFallback: kMonoFontFallback,
+                          fontSize: fMicro,
+                          color: tc.textMuted,
+                        ),
                         isDense: true,
                       ),
                     ),
@@ -275,7 +325,10 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
                             ),
                             subtitle: Text(item.entry.fingerprintSha256,
                                 style: TextStyle(
-                                    color: tc.textSub, fontSize: fMicro)),
+                                    color: tc.textSub,
+                                    fontSize: fMicro,
+                                    fontFamily: kMonoFontFamily,
+                                    fontFamilyFallback: kMonoFontFallback)),
                           )),
                       ..._preview!.issues.map((issue) => Text(
                             '${UiText.form('第 {line} 行', 'Line {line}', {'line': issue.line})}: ${issue.message}',
@@ -284,7 +337,12 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
                     ],
                     const Divider(height: 28),
                     Text(UiText.t('已保存的信任', 'Saved trust'),
-                        style: TextStyle(color: tc.textMain, fontSize: fBody)),
+                        style: TextStyle(
+                          color: tc.textMain,
+                          fontSize: fBody,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: fBody * kTrackingTitle,
+                        )),
                     const SizedBox(height: 4),
                     OutlinedButton(
                         onPressed: _export,
@@ -316,7 +374,10 @@ class _SshHostKeyManagerDialogState extends State<SshHostKeyManagerDialog> {
                             subtitle: Text(
                               '${key.fingerprintSha256}\n${key.status == SshHostKeyStatus.revoked ? UiText.t('已撤销', 'Revoked') : UiText.t('已信任', 'Trusted')}',
                               style: TextStyle(
-                                  color: tc.textSub, fontSize: fMicro),
+                                  color: tc.textSub,
+                                  fontSize: fMicro,
+                                  fontFamily: kMonoFontFamily,
+                                  fontFamilyFallback: kMonoFontFallback),
                             ),
                             secondary: key.status == SshHostKeyStatus.trusted
                                 ? IconButton(

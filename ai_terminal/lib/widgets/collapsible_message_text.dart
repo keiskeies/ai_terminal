@@ -61,7 +61,12 @@ class _CollapsibleMessageTextState extends State<CollapsibleMessageText> {
                 children: [
                   Text(
                     _expanded ? ui.collapse : ui.expandText,
-                    style: TextStyle(fontSize: fMicro, color: tc.textSub),
+                    style: TextStyle(
+                      fontSize: fMicro,
+                      color: tc.textSub,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
+                    ),
                   ),
                   Icon(
                     _expanded ? Icons.expand_less : Icons.expand_more,

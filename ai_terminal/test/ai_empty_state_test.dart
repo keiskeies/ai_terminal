@@ -134,7 +134,7 @@ void main() {
   group('终端页空态接线', () {
     setUp(() async {
       await SettingsDao.set('aiPanelVisible', true);
-      await SettingsDao.remove('aiPanelWidthV2');
+      await SettingsDao.remove('aiPanelWidthV3');
       await SettingsDao.remove('aiPanelPosition');
     });
 

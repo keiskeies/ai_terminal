@@ -114,8 +114,9 @@ class _HostDraftsPanelState extends State<HostDraftsPanel> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: tc.agentCardFill,
-        borderRadius: BorderRadius.circular(rSmall),
+        // v4：草案卡是列表数据卡，s1 底 + rCard + 1px line，无阴影。
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.border),
       ),
       child: Column(
@@ -123,7 +124,7 @@ class _HostDraftsPanelState extends State<HostDraftsPanel> {
         children: [
           Row(
             children: [
-              Icon(Icons.dns_outlined, size: 15, color: tc.brand),
+              Icon(Icons.dns_outlined, size: 15, color: tc.run),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -161,7 +162,7 @@ class _HostDraftsPanelState extends State<HostDraftsPanel> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: tc.brand.withValues(alpha: 0.06),
+                color: tc.runBg,
                 borderRadius: BorderRadius.circular(rXSmall),
               ),
               child: Text(

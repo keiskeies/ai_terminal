@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
+import 'instrument.dart';
+
+/// 选中项左侧内嵌条宽度：与 v4 焦点环/列表选中条同口径 2px。
+const double _kSelectedRowBarWidth = 2;
 
 /// 抽屉里的「子视图」：编辑端点、编辑 MCP 服务器、写规范时，抽屉内容整体
 /// 换成这张表单，顶部一行返回，底部取消/保存。
@@ -32,9 +36,10 @@ class InlineSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     return Container(
+      // 设计稿 .acc.open：展开的子表单是 s1 底 + 1px 线、方角 rXSmall、无阴影。
       decoration: BoxDecoration(
-        color: tc.surface,
-        borderRadius: BorderRadius.circular(rSmall),
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rXSmall),
         border: Border.all(color: tc.border),
       ),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
@@ -52,7 +57,8 @@ class InlineSheet extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: fSmall,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: fSmall * kTrackingTitle,
                     color: tc.textMain,
                   ),
                 ),
@@ -70,6 +76,9 @@ class InlineSheet extends StatelessWidget {
           ],
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 10),
+            // 设计稿 .modal-f：按钮区上沿一条 hairline 分隔。
+            Container(height: 1, color: tc.hairline),
+            const SizedBox(height: 8),
             Row(
               children: [
                 const Spacer(),
@@ -146,32 +155,45 @@ class InlineField extends StatelessWidget {
       maxLines: obscure ? 1 : maxLines,
       obscureText: obscure,
       onChanged: onChanged,
+      cursorColor: tc.run,
       style: TextStyle(
         fontSize: mono ? fMono : fSmall,
         height: 1.4,
         color: tc.textMain,
-        fontFamily: mono ? 'JetBrainsMono' : null,
+        fontFamily: mono ? kMonoFontFamily : null,
         fontFamilyFallback: mono ? kMonoFontFallback : null,
       ),
+      // 设计稿 .fieldm：canvas 底（tc.inputFill）+ 1px 线 + rInput 方角，
+      // 聚焦态边框切运行蓝并加一圈 runLine 焦点环（无卡片阴影）。
       decoration: InputDecoration(
         isDense: true,
+        filled: true,
+        fillColor: tc.inputFill,
         hintText: hint,
         hintStyle: TextStyle(fontSize: fMicro, color: tc.textMuted),
         contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
         enabledBorder: OutlineInputBorder(
           borderSide: BorderSide(color: tc.border),
-          borderRadius: BorderRadius.circular(rXSmall),
+          borderRadius: BorderRadius.circular(rInput),
         ),
         focusedBorder: OutlineInputBorder(
-          borderSide: BorderSide(color: tc.brand),
-          borderRadius: BorderRadius.circular(rXSmall),
+          borderSide: BorderSide(color: tc.run),
+          borderRadius: BorderRadius.circular(rInput),
         ),
       ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: fMicro, color: tc.textSub)),
+        // 设计稿 .set-lbl：标签 mono 10 大写、字距 .07em、弱化读数色。
+        Text(label,
+            style: TextStyle(
+              fontSize: fMini,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              letterSpacing: fMini * kTrackingLabel,
+              color: tc.textMuted,
+            )),
         const SizedBox(height: 4),
         if (trailing == null)
           field
@@ -233,7 +255,13 @@ class _InlineSelectState<T> extends State<InlineSelect<T>> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(widget.label,
-            style: TextStyle(fontSize: fMicro, color: tc.textSub)),
+            style: TextStyle(
+              fontSize: fMini,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              letterSpacing: fMini * kTrackingLabel,
+              color: tc.textMuted,
+            )),
         const SizedBox(height: 4),
         GestureDetector(
           onTap: () => setState(() => _open = !_open),
@@ -241,8 +269,10 @@ class _InlineSelectState<T> extends State<InlineSelect<T>> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(rXSmall),
-              border: Border.all(color: _open ? tc.brand : tc.border),
+              // 与 .fieldm 同口径：canvas 底、rInput 方角；展开时边框切运行蓝。
+              color: tc.inputFill,
+              borderRadius: BorderRadius.circular(rInput),
+              border: Border.all(color: _open ? tc.run : tc.border),
             ),
             child: Row(
               children: [
@@ -273,10 +303,11 @@ class _InlineSelectState<T> extends State<InlineSelect<T>> {
         if (_open) ...[
           const SizedBox(height: 4),
           Container(
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: tc.card,
               borderRadius: BorderRadius.circular(rXSmall),
-              border: Border.all(color: tc.hairline),
+              border: Border.all(color: tc.border),
             ),
             child: Column(
               children: [
@@ -292,10 +323,16 @@ class _InlineSelectState<T> extends State<InlineSelect<T>> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 9, vertical: 7),
                       decoration: BoxDecoration(
+                        // 选中项：s2 底 + 左侧 2px 运行蓝内嵌条（列表行惯例）。
                         color: value == widget.value
-                            ? tc.brandBg
+                            ? tc.dataCard
                             : Colors.transparent,
                         border: Border(
+                          left: BorderSide(
+                              color: value == widget.value
+                                  ? tc.run
+                                  : Colors.transparent,
+                              width: _kSelectedRowBarWidth),
                           top: BorderSide(
                               color: value == widget.items.first.$1
                                   ? Colors.transparent
@@ -316,9 +353,10 @@ class _InlineSelectState<T> extends State<InlineSelect<T>> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: fMicro,
-                                color: value == widget.value
-                                    ? tc.brand
-                                    : tc.textMain,
+                                fontWeight: value == widget.value
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: tc.textMain,
                               ),
                             ),
                           ),
@@ -362,7 +400,7 @@ class InlineSwitchRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label,
-                    style: TextStyle(fontSize: fMicro, color: tc.textMain)),
+                    style: TextStyle(fontSize: fSmall, color: tc.textMain)),
                 if (subtitle != null)
                   Text(subtitle!,
                       style: TextStyle(fontSize: fMicro, color: tc.textMuted)),
@@ -378,6 +416,10 @@ class InlineSwitchRow extends StatelessWidget {
 }
 
 /// 18px 高的小开关（Material Switch 会撑到 40+，抽屉里放不下）。
+///
+/// v4 起外观统一委托给 [InstrumentSwitch]（32×18、rXSmall 方角、s3 轨道、
+/// 12×12 方角滑块、开启 accent 底 + onAccent 滑块），本类只保留旧构造签名
+/// 供调用方无感迁移；`tc` 参数不再参与绘制。
 class InlineSwitch extends StatelessWidget {
   const InlineSwitch({
     super.key,
@@ -392,32 +434,7 @@ class InlineSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => onChanged(!value),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: animFast,
-        width: 32,
-        height: 18,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: value ? tc.brand : tc.border,
-          borderRadius: BorderRadius.circular(rFull),
-        ),
-        child: AnimatedAlign(
-          duration: animFast,
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              color: value ? tc.bg : tc.cardElevated,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-      ),
-    );
+    return InstrumentSwitch(value: value, onChanged: onChanged);
   }
 }
 
@@ -444,12 +461,12 @@ class InlineButton extends StatelessWidget {
     final fg = danger
         ? tc.error
         : primary
-            ? (tc.onAccent)
+            ? tc.onAccent
             : tc.textSub;
     final bg = danger
         ? Colors.transparent
         : primary
-            ? tc.brand
+            ? tc.run
             : Colors.transparent;
     final enabled = onTap != null && !busy;
     return GestureDetector(
@@ -461,12 +478,12 @@ class InlineButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(rXSmall),
+          borderRadius: BorderRadius.circular(rButton),
           border: Border.all(
             color: danger
                 ? tc.error
                 : primary
-                    ? tc.brand
+                    ? tc.run
                     : tc.border,
           ),
         ),
@@ -477,7 +494,8 @@ class InlineButton extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 1.4, color: fg),
               )
             : Text(label,
-                style: TextStyle(fontSize: fMicro, color: fg, height: 1.1)),
+                style: TextStyle(
+                    fontSize: fSmall, color: fg, height: 1.1)),
       ),
     );
   }
@@ -510,9 +528,10 @@ class InlineConfirm extends StatelessWidget {
       margin: const EdgeInsets.only(top: 4, bottom: 4),
       padding: const EdgeInsets.fromLTRB(9, 7, 7, 7),
       decoration: BoxDecoration(
+        // 设计稿 .diff .df.del：删除/危险确认条 = errWash 底 + err 边 + rXSmall。
         color: tc.errorBg,
         borderRadius: BorderRadius.circular(rXSmall),
-        border: Border.all(color: tc.error),
+        border: Border.all(color: tc.errorLine),
       ),
       child: Row(
         children: [
@@ -553,12 +572,16 @@ class InlineSectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4, bottom: 6),
       child: Row(
         children: [
+          // 设计稿 .set-lbl：分段小标题 mono 10 大写、字距 .07em、t4。
           Text(
-            text,
+            text.toUpperCase(),
             style: TextStyle(
-              fontSize: fMicro,
+              fontSize: fMini,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
               fontWeight: FontWeight.w500,
-              color: tc.textSub,
+              letterSpacing: fMini * kTrackingLabel,
+              color: tc.textMuted,
             ),
           ),
           const SizedBox(width: 6),

@@ -473,15 +473,18 @@ class _HostEditPageState extends ConsumerState<HostEditPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: tc.goldBg,
-                  borderRadius: BorderRadius.circular(rFull),
+                  color: tc.warnBg,
+                  borderRadius: BorderRadius.circular(rXSmall),
                 ),
                 child: Text(
                   '${_timeout}s',
                   style: TextStyle(
                       fontSize: fMicro,
                       fontWeight: FontWeight.w500,
-                      color: tc.gold),
+                      color: tc.warn,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures),
                 ),
               ),
             ],
@@ -489,13 +492,17 @@ class _HostEditPageState extends ConsumerState<HostEditPage> {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 4,
-              activeTrackColor: tc.brand,
+              activeTrackColor: tc.run,
               inactiveTrackColor: tc.surface,
-              thumbColor: tc.brand,
-              overlayColor: tc.brandBg,
+              thumbColor: tc.run,
+              overlayColor: tc.runBg,
               valueIndicatorColor: tc.cardElevated,
-              valueIndicatorTextStyle:
-                  TextStyle(color: tc.textMain, fontSize: fMicro),
+              valueIndicatorTextStyle: TextStyle(
+                  color: tc.textMain,
+                  fontSize: fMicro,
+                  fontFamily: kMonoFontFamily,
+                  fontFamilyFallback: kMonoFontFallback,
+                  fontFeatures: kTabularFigures),
             ),
             child: Slider(
               value: _timeout.toDouble(),
@@ -523,13 +530,13 @@ class _HostEditPageState extends ConsumerState<HostEditPage> {
     ];
   }
 
-  /// 设计稿 `.rowcard` 的表单变体：1px 边框 + 10 圆角 + card 底，字段坐落其中。
+  /// v4 表单卡：s1 底 + 1px line + rCard，无阴影，字段坐落其中。
   Widget _formCard(ThemeColors tc, List<Widget> children) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: tc.card,
-        borderRadius: BorderRadius.circular(rMedium),
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.border),
       ),
       child: Column(
@@ -559,8 +566,8 @@ class _HostEditPageState extends ConsumerState<HostEditPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: tc.surface,
-        borderRadius: BorderRadius.circular(rSmall),
+        color: tc.inputFill,
+        borderRadius: BorderRadius.circular(rInput),
         border: Border.all(color: tc.border),
       ),
       child: Row(
@@ -568,7 +575,7 @@ class _HostEditPageState extends ConsumerState<HostEditPage> {
           Icon(
             hasKey ? Icons.verified_outlined : Icons.description_outlined,
             size: 15,
-            color: hasKey ? tc.ok : tc.gold,
+            color: hasKey ? tc.ok : tc.warn,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -979,7 +986,7 @@ class _ChoiceChipState extends State<_ChoiceChip> {
   Widget build(BuildContext context) {
     final tc = widget.tc;
     final selected = widget.selected;
-    final fg = selected ? tc.brand : (_hovering ? tc.textMain : tc.textBody);
+    final fg = selected ? tc.run : (_hovering ? tc.textMain : tc.textBody);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovering = true),
@@ -991,11 +998,12 @@ class _ChoiceChipState extends State<_ChoiceChip> {
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: selected ? tc.brandBg : tc.surface,
-            borderRadius: BorderRadius.circular(rFull),
+            // v4：选项方角 rXSmall，选中 run wash + run 描边；不选控件底 s4。
+            color: selected ? tc.runBg : tc.surface,
+            borderRadius: BorderRadius.circular(rXSmall),
             border: Border.all(
               color: selected
-                  ? tc.brand
+                  ? tc.run
                   : (_hovering ? tc.borderHover : tc.border),
             ),
           ),
@@ -1034,16 +1042,16 @@ class _HintBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: tc.brandBg,
-        borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: tc.brand.withValues(alpha: 0.22)),
+        color: tc.runBg,
+        borderRadius: BorderRadius.circular(rInput),
+        border: Border.all(color: tc.runLine),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(Icons.info_outline_rounded, size: 13, color: tc.brand),
+            child: Icon(Icons.info_outline_rounded, size: 13, color: tc.run),
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -1080,30 +1088,31 @@ class _EmbeddedDensity extends StatelessWidget {
         inputDecorationTheme: InputDecorationTheme(
           isDense: true,
           filled: true,
-          fillColor: tc.surface,
+          // v4 InstrumentField 口径：canvas 底 + 1px line + rInput；聚焦 1px run。
+          fillColor: tc.inputFill,
           labelStyle: TextStyle(fontSize: fSmall, color: tc.textSub),
           hintStyle: TextStyle(fontSize: fSmall, color: tc.textMuted),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(rSmall),
+            borderRadius: BorderRadius.circular(rInput),
             borderSide: BorderSide(color: tc.border),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(rSmall),
+            borderRadius: BorderRadius.circular(rInput),
             borderSide: BorderSide(color: tc.border),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(rSmall),
-            borderSide: BorderSide(color: tc.brand, width: 1.5),
+            borderRadius: BorderRadius.circular(rInput),
+            borderSide: BorderSide(color: tc.run, width: 1),
           ),
           errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(rSmall),
+            borderRadius: BorderRadius.circular(rInput),
             borderSide: BorderSide(color: tc.error),
           ),
           focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(rSmall),
-            borderSide: BorderSide(color: tc.error, width: 1.5),
+            borderRadius: BorderRadius.circular(rInput),
+            borderSide: BorderSide(color: tc.error, width: 1),
           ),
         ),
         textTheme: base.textTheme.apply(fontSizeFactor: 0.86),

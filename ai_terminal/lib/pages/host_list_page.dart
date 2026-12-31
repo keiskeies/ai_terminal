@@ -15,6 +15,11 @@ import '../widgets/ssh_config_import_dialog.dart';
 import '../core/app_toast.dart';
 import '../widgets/host_drafts_badge_button.dart';
 
+// v4：列表末尾「添加主机」虚线占位框——卡片级入口，52 高（≥40 触控目标）。
+const double _kAddHostPlaceholderHeight = 52;
+const double _kDashedDashLength = 6;
+const double _kDashedGapLength = 4;
+
 class HostListPage extends ConsumerStatefulWidget {
   const HostListPage({super.key});
 
@@ -101,9 +106,10 @@ class _HostListPageState extends ConsumerState<HostListPage> {
               style: const TextStyle(fontSize: fBody),
               decoration: InputDecoration(
                 hintText: l10n.hostListSearchHint,
-                hintStyle: TextStyle(color: ThemeColors.of(context).textMuted),
+                hintStyle: TextStyle(color: tc.textMuted),
                 filled: true,
-                fillColor: tc.card,
+                // v4 InstrumentField 口径：canvas 底 + 1px line + r2；聚焦 1px run。
+                fillColor: tc.inputFill,
                 prefixIcon: Icon(Icons.search, color: tc.textSub, size: 18),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
@@ -115,16 +121,16 @@ class _HostListPageState extends ConsumerState<HostListPage> {
                       )
                     : null,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(rSmall),
+                  borderRadius: BorderRadius.circular(rInput),
                   borderSide: BorderSide(color: tc.border, width: 1),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(rSmall),
+                  borderRadius: BorderRadius.circular(rInput),
                   borderSide: BorderSide(color: tc.border, width: 1),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(rSmall),
-                  borderSide: BorderSide(color: tc.brand, width: 1.5),
+                  borderRadius: BorderRadius.circular(rInput),
+                  borderSide: BorderSide(color: tc.run, width: 1),
                 ),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -180,12 +186,16 @@ class _HostListPageState extends ConsumerState<HostListPage> {
                   grouped.putIfAbsent(host.group, () => []).add(host);
                 }
 
+                final showAddPlaceholder = _searchQuery.isEmpty;
                 return RefreshIndicator(
                   onRefresh: () => ref.read(hostsProvider.notifier).loadHosts(),
                   child: ListView.builder(
                     padding: const EdgeInsets.only(bottom: 80),
-                    itemCount: grouped.length,
+                    itemCount: grouped.length + (showAddPlaceholder ? 1 : 0),
                     itemBuilder: (context, index) {
+                      if (index >= grouped.length) {
+                        return _buildAddHostPlaceholder(tc);
+                      }
                       final groupName = grouped.keys.elementAt(index);
                       final groupHosts = grouped[groupName]!;
                       return _buildGroupSection(groupName, groupHosts);
@@ -378,12 +388,12 @@ class _HostListPageState extends ConsumerState<HostListPage> {
                   duration: animFast,
                   child: Icon(
                     Icons.chevron_right,
-                    color: tc.brand,
+                    color: tc.textSub,
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(Icons.folder, color: tc.brand, size: 18),
+                Icon(Icons.folder, color: tc.textSub, size: 18),
                 const SizedBox(width: 8),
                 Text(
                   groupName == '默认' ? l10n.hostDefaultGroup : groupName,
@@ -396,17 +406,20 @@ class _HostListPageState extends ConsumerState<HostListPage> {
                 const SizedBox(width: 8),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: tc.brand.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(rFull),
+                    color: tc.runBg,
+                    borderRadius: BorderRadius.circular(rXSmall),
                   ),
                   child: Text(
                     '${hosts.length}',
                     style: TextStyle(
-                      color: tc.brand,
+                      color: tc.run,
                       fontSize: fMicro,
                       fontWeight: FontWeight.w600,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ),
@@ -454,14 +467,14 @@ class _HostListPageState extends ConsumerState<HostListPage> {
             horizontal: pStandard, vertical: pCompact / 2),
         padding: const EdgeInsets.only(right: pStandard),
         decoration: BoxDecoration(
-          color: tc.brand.withValues(alpha: 0.1),
+          color: tc.runBg,
           borderRadius: BorderRadius.circular(rCard),
         ),
         alignment: Alignment.centerRight,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.edit_outlined, color: tc.brand, size: 20),
+            Icon(Icons.edit_outlined, color: tc.run, size: 20),
             const SizedBox(width: 12),
             Icon(Icons.delete_outline, color: tc.error, size: 20),
           ],
@@ -563,6 +576,43 @@ class _HostListPageState extends ConsumerState<HostListPage> {
     );
   }
 
+  /// v4：列表末尾「添加主机」占位虚线框（s1 底 + 1px 虚线 line，方角 rCard）。
+  Widget _buildAddHostPlaceholder(ThemeColors tc) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: pStandard, vertical: pCompact / 2),
+      child: Material(
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rCard),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/host/edit'),
+          child: CustomPaint(
+            painter: _DashedBorderPainter(color: tc.border),
+            child: SizedBox(
+              height: _kAddHostPlaceholderHeight,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add, size: 18, color: tc.run),
+                  const SizedBox(width: pSmall),
+                  Text(
+                    UiText.t('添加主机', 'Add host'),
+                    style: TextStyle(
+                      fontSize: fSmall,
+                      fontWeight: FontWeight.w500,
+                      color: tc.run,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showDeleteDialog(HostConfig host) {
     final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
@@ -617,4 +667,37 @@ class _HostListPageState extends ConsumerState<HostListPage> {
       ),
     );
   }
+}
+
+
+/// 添加主机占位框的虚线边框（圆角矩形轨迹，6/4 段长）。
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+
+  const _DashedBorderPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(rCard),
+      ));
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + _kDashedDashLength).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance = end + _kDashedGapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

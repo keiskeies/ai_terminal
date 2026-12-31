@@ -12,6 +12,7 @@ import '../providers/app_providers.dart';
 import '../services/ai_endpoint_security.dart';
 import '../services/daos.dart';
 import '../services/provider_config_service.dart';
+import '../widgets/instrument.dart';
 import '../widgets/provider_logo.dart';
 import '../core/app_toast.dart';
 
@@ -34,19 +35,23 @@ class _AIModelsPageState extends ConsumerState<AIModelsPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.aiModelTitle)),
-      body: endpoints.isEmpty
-          ? _buildEmptyState(l10n, tc)
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(
-                  pStandard, pStandard, pStandard, 80),
-              itemCount: endpoints.length,
-              itemBuilder: (context, index) =>
-                  _buildEndpointCard(endpoints[index], tc, l10n),
-            ),
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: endpoints.isEmpty
+            ? _buildEmptyState(l10n, tc)
+            : ListView.builder(
+                padding: const EdgeInsets.fromLTRB(
+                    pStandard, pStandard, pStandard, 80),
+                itemCount: endpoints.length,
+                itemBuilder: (context, index) =>
+                    _buildEndpointCard(endpoints[index], tc, l10n),
+              ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showEndpointDialog(),
         tooltip: l10n.aiEndpointAdd,
-        backgroundColor: tc.brand,
+        backgroundColor: tc.run,
         foregroundColor: tc.onAccent,
         child: const Icon(Icons.add),
       ),
@@ -79,9 +84,17 @@ class _AIModelsPageState extends ConsumerState<AIModelsPage> {
   Widget _buildEndpointCard(
       AIEndpoint endpoint, ThemeColors tc, AppLocalizations l10n) {
     final preset = ProviderConfigService.getProviderById(endpoint.providerId);
-    final color = Color(preset?.colorValue ?? 0xFF8888A0);
+    // preset 无配色时回落中性 t3（原硬编码 #8888A0 已收进 token）。
+    final colorValue = preset?.colorValue;
+    final color = colorValue != null ? Color(colorValue) : tc.textSub;
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: tc.card,
+      margin: const EdgeInsets.only(bottom: pCompact),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rCard),
+        side: BorderSide(color: tc.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(rCard),
         onTap: () => _showEndpointDialog(endpoint),
@@ -133,7 +146,7 @@ class _AIModelsPageState extends ConsumerState<AIModelsPage> {
                           style: TextStyle(
                             color: tc.textSub,
                             fontSize: fSmall,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
                           ),
                         ),
@@ -210,7 +223,8 @@ class _AIModelsPageState extends ConsumerState<AIModelsPage> {
                   .read(aiEndpointsProvider.notifier)
                   .deleteEndpoint(endpoint.id);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: tc.error),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: tc.error, foregroundColor: tc.onAccent),
             child: Text(l10n.delete),
           ),
         ],
@@ -260,11 +274,17 @@ class _ModelChip extends StatelessWidget {
         children: [
           Text(
             model.name,
-            style: TextStyle(color: tc.textBody, fontSize: fMicro),
+            style: TextStyle(
+              color: tc.textBody,
+              fontSize: fMicro,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
+            ),
           ),
           if (model.reasoningEnabled) ...[
             const SizedBox(width: 4),
-            Icon(Icons.bolt_outlined, size: 11, color: tc.brand),
+            Icon(Icons.bolt_outlined, size: 11, color: tc.run),
           ],
         ],
       ),
@@ -652,8 +672,9 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
 
     return Dialog(
       backgroundColor: tc.cardElevated,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(rCard),
+          side: BorderSide(color: tc.border)),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 760,
@@ -752,7 +773,7 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
                           ),
                           style: TextStyle(
                             color: tc.textMain,
-                            fontFamily: 'JetBrainsMono',
+                            fontFamily: kMonoFontFamily,
                             fontFamilyFallback: kMonoFontFallback,
                             fontSize: fSmall,
                           ),
@@ -786,7 +807,7 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
                               ),
                               style: TextStyle(
                                 color: tc.textMain,
-                                fontFamily: 'JetBrainsMono',
+                                fontFamily: kMonoFontFamily,
                                 fontFamilyFallback: kMonoFontFallback,
                                 fontSize: fSmall,
                               ),
@@ -876,7 +897,7 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
                               icon: const Icon(Icons.add, size: 15),
                               label: Text(l10n.aiEndpointAddModel),
                               style: TextButton.styleFrom(
-                                  foregroundColor: tc.brand,
+                                  foregroundColor: tc.run,
                                   textStyle: const TextStyle(fontSize: fSmall)),
                             ),
                           ],
@@ -925,7 +946,7 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
                     ElevatedButton(
                       onPressed: _saving ? null : _save,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: tc.brand,
+                        backgroundColor: tc.run,
                         foregroundColor: tc.onAccent,
                       ),
                       child: _saving
@@ -979,7 +1000,7 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
                     ),
                     if (model.reasoningEnabled) ...[
                       const SizedBox(width: 6),
-                      Icon(Icons.bolt_outlined, size: 12, color: tc.brand),
+                      Icon(Icons.bolt_outlined, size: 12, color: tc.run),
                     ],
                   ],
                 ),
@@ -991,7 +1012,7 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
                   style: TextStyle(
                     color: tc.textSub,
                     fontSize: fMicro,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                   ),
                 ),
@@ -1001,7 +1022,12 @@ class _EndpointEditorDialogState extends State<EndpointEditorDialog> {
           const SizedBox(width: 8),
           Text(
             '${_formatTokens(model.contextWindow)} / ${_formatTokens(model.maxTokens)}',
-            style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+            style: TextStyle(
+                color: tc.textMuted,
+                fontSize: fMicro,
+                fontFamily: kMonoFontFamily,
+                fontFamilyFallback: kMonoFontFallback,
+                fontFeatures: kTabularFigures),
           ),
           const SizedBox(width: 4),
           IconButton(
@@ -1202,8 +1228,9 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
 
     return Dialog(
       backgroundColor: tc.cardElevated,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(rCard),
+          side: BorderSide(color: tc.border)),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 620,
@@ -1268,7 +1295,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                                 ),
                                 style: TextStyle(
                                   color: tc.textMain,
-                                  fontFamily: 'JetBrainsMono',
+                                  fontFamily: kMonoFontFamily,
                                   fontFamilyFallback: kMonoFontFallback,
                                   fontSize: fSmall,
                                 ),
@@ -1359,7 +1386,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                                       style: TextStyle(
                                         color: tc.textMain,
                                         fontSize: fSmall,
-                                        fontFamily: 'JetBrainsMono',
+                                        fontFamily: kMonoFontFamily,
                                         fontFamilyFallback: kMonoFontFallback,
                                       ),
                                     ),
@@ -1379,7 +1406,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                                       style: TextStyle(
                                         color: tc.textMain,
                                         fontSize: fSmall,
-                                        fontFamily: 'JetBrainsMono',
+                                        fontFamily: kMonoFontFamily,
                                         fontFamilyFallback: kMonoFontFallback,
                                       ),
                                     ),
@@ -1398,7 +1425,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                             icon: const Icon(Icons.add, size: 15),
                             label: Text(l10n.aiModelAddTier),
                             style: TextButton.styleFrom(
-                                foregroundColor: tc.brand,
+                                foregroundColor: tc.run,
                                 textStyle: const TextStyle(fontSize: fSmall)),
                           ),
                         ],
@@ -1505,7 +1532,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                     ElevatedButton(
                       onPressed: _save,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: tc.brand,
+                        backgroundColor: tc.run,
                         foregroundColor: tc.onAccent,
                       ),
                       child: Text(l10n.save),
@@ -1575,7 +1602,7 @@ class _ModelFetchDialogState extends State<_ModelFetchDialog> {
                         style: TextStyle(
                           color: tc.textMain,
                           fontSize: fSmall,
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: kMonoFontFamily,
                           fontFamilyFallback: kMonoFontFallback,
                         )),
                     value: _selected.contains(id),

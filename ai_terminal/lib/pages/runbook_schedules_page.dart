@@ -15,6 +15,7 @@ import '../providers/runbook_provider.dart';
 import '../providers/runbook_scheduler_provider.dart';
 import '../services/daos.dart';
 import '../services/runbook_scheduler.dart';
+import '../widgets/instrument.dart';
 import '../widgets/runbook_icon.dart';
 
 const _uuid = Uuid();
@@ -83,7 +84,6 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: tc.cardElevated,
         title: Text(UiText.t('删除定时任务', 'Delete schedule'),
             style: TextStyle(color: tc.textMain, fontSize: fBody)),
         content: Text(
@@ -133,7 +133,6 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
         final ok = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            backgroundColor: tc.cardElevated,
             title: Text(UiText.t('确认执行写操作', 'Confirm write operation'),
                 style: TextStyle(color: tc.textMain, fontSize: fBody)),
             content: SizedBox(
@@ -143,8 +142,9 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
                 style: TextStyle(
                   color: tc.terminalGreen,
                   fontSize: fMono,
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
+                  fontFeatures: kTabularFigures,
                 ),
               ),
             ),
@@ -187,7 +187,6 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: tc.cardElevated,
         title: Text(
           '${UiText.t('执行历史', 'Run history')} · ${_runbookName(s.runbookId)}',
           style: TextStyle(color: tc.textMain, fontSize: fBody),
@@ -209,7 +208,7 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
                     final color = run.status == RunbookRunStatus.success
                         ? tc.ok
                         : run.status == RunbookRunStatus.started
-                            ? tc.brand
+                            ? tc.run
                             : run.status == RunbookRunStatus.pendingApproval
                                 ? tc.warn
                                 : tc.error;
@@ -224,7 +223,14 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.12),
+                                  color: run.status == RunbookRunStatus.success
+                                      ? tc.okBg
+                                      : run.status == RunbookRunStatus.started
+                                          ? tc.runBg
+                                          : run.status ==
+                                                  RunbookRunStatus.pendingApproval
+                                              ? tc.warnBg
+                                              : tc.errorBg,
                                   borderRadius:
                                       BorderRadius.circular(rXSmall),
                                 ),
@@ -236,7 +242,7 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '${run.startedAt.toString().substring(0, 19)}',
+                                run.startedAt.toString().substring(0, 19),
                                 style: TextStyle(
                                     color: tc.textSub, fontSize: fMicro),
                               ),
@@ -334,9 +340,9 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
                 margin: const EdgeInsets.fromLTRB(pStandard, pSmall, pStandard, 0),
                 padding: const EdgeInsets.all(pSmall),
                 decoration: BoxDecoration(
-                  color: tc.warn.withValues(alpha: 0.08),
+                  color: tc.warnBg,
                   borderRadius: BorderRadius.circular(rSmall),
-                  border: Border.all(color: tc.warn.withValues(alpha: 0.3)),
+                  border: Border.all(color: tc.warnLine),
                 ),
                 child: Text(
                   UiText.t(
@@ -410,8 +416,9 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: tc.agentCardFill,
-        borderRadius: BorderRadius.circular(rSmall),
+        // v4：计划卡是列表数据卡，s1 底 + rCard + 1px line，无阴影。
+        color: tc.card,
+        borderRadius: BorderRadius.circular(rCard),
         border: Border.all(color: tc.border),
       ),
       child: Column(
@@ -419,7 +426,7 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
         children: [
           Row(
             children: [
-              Icon(Icons.event_repeat, size: 16, color: tc.brand),
+              Icon(Icons.event_repeat, size: 16, color: tc.run),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -432,7 +439,7 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
                       fontWeight: FontWeight.w600),
                 ),
               ),
-              Switch(
+              InstrumentSwitch(
                 value: s.enabled,
                 onChanged: busy ? null : (v) => _toggle(s, v),
               ),
@@ -455,7 +462,13 @@ class _RunbookSchedulesPageState extends ConsumerState<RunbookSchedulesPage> {
           Text(
             '${UiText.t('下次', 'next')}: ${_formatTime(s.nextRunAt)}'
             ' · ${UiText.t('上次', 'last')}: ${_formatTime(s.lastRunAt)}',
-            style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+            style: TextStyle(
+              color: tc.textMuted,
+              fontSize: fMicro,
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
+            ),
           ),
           const SizedBox(height: 4),
           Row(
@@ -654,7 +667,6 @@ class _ScheduleEditorDialogState extends ConsumerState<_ScheduleEditorDialog> {
         ref.watch(hostsProvider).valueOrNull ?? const <HostConfig>[];
     final inputStyle = TextStyle(color: tc.textMain, fontSize: fSmall);
     return AlertDialog(
-      backgroundColor: tc.cardElevated,
       title: Text(
         widget.schedule == null
             ? UiText.t('新建定时任务', 'New schedule')
@@ -737,7 +749,11 @@ class _ScheduleEditorDialogState extends ConsumerState<_ScheduleEditorDialog> {
               if (_useCron)
                 TextField(
                   controller: _cronCtrl,
-                  style: inputStyle.copyWith(fontFamily: 'JetBrainsMono'),
+                  style: inputStyle.copyWith(
+                    fontFamily: kMonoFontFamily,
+                    fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
+                  ),
                   decoration: InputDecoration(
                     labelText: UiText.t('cron（分 时 日 月 周）', 'cron (min hour dom mon dow)'),
                     helperText: UiText.t('例：0 3 * * * 每天 03:00；*/30 * * * * 每 30 分钟',
@@ -853,7 +869,7 @@ class _ScheduleEditorDialogState extends ConsumerState<_ScheduleEditorDialog> {
   Widget _hostChip(String id, String name) {
     final selected = _hostIds.contains(id);
     return FilterChip(
-      label: Text(name, style: TextStyle(fontSize: fMicro)),
+      label: Text(name, style: const TextStyle(fontSize: fMicro)),
       selected: selected,
       onSelected: (v) {
         setState(() {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme.dart';
@@ -63,6 +64,17 @@ void main() {
       'Full agreement: https://hyperos.mi.com/font-download/MiSans字体知识产权许可协议.pdf',
     );
   });
+
+  // Inter / Roboto Mono：SIL Open Font License 1.1（全文随包打包在 assets/fonts/*/OFL.txt）。
+  for (final entry in const <String, String>{
+    'Inter': 'assets/fonts/Inter/OFL.txt',
+    'Roboto Mono': 'assets/fonts/RobotoMono/OFL.txt',
+  }.entries) {
+    LicenseRegistry.addLicense(() async* {
+      final text = await rootBundle.loadString(entry.value);
+      yield LicenseEntryWithLineBreaks(<String>[entry.key], text);
+    });
+  }
 
   // 全局异常兜底：捕获所有未处理的异步异常，防止 app 直接崩溃
   // 涉及服务器操作的软件不能因单个异常而崩溃，必须有兜底机制

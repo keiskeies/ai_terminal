@@ -1291,6 +1291,9 @@
   "terminalReasoning": "思考程度",
   "terminalReasoningNotEnabled": "该模型未启用思考档位，可在设置中开启",
   "terminalReasoningOff": "关闭思考",
+  "ut_68c47b4f49": "高",
+  "ut_dac4de1349": "中",
+  "ut_54e0f9569a": "低",
   "terminalManageModels": "管理模型…",
   "@aiEndpointDeleteConfirm": {
     "placeholders": {
@@ -1883,6 +1886,7 @@
   "ut_9caaf88e9c": "已执行回滚",
   "ut_aee33bbe51": "无自动回滚，建议使用执行前快照",
   "ut_4e9cdbd7a8": "已回滚",
+  "ut_38b5c6096c": "未测试",
   "ut_730ed00d8e": "可回滚",
   "ut_4f069ae310": "需人工",
   "ut_209a3ee99a": "回滚中",
@@ -1999,6 +2003,8 @@
   "ut_125f95f8d1": "上传",
   "ut_fe22bfe107": "刷新",
   "ut_2b1e2ceb1b": "输入路径",
+  "ut_890a79c96d": "退出编辑",
+  "ut_d71747cd61": "返回上级",
   "ut_cfd5be4925": "根目录",
   "ut_9dc11a1d64": "正在连接...",
   "ut_98d1c295e4": "空目录",

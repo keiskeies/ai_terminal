@@ -89,6 +89,8 @@ flutter:
     - assets/config/
     - assets/provider_logos/
     - assets/fonts/MiSans/MiSans-License.pdf
+    - assets/fonts/Inter/OFL.txt
+    - assets/fonts/RobotoMono/OFL.txt
   fonts:
     - family: MiSans
       fonts:
@@ -98,6 +100,26 @@ flutter:
         - asset: assets/fonts/JetBrainsMono-Regular.ttf
           weight: 400
         - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700
+    # v4「工业仪表」：UI 拉丁 Inter（400/500/600/700），等宽读数 Roboto Mono（0.6em 数字宽）。
+    # 两者均为 SIL OFL 1.1 可商用；离线打包，不在运行时联网拉取。
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter/Inter-Bold.ttf
+          weight: 700
+    - family: RobotoMono
+      fonts:
+        - asset: assets/fonts/RobotoMono/RobotoMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/RobotoMono/RobotoMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/RobotoMono/RobotoMono-Bold.ttf
           weight: 700
 
 # 各平台图标由 tools/generate_app_icons.py 统一生成：

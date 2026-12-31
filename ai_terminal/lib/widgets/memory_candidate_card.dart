@@ -225,14 +225,14 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
       decoration: BoxDecoration(
         color: tc.agentCardFill,
         borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: tc.brand.withValues(alpha: 0.5)),
+        border: Border.all(color: tc.runLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.psychology_outlined, size: 16, color: tc.brand),
+              Icon(Icons.psychology_outlined, size: 16, color: tc.run),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -309,11 +309,10 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
       margin: const EdgeInsets.only(bottom: 8),
       height: _kDenseHeight,
       decoration: BoxDecoration(
-        // 与完整卡片同一边框（品牌 50%），填充用透明，和运行条/清单卡坐在同一条
-        // 面板底色上；颜色只用来提示「这是待确认的建议」。
+        // 与完整卡片同一边框（runLine），填充透明；颜色只提示「待确认建议」。
         color: tc.agentCardFill,
         borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: tc.brand.withValues(alpha: 0.5)),
+        border: Border.all(color: tc.runLine),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -325,12 +324,12 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
                 padding: const EdgeInsets.only(left: 10, right: 4),
                 child: Row(
                   children: [
-                    Icon(Icons.psychology_outlined, size: 14, color: tc.brand),
+                    Icon(Icons.psychology_outlined, size: 14, color: tc.run),
                     const SizedBox(width: 5),
                     Text(
                       UiText.t('建议记住：', 'Remember:'),
                       style: TextStyle(
-                        color: tc.brand,
+                        color: tc.run,
                         fontSize: fMicro,
                         fontWeight: FontWeight.w600,
                       ),
@@ -363,7 +362,7 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
           const SizedBox(width: 2),
           _denseButton(
             tooltip: UiText.form('写入所选（{length}）', 'Save selected ({length})', {'length': candidates.length}),
-            color: tc.brand,
+            color: tc.run,
             icon: Icons.check,
             busy: _submitting,
             onTap: _submitting ? null : _commit,
@@ -452,14 +451,16 @@ class _MemoryCandidateCardState extends State<MemoryCandidateCard> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 5, vertical: 1),
                       decoration: BoxDecoration(
-                        color: tc.brand.withValues(alpha: 0.12),
+                        color: tc.runBg,
                         borderRadius: BorderRadius.circular(rXSmall),
                       ),
                       child: Text(
                         c.kind.name,
                         style: TextStyle(
-                            color: tc.brand,
+                            color: tc.run,
                             fontSize: fMicro,
+                            fontFamily: kMonoFontFamily,
+                            fontFamilyFallback: kMonoFontFallback,
                             fontWeight: FontWeight.w600),
                       ),
                     ),

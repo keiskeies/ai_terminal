@@ -13,6 +13,7 @@ import '../services/mcp_manager.dart';
 import '../services/mcp_models.dart';
 import '../core/app_toast.dart';
 import '../core/l10n_holder.dart';
+import '../widgets/instrument.dart';
 
 /// MCP 服务器设置页
 class McpSettingsPage extends StatefulWidget {
@@ -43,9 +44,12 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
           ),
         ],
       ),
-      body: AnimatedBuilder(
-        animation: McpManager.instance,
-        builder: (context, _) {
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: AnimatedBuilder(
+          animation: McpManager.instance,
+          builder: (context, _) {
           final manager = McpManager.instance;
           final runtimes = <McpServerRuntime>[
             for (final config in manager.configs)
@@ -78,7 +82,8 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
               ),
             ),
           );
-        },
+          },
+        ),
       ),
     );
   }
@@ -95,14 +100,14 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       decoration: BoxDecoration(
         color: tc.card,
         border: Border.all(color: tc.border),
-        borderRadius: BorderRadius.circular(rLarge),
+        borderRadius: BorderRadius.circular(rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.hub_outlined, color: tc.brand, size: 18),
+              Icon(Icons.hub_outlined, color: tc.run, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -140,10 +145,6 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
               Switch(
                 value: enabled,
                 onChanged: (value) => unawaited(_setGlobalEnabled(value)),
-                activeThumbColor: tc.brand,
-                activeTrackColor: tc.brandBg,
-                inactiveThumbColor: tc.textMuted,
-                inactiveTrackColor: tc.surface,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -219,7 +220,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       decoration: BoxDecoration(
         color: tc.card,
         border: Border.all(color: tc.border),
-        borderRadius: BorderRadius.circular(rLarge),
+        borderRadius: BorderRadius.circular(rCard),
       ),
       child: Column(
         children: [
@@ -257,7 +258,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       decoration: BoxDecoration(
         color: tc.card,
         border: Border.all(color: tc.border),
-        borderRadius: BorderRadius.circular(rLarge),
+        borderRadius: BorderRadius.circular(rCard),
       ),
       child: Padding(
         padding:
@@ -293,10 +294,6 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
                   value: config.enabled,
                   onChanged: (value) =>
                       unawaited(_setEnabled(config.id, value)),
-                  activeThumbColor: tc.brand,
-                  activeTrackColor: tc.brandBg,
-                  inactiveThumbColor: tc.textMuted,
-                  inactiveTrackColor: tc.surface,
                 ),
                 PopupMenuButton<String>(
                   tooltip: UiText.t('更多', 'More'),
@@ -441,7 +438,8 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: tc.warnBg,
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rCard),
+        border: Border.all(color: tc.warnLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -632,7 +630,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: tc.textMuted, fontSize: fMicro),
             ),
-            trailing: Icon(Icons.open_in_new, size: 14, color: tc.brand),
+            trailing: Icon(Icons.open_in_new, size: 14, color: tc.run),
             onTap: () => unawaited(_readResource(runtime, resource)),
           ),
       ],
@@ -668,7 +666,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: tc.textMuted, fontSize: fMicro),
             ),
-            trailing: Icon(Icons.open_in_new, size: 14, color: tc.brand),
+            trailing: Icon(Icons.open_in_new, size: 14, color: tc.run),
             onTap: () => unawaited(_getPrompt(runtime, prompt)),
           ),
       ],
@@ -690,16 +688,18 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
             width: double.infinity,
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: tc.surface,
-              borderRadius: BorderRadius.circular(rSmall),
+              color: tc.terminalBg,
+              borderRadius: BorderRadius.circular(rCard),
+              border: Border.all(color: tc.hairline),
             ),
             child: SelectableText(
               logs.join('\n'),
               style: TextStyle(
                 color: tc.textMuted,
                 fontSize: fMicro,
-                fontFamily: 'JetBrainsMono',
+                fontFamily: kMonoFontFamily,
                 fontFamilyFallback: kMonoFontFallback,
+                fontFeatures: kTabularFigures,
                 height: 1.35,
               ),
             ),
@@ -714,10 +714,14 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Text(
         text,
+        // v4 §5 表头口径：mono 10 大写 0.09em t4。
         style: TextStyle(
-          color: tc.textSub,
-          fontSize: fMicro,
+          color: tc.textMuted,
+          fontSize: fMini,
           fontWeight: FontWeight.w600,
+          letterSpacing: fMini * kTrackingLabel,
+          fontFamily: kMonoFontFamily,
+          fontFamilyFallback: kMonoFontFallback,
         ),
       ),
     );
@@ -745,7 +749,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(rFull),
+        borderRadius: BorderRadius.circular(rXSmall),
       ),
       child: Text(
         text,
@@ -1301,8 +1305,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: tc.surface,
-                        borderRadius: BorderRadius.circular(rSmall),
+                        color: tc.dataCard,
+                        borderRadius: BorderRadius.circular(rCard),
+                        border: Border.all(color: tc.hairline),
                       ),
                       child: Text(
                         UiText.t(
@@ -1340,7 +1345,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   FilledButton(
                     onPressed: _save,
                     style: FilledButton.styleFrom(
-                      backgroundColor: tc.brand,
+                      backgroundColor: tc.run,
                       foregroundColor: tc.onAccent,
                     ),
                     child: Text(_enabled
@@ -1372,7 +1377,10 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
         labelText: label,
         hintText: hint,
         isDense: true,
-        border: const OutlineInputBorder(),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(rInput),
+          borderSide: BorderSide(color: ThemeColors.of(context).border),
+        ),
       ),
     );
   }
@@ -1398,10 +1406,6 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
         Switch(
           value: value,
           onChanged: onChanged,
-          activeThumbColor: tc.brand,
-          activeTrackColor: tc.brandBg,
-          inactiveThumbColor: tc.textMuted,
-          inactiveTrackColor: tc.surface,
         ),
       ],
     );

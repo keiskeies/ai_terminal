@@ -16,8 +16,9 @@ String fmtRate(double kb) {
 String fmtBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  if (bytes < 1024 * 1024 * 1024)
+  if (bytes < 1024 * 1024 * 1024) {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
   return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
 
@@ -71,12 +72,15 @@ Widget netTableRow(
   bool isHeader = false,
   Color? issuesColor,
 }) {
+  // v4：表头 = mono 10 大写 0.08em t4；数据行 = mono 11 等宽数字 t3。
   final style = TextStyle(
-    fontSize: fMicro,
+    fontSize: isHeader ? fMini : fMicro,
     color: isHeader ? tc.textMuted : tc.textSub,
-    fontWeight: isHeader ? FontWeight.w500 : FontWeight.normal,
-    fontFamily: isHeader ? null : 'JetBrainsMono',
-    fontFamilyFallback: isHeader ? null : kMonoFontFallback,
+    fontWeight: isHeader ? FontWeight.w600 : FontWeight.normal,
+    fontFamily: kMonoFontFamily,
+    fontFamilyFallback: kMonoFontFallback,
+    letterSpacing: isHeader ? fMini * kTrackingCaption : null,
+    fontFeatures: isHeader ? null : kTabularFigures,
   );
   final issuesStyle = style.copyWith(
     color: issuesColor ?? style.color,
@@ -88,27 +92,31 @@ Widget netTableRow(
       children: [
         SizedBox(
           width: 70,
-          child: Text(name, style: style, overflow: TextOverflow.ellipsis),
+          child: Text(isHeader ? name.toUpperCase() : name,
+              style: style, overflow: TextOverflow.ellipsis),
         ),
         Expanded(
           flex: 3,
           child: Align(
             alignment: Alignment.centerRight,
-            child: Text(traffic, style: style, overflow: TextOverflow.ellipsis),
+            child: Text(isHeader ? traffic.toUpperCase() : traffic,
+                style: style, overflow: TextOverflow.ellipsis),
           ),
         ),
         Expanded(
           flex: 3,
           child: Align(
             alignment: Alignment.centerRight,
-            child: Text(rate, style: style, overflow: TextOverflow.ellipsis),
+            child: Text(isHeader ? rate.toUpperCase() : rate,
+                style: style, overflow: TextOverflow.ellipsis),
           ),
         ),
         SizedBox(
           width: 36,
           child: Align(
             alignment: Alignment.centerRight,
-            child: Text(issues, style: issuesStyle),
+            child: Text(isHeader ? issues.toUpperCase() : issues,
+                style: issuesStyle),
           ),
         ),
       ],
@@ -129,23 +137,27 @@ Widget diskTableRow(
   final barColor =
       isHeader ? tc.textMuted : monitorColorByPercent(usePercent, tc);
   final rowStyle = TextStyle(
-    fontSize: fMicro,
+    fontSize: isHeader ? fMini : fMicro,
     color: textColor,
-    fontWeight: FontWeight.w500,
-    fontFamily: 'JetBrainsMono',
+    fontWeight: isHeader ? FontWeight.w600 : FontWeight.w500,
+    fontFamily: kMonoFontFamily,
     fontFamilyFallback: kMonoFontFallback,
+    letterSpacing: isHeader ? fMini * kTrackingCaption : null,
+    fontFeatures: isHeader ? null : kTabularFigures,
   );
 
   final headerRow = Row(
     children: [
-      SizedBox(width: 70, child: Text(mount, style: rowStyle)),
+      SizedBox(
+          width: 70,
+          child: Text(isHeader ? mount.toUpperCase() : mount, style: rowStyle)),
       const SizedBox(width: 6),
-      Expanded(child: Text(used, style: rowStyle)),
+      Expanded(child: Text(isHeader ? used.toUpperCase() : used, style: rowStyle)),
       const SizedBox(width: 6),
       SizedBox(
         width: 50,
         child: Text(
-          percent,
+          isHeader ? percent.toUpperCase() : percent,
           style: rowStyle.copyWith(
             color: isHeader ? tc.textMuted : barColor,
             fontWeight: FontWeight.w600,
@@ -176,8 +188,8 @@ Widget diskTableRow(
         Container(
           height: 4,
           decoration: BoxDecoration(
-            color: tc.border.withValues(alpha: 0.3),
-            borderRadius: BorderRadius.circular(2),
+            color: tc.border,
+            borderRadius: BorderRadius.circular(rXSmall),
           ),
           child: LayoutBuilder(
             builder: (ctx, constraints) {
@@ -189,7 +201,7 @@ Widget diskTableRow(
                   width: w,
                   decoration: BoxDecoration(
                     color: barColor,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(rXSmall),
                   ),
                 ),
               );
@@ -224,9 +236,10 @@ Widget twoColumnRows(ThemeColors tc, List<(String, String)> rows) {
                   style: TextStyle(
                     fontSize: fMicro,
                     color: tc.textSub,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     fontWeight: FontWeight.w500,
+                    fontFeatures: kTabularFigures,
                   ),
                   textAlign: TextAlign.right,
                 ),
@@ -255,8 +268,8 @@ Widget usageBar(ThemeColors tc, double percent, Color color,
   return Container(
     height: height,
     decoration: BoxDecoration(
-      color: tc.border.withValues(alpha: 0.3),
-      borderRadius: BorderRadius.circular(height / 2),
+      color: tc.border,
+      borderRadius: BorderRadius.circular(rXSmall),
     ),
     child: LayoutBuilder(
       builder: (ctx, constraints) {
@@ -267,7 +280,7 @@ Widget usageBar(ThemeColors tc, double percent, Color color,
             width: w,
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(height / 2),
+              borderRadius: BorderRadius.circular(rXSmall),
             ),
           ),
         );

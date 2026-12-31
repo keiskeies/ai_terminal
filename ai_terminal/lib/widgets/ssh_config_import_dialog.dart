@@ -119,13 +119,15 @@ class _SshConfigImportDialogState extends ConsumerState<SshConfigImportDialog> {
     final entries = result?.entries ?? const <SshConfigEntry>[];
 
     return AlertDialog(
-      backgroundColor: tc.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(rLarge),
-      ),
+      // v4 modal 由 dialogTheme 兜底（s1 底 / rLarge / borderStrong / 无 elevation）；
+      // 这里只补字体层级与路径读数的等宽口径。
       title: Text(
         UiText.t('导入 SSH 配置', 'Import SSH config'),
-        style: const TextStyle(fontSize: fBody, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          fontSize: fBody,
+          fontWeight: FontWeight.w700,
+          letterSpacing: fBody * kTrackingTitle,
+        ),
       ),
       content: SizedBox(
         width: 460,
@@ -142,7 +144,11 @@ class _SshConfigImportDialogState extends ConsumerState<SshConfigImportDialog> {
                     children: [
                       Text(
                         _source?.path ?? '',
-                        style: TextStyle(color: tc.textMuted, fontSize: fMicro),
+                        style: TextStyle(
+                            color: tc.textMuted,
+                            fontSize: fMicro,
+                            fontFamily: kMonoFontFamily,
+                            fontFamilyFallback: kMonoFontFallback),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -181,7 +187,10 @@ class _SshConfigImportDialogState extends ConsumerState<SshConfigImportDialog> {
                           UiText.t('解析提示', 'Parse notes'),
                           style: TextStyle(
                               color: tc.textSub,
-                              fontSize: fMicro,
+                              fontSize: fMini,
+                              fontFamily: kMonoFontFamily,
+                              fontFamilyFallback: kMonoFontFallback,
+                              letterSpacing: fMini * kTrackingCaption,
                               fontWeight: FontWeight.w600),
                         ),
                         ConstrainedBox(
@@ -233,7 +242,11 @@ class _SshConfigImportDialogState extends ConsumerState<SshConfigImportDialog> {
             if (_source != null && _source!.path.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(_source!.path,
-                  style: TextStyle(color: tc.textMuted, fontSize: fMicro)),
+                  style: TextStyle(
+                      color: tc.textMuted,
+                      fontSize: fMicro,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback)),
             ],
           ],
         ),
@@ -263,6 +276,8 @@ class _SshConfigImportDialogState extends ConsumerState<SshConfigImportDialog> {
                     '${e.alias}  →  ${e.username}@${e.host}:${e.port}',
                     style: TextStyle(
                       fontSize: fSmall,
+                      fontFamily: kMonoFontFamily,
+                      fontFamilyFallback: kMonoFontFallback,
                       color: isDuplicate ? tc.textMuted : tc.textMain,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -284,8 +299,20 @@ class _SshConfigImportDialogState extends ConsumerState<SshConfigImportDialog> {
               ),
             ),
             if (isDuplicate)
-              Text(UiText.t('已存在', 'exists'),
-                  style: TextStyle(color: tc.warn, fontSize: fMicro)),
+              // 等待/冲突语义用 warn 色小字（v4 贴片：warnWash 底 + warn 边）。
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: tc.warnBg,
+                  borderRadius: BorderRadius.circular(rXSmall),
+                  border: Border.all(color: tc.warnLine),
+                ),
+                child: Text(UiText.t('已存在', 'exists'),
+                    style: TextStyle(
+                        color: tc.warn,
+                        fontSize: fMini,
+                        fontWeight: FontWeight.w600)),
+              ),
           ],
         ),
       ),

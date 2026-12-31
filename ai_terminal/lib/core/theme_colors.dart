@@ -3,6 +3,10 @@ import 'constants.dart';
 
 /// 主题感知颜色工具 - 根据当前主题自动返回深色/浅色模式对应的颜色
 /// 使用方式：ThemeColors.of(context).bg
+///
+/// v4「工业仪表」状态语法：
+///   run（蓝）= 正在发生 / 主操作 / 焦点；accent / ok（绿）= 完成 / 在线 / 品牌标记；
+///   warn / gold（琥珀）= 等待决定；error（红）= 失败 / 拦截。
 class ThemeColors {
   final bool isLight;
 
@@ -12,7 +16,8 @@ class ThemeColors {
     return ThemeColors._(Theme.of(context).brightness == Brightness.light);
   }
 
-  // 背景
+  /// 6 档表面阶梯：inset（终端/代码）< canvas（窗口底）< s1 卡片 < s2 悬停/数据卡
+  /// < s3 浮层 < s4 选中/控件底（浅色顺序不同，见 constants.dart）。
   Color get bg => isLight ? cBgLight : cBg;
   Color get card => isLight ? cCardLight : cCard;
   Color get cardElevated => isLight ? cCardElevatedLight : cCardElevated;
@@ -34,10 +39,21 @@ class ThemeColors {
 
   Color get surface => isLight ? cSurfaceLight : cSurface;
 
+  /// 浮层/弹窗轮廓：34%（深）/ 38%（浅），比普通线强一档，浮层不靠阴影也能立住。
+  Color get borderStrong => isLight ? cBorderStrongLight : cBorderStrong;
+
   // 边框
   Color get border => isLight ? cBorderLightTheme : cBorder;
   Color get borderHover => isLight ? cBorderLightHover : cBorderHover;
   Color get hairline => isLight ? cHairlineLight : cHairline;
+
+  /// 24px 坐标纸网格线（只给大面积底，不给卡片内）。
+  Color get grid => isLight ? cGridLight : cGrid;
+  Color get gridStrong => isLight ? cGridStrongLight : cGridStrong;
+
+  /// 熄灭态 LED 方点 / 进度条刻度线。
+  Color get ledOff => isLight ? cLedOffLight : cLedOff;
+  Color get tick => isLight ? cTickLight : cTick;
 
   // 文字
   Color get textMain => isLight ? cTextMainLight : cTextMain;
@@ -50,48 +66,65 @@ class ThemeColors {
   Color get terminalOutput => isLight ? cTerminalOutputLight : cTerminalOutput;
   Color get terminalGreen => isLight ? cTerminalGreenLight : cTerminalGreen;
 
+  /// 弹层蒙层底色（66% 不透明，配合 InstrumentScrim 扫描线使用）。
+  Color get scrim => isLight ? cScrimLight : cScrim;
+
+  /// 输入框底：canvas 档，与卡片(s1)/浮层(s3)区分开（v4 `.fieldm` 口径）。
+  Color get inputFill => bg;
+
+  /// 浮影：深色 72% 黑 + 1px 轮廓环；浅色 18%/8% 双层。只有浮层可用。
+  List<BoxShadow> get shadowFloat => isLight ? shadowFloatLight : shadowFloatDark;
+
   // Agent
   Color get agentGreen => isLight ? cAgentGreenLightMode : cStatusOk;
   Color get agentGreenLight => isLight ? cAgentGreenLightMode : cStatusOk;
 
-  // 石墨青品牌/语义色（浅色主题继续使用现有蓝色主色，避免白底青字对比度不足）
+  // run 蓝（主操作/焦点/运行）
   Color get brand => isLight ? cBrandLight : cBrand;
   Color get brandHover => isLight ? cBrandLightHover : cBrandHover;
   Color get brandPressed => isLight ? cBrandLightPressed : cBrandPressed;
   Color get brandBg => isLight ? cBrandLightBg : cBrandBg;
+  Color get run => brand;
+  Color get runHi => brandHover;
+  Color get runPressed => brandPressed;
+  Color get runBg => brandBg;
+  Color get runLine => isLight ? cRunLineLight : cRunLine;
 
   /// 实心品牌色/语义色（按钮、开关、实心标签）上的前景色。
-  /// 深色主题的品牌青/状态色是亮色，前景取近黑；浅色主题是深色，前景取白。
-  Color get onAccent => isLight ? Colors.white : cBg;
+  /// 深色主题填充是亮色 → 近黑墨 #071000（对 run 6.75 / accent 8.04）；浅色主题填充是深色 → 白。
+  Color get onAccent => isLight ? cOnAccentLight : cOnAccentDark;
+
+  // 琥珀（等待决定 / 台账）
   Color get gold => isLight ? cGoldLight : cGold;
   Color get goldBg => isLight ? cGoldBgLight : cGoldBg;
-  Color get ok => isLight ? cStatusOkLight : cStatusOk;
-  Color get okBg => isLight ? cStatusOkBgLight : cStatusOkBg;
   Color get warn => isLight ? cStatusWarnLight : cStatusWarn;
   Color get warnBg => isLight ? cStatusWarnBgLight : cStatusWarnBg;
+  Color get warnLine => isLight ? cWarnLineLight : cWarnLine;
+
+  // 红（失败 / 拦截）
   Color get error => isLight ? cStatusErrorLight : cStatusError;
   Color get errorBg => isLight ? cStatusErrorBgLight : cStatusErrorBg;
+  Color get errorLine => isLight ? cErrorLineLight : cErrorLine;
+
+  // 绿（完成 / 在线 / 品牌标记）
+  Color get ok => isLight ? cStatusOkLight : cStatusOk;
+  Color get okBg => isLight ? cStatusOkBgLight : cStatusOkBg;
+  Color get okLine => isLight ? cOkLineLight : cOkLine;
+  Color get accent => ok;
+  Color get accentHi => isLight ? cAccentHiLight : cAccentHi;
+  Color get accentLo => isLight ? cAccentLoLight : cAccentLo;
+  Color get accentBg => okBg;
 
   // 用户消息是"引用块"：与 demo 一致的近底色 + 极淡顶部染色 + 1px 细边框，
-  // 不用整块高饱和青绿。AI 回答不再套气泡，这里也不再承担两个气泡对等堆叠的
-  // 对比职责，视觉权重落在边框与角色标签上。
-  // 深色直接取 demo 的 #0E1D1A / #1E3A34；浅色按同样的明度关系反推：白底上
-  // 无法"再提亮"，所以卡片比面板(cCardLight)略沉一档、边框再沉一档带青，
-  // 既避开原来 #E1F2F0 整块亮青在浅色主题里的刺眼感，也保持"独立引用区"语义。
-  Color get userBubble =>
-      isLight ? const Color(0xFFF1F8F6) : const Color(0xFF0E1D1A);
-  Color get userBubbleBorder =>
-      isLight ? const Color(0xFFC9DFD9) : const Color(0xFF1E3A34);
+  // 不用整块高饱和气泡。WP2 会把用户消息改为左侧刻度条 + YOU 标签，以下 getter 保留兼容。
+  Color get userBubble => isLight ? cCardDataLight : cCardData;
+  Color get userBubbleBorder => isLight ? cBorderStrongLight : cBorderStrong;
 
-  /// demo 的 `.ucard` 有一层 180° 极淡渐变（顶部 4.5% 品牌青 → 60% 处透明）。
-  /// 折进 BoxDecoration.gradient 的两段实色：深色顶部略亮带青，浅色顶部提亮到
-  /// 近白，都是"顶部一层高光"，深浅语义一致。与 color 互斥，调用处只给 gradient。
+  /// 引用块顶部一层极淡高光（与 color 互斥，调用处只给 gradient）。
   LinearGradient get userBubbleGradient => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         stops: const [0.0, 0.6],
-        colors: isLight
-            ? [const Color(0xFFFAFDFC), userBubble]
-            : [const Color(0xFF102620), userBubble],
+        colors: [Color.alphaBlend(runBg, userBubble), userBubble],
       );
 }

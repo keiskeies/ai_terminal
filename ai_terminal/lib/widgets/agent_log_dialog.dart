@@ -176,18 +176,20 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color:
-              selected ? tc.brand.withValues(alpha: 0.14) : Colors.transparent,
-          borderRadius: BorderRadius.circular(rFull),
+          // v4 方角筛选贴片：选中 = runWash 底 + run 边 + run 字。
+          color: selected ? tc.runBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(rXSmall),
           border: Border.all(
-            color: selected ? tc.brand.withValues(alpha: 0.5) : tc.border,
+            color: selected ? tc.run : tc.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: fMicro,
-            color: selected ? tc.brand : tc.textSub,
+            fontFamily: kMonoFontFamily,
+            fontFamilyFallback: kMonoFontFallback,
+            color: selected ? tc.run : tc.textSub,
             fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
@@ -204,9 +206,13 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
     // 两个按钮） intrinsic 宽度就超了；窄屏让日志器基本占满宽度。
     final dialogWidth = screenWidth * (screenWidth < 520 ? 0.94 : 0.78);
     return Dialog(
+      // v4 modal：s1 底 + rLarge + 1px 强描边 + 无 elevation。
       backgroundColor: tc.card,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rLarge),
+        side: BorderSide(color: tc.borderStrong),
+      ),
       child: Container(
         width: dialogWidth,
         height: MediaQuery.sizeOf(context).height * 0.7,
@@ -216,7 +222,7 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
           children: [
             Row(
               children: [
-                Icon(Icons.terminal, color: tc.brand, size: 18),
+                Icon(Icons.terminal, color: tc.run, size: 18),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(UiText.t('Agent 日志', 'Agent logs'),
@@ -225,7 +231,8 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                       style: TextStyle(
                           color: tc.textMain,
                           fontSize: fBody,
-                          fontWeight: FontWeight.w600)),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: fBody * kTrackingTitle)),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -280,7 +287,7 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(rFull),
+                    borderRadius: BorderRadius.circular(rXSmall),
                     border: Border.all(color: tc.border),
                   ),
                   child: DropdownButtonHideUnderline(
@@ -290,7 +297,11 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                       dropdownColor: tc.cardElevated,
                       icon: Icon(Icons.arrow_drop_down,
                           size: 16, color: tc.textSub),
-                      style: TextStyle(fontSize: fMicro, color: tc.textSub),
+                      style: TextStyle(
+                          fontSize: fMicro,
+                          fontFamily: kMonoFontFamily,
+                          fontFamilyFallback: kMonoFontFallback,
+                          color: tc.textSub),
                       hint: Text(UiText.t('全部 tag', 'All tags'),
                           style:
                               TextStyle(fontSize: fMicro, color: tc.textSub)),
@@ -317,13 +328,11 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: _currentTaskOnly
-                          ? tc.brand.withValues(alpha: 0.14)
+                          ? tc.runBg
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(rFull),
+                      borderRadius: BorderRadius.circular(rXSmall),
                       border: Border.all(
-                        color: _currentTaskOnly
-                            ? tc.brand.withValues(alpha: 0.5)
-                            : tc.border,
+                        color: _currentTaskOnly ? tc.run : tc.border,
                       ),
                     ),
                     child: Row(
@@ -334,14 +343,15 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                               ? Icons.check_box_outlined
                               : Icons.check_box_outline_blank,
                           size: 13,
-                          color: _currentTaskOnly ? tc.brand : tc.textSub,
+                          color: _currentTaskOnly ? tc.run : tc.textSub,
                         ),
                         const SizedBox(width: 4),
                         Text(UiText.t('只看本次任务', 'This task only'),
                             style: TextStyle(
                                 fontSize: fMicro,
-                                color:
-                                    _currentTaskOnly ? tc.brand : tc.textSub)),
+                                color: _currentTaskOnly
+                                    ? tc.run
+                                    : tc.textSub)),
                       ],
                     ),
                   ),
@@ -354,8 +364,10 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
+                      // 设计稿 .diff：canvas 底 + hairline 细线 rXSmall。
                       color: tc.bg,
-                      borderRadius: BorderRadius.circular(rSmall),
+                      borderRadius: BorderRadius.circular(rXSmall),
+                      border: Border.all(color: tc.hairline),
                     ),
                     child: SelectionArea(
                       child: ListView.builder(
@@ -377,9 +389,7 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                                 if (e.tag.isNotEmpty) ...[
                                   TextSpan(
                                     text: '${e.tag}  ',
-                                    style: TextStyle(
-                                        color:
-                                            tc.brand.withValues(alpha: 0.75)),
+                                    style: TextStyle(color: tc.run),
                                   ),
                                 ],
                                 TextSpan(
@@ -387,7 +397,7 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                                     style: TextStyle(color: color)),
                               ]),
                               style: const TextStyle(
-                                fontFamily: 'JetBrainsMono',
+                                fontFamily: kMonoFontFamily,
                                 fontFamilyFallback: kMonoFontFallback,
                                 fontSize: fMicro,
                                 height: 1.45,
@@ -416,14 +426,11 @@ class _AgentLogDialogState extends State<AgentLogDialog> {
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
+                            // v4 方角：s3 底 + 细边，无硬编码黑影（浮层阴影走 tc.shadowFloat）。
                             color: tc.cardElevated,
-                            borderRadius: BorderRadius.circular(rFull),
+                            borderRadius: BorderRadius.circular(rXSmall),
                             border: Border.all(color: tc.border),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.3),
-                                  blurRadius: 6)
-                            ],
+                            boxShadow: tc.shadowFloat,
                           ),
                           child: Icon(Icons.keyboard_arrow_down,
                               size: 18, color: tc.textSub),

@@ -13,6 +13,7 @@ import '../models/knowledge_rule.dart';
 import '../providers/knowledge_rule_provider.dart';
 import '../services/daos.dart';
 import '../core/l10n_holder.dart';
+import '../widgets/instrument.dart';
 
 const _uuid = Uuid();
 
@@ -150,7 +151,8 @@ class _KnowledgeRulesPageState extends ConsumerState<KnowledgeRulesPage> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: tc.error),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: tc.error, foregroundColor: tc.onAccent),
             child: Text(l10n.delete),
           ),
         ],
@@ -182,10 +184,14 @@ class _KnowledgeRulesPageState extends ConsumerState<KnowledgeRulesPage> {
           ),
         ],
       ),
-      body: rules.isEmpty ? _buildEmptyState() : _buildList(rules),
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: rules.isEmpty ? _buildEmptyState() : _buildList(rules),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showEditDialog(),
-        backgroundColor: tc.brand,
+        backgroundColor: tc.run,
         child: Icon(Icons.add, color: tc.onAccent),
       ),
     );
@@ -234,9 +240,15 @@ class _KnowledgeRulesPageState extends ConsumerState<KnowledgeRulesPage> {
   Widget _buildCard(KnowledgeRule rule) {
     final tc = ThemeColors.of(context);
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: tc.card,
+      margin: const EdgeInsets.only(bottom: pCompact),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rCard),
+        side: BorderSide(color: tc.border),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+        padding: const EdgeInsets.fromLTRB(pCompact, pXSmall, pXSmall, pCompact),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -273,7 +285,7 @@ class _KnowledgeRulesPageState extends ConsumerState<KnowledgeRulesPage> {
                     rule.strict
                         ? UiText.t('严格', 'Strict')
                         : UiText.t('建议', 'Suggested'),
-                    rule.strict ? tc.warn : tc.brand,
+                    rule.strict ? tc.warn : tc.run,
                   ),
                   // 作用域用 gold（第二种强调色）而不是旧紫：紫 #8B5CF6
                   // 不在石墨青配色阶梯里，出现在设置系页面里格外突兀。
@@ -300,13 +312,15 @@ class _KnowledgeRulesPageState extends ConsumerState<KnowledgeRulesPage> {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: tc.terminalBg,
-                    borderRadius: BorderRadius.circular(rSmall),
+                    borderRadius: BorderRadius.circular(rCard),
+                    border: Border.all(color: tc.hairline),
                   ),
                   child: SelectableText(
                     rule.commands.trim(),
                     style: TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures,
                       fontSize: fMono,
                       color: tc.terminalGreen,
                     ),
@@ -437,6 +451,10 @@ class _KnowledgeRuleEditDialogState extends State<KnowledgeRuleEditDialog> {
 
     return AlertDialog(
       backgroundColor: tc.cardElevated,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rCard),
+        side: BorderSide(color: tc.border),
+      ),
       insetPadding: const EdgeInsets.all(pStandard * 2),
       title: Text(
         widget.rule != null
@@ -499,8 +517,9 @@ class _KnowledgeRuleEditDialogState extends State<KnowledgeRuleEditDialog> {
                     hintStyle: TextStyle(color: tc.textSub, fontSize: fSmall),
                   ),
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
                     fontSize: fMono,
                     color: tc.terminalGreen,
                   ),

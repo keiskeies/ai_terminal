@@ -10,6 +10,10 @@ import '../services/mcp_tool_adapter.dart';
 import '../providers/app_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_toast.dart';
+import '../widgets/instrument.dart';
+
+/// 搜索框高 34：v4 §5 搜索框口径；窄屏改走 InstrumentField 的 40 触控下限。
+const double _kSearchFieldHeight = 34.0;
 
 class AuditLogPage extends ConsumerStatefulWidget {
   final String? hostId;
@@ -27,6 +31,7 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
   String? _filterHostId;
   String _searchQuery = '';
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
 
   @override
   void initState() {
@@ -38,6 +43,7 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -107,19 +113,18 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
     );
   }
 
-  Color _safetyColor(String level) {
-    final tc = ThemeColors.of(context);
+  /// 安全等级 → 仪表状态（v4：ok=已验证安全 / warn=警告 / error=危险或拦截 / idle=未验证）。
+  InstrumentState _safetyState(String level) {
     switch (level) {
       case 'safe':
-        return tc.ok;
+        return InstrumentState.done;
       case 'warning':
-        return tc.warn;
+        return InstrumentState.waiting;
       case 'danger':
-        return tc.error;
       case 'blocked':
-        return tc.error;
+        return InstrumentState.blocked;
       default:
-        return ThemeColors.of(context).textSub;
+        return InstrumentState.untested;
     }
   }
 
@@ -201,11 +206,13 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: Column(
-            children: [
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              children: [
               // 裁剪前告知（§9.2）：保留期裁剪会先导出再删，但用户有权知道
               // "旧记录已被导出到哪"。不提示等于换了地方悄悄搬走他的证据。
               if (AuditLogsDao.exportNoticePending &&
@@ -235,50 +242,48 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
                     ],
                   ),
                 ),
-              // 搜索框
+              // 搜索框：v4 §5 口径——34 高、rButton(2) 方角、canvas 底、focus run 边框+外环
               Padding(
                 padding: const EdgeInsets.symmetric(
                     horizontal: pStandard, vertical: 8),
-                child: TextField(
-                  controller: _searchController,
-                  style: TextStyle(color: tc.textMain, fontSize: fBody),
-                  decoration: InputDecoration(
-                    hintText: l10n.auditLogSearchHint,
-                    hintStyle: TextStyle(color: tc.textSub, fontSize: fSmall),
-                    prefixIcon: Icon(Icons.search, size: 18, color: tc.textSub),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon:
-                                Icon(Icons.clear, size: 18, color: tc.textSub),
-                            onPressed: () {
-                              _searchController.clear();
-                              _searchQuery = '';
-                              _applyFilter();
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: tc.card,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(rSmall),
-                      borderSide: BorderSide(color: tc.border),
+                child: InstrumentField(
+                  height: _kSearchFieldHeight,
+                  focusNode: _searchFocus,
+                  padding: const EdgeInsets.only(left: 10),
+                  child: TextField(
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    style: TextStyle(color: tc.textMain, fontSize: fBody),
+                    cursorColor: tc.run,
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      hintText: l10n.auditLogSearchHint,
+                      hintStyle: TextStyle(color: tc.textSub, fontSize: fSmall),
+                      prefixIcon: Icon(Icons.search, size: 18, color: tc.textSub),
+                      prefixIconConstraints:
+                          const BoxConstraints(minWidth: 26, minHeight: 26),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon:
+                                  Icon(Icons.clear, size: 18, color: tc.textSub),
+                              onPressed: () {
+                                _searchController.clear();
+                                _searchQuery = '';
+                                _applyFilter();
+                              },
+                            )
+                          : null,
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(rSmall),
-                      borderSide: BorderSide(color: tc.border),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(rSmall),
-                      borderSide: BorderSide(color: tc.brand),
-                    ),
-                    isDense: true,
+                    onChanged: (value) {
+                      _searchQuery = value.trim();
+                      _applyFilter();
+                    },
                   ),
-                  onChanged: (value) {
-                    _searchQuery = value.trim();
-                    _applyFilter();
-                  },
                 ),
               ),
               Expanded(
@@ -308,7 +313,8 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
                         },
                       ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -345,60 +351,44 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
     }
 
     return Card(
+      color: tc.card,
+      elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rCard),
+        side: BorderSide(color: tc.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(pCompact),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 头部：安全等级 + 时间 + 执行状态
+            // 头部：安全等级徽标 + 时间 + 执行状态徽标（v4 §5：方角 2 状态槽）
             Row(
               children: [
-                Icon(_safetyIcon(safetyLevel),
-                    size: 16, color: _safetyColor(safetyLevel)),
-                const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: _safetyColor(safetyLevel).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(rXSmall),
-                    border: Border.all(
-                        color:
-                            _safetyColor(safetyLevel).withValues(alpha: 0.2)),
-                  ),
-                  child: Text(
-                    _safetyLabel(safetyLevel),
-                    style: TextStyle(
-                      fontSize: fMicro,
-                      color: _safetyColor(safetyLevel),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                StatusBadge(
+                  state: _safetyState(safetyLevel),
+                  label: _safetyLabel(safetyLevel),
+                  dense: true,
+                  icon: _safetyIcon(safetyLevel),
                 ),
                 const Spacer(),
                 Text(formattedTime,
                     style: TextStyle(
                         fontSize: fMicro,
-                        color: tc.textMuted,
-                        fontFamily: 'JetBrainsMono',
-                        fontFamilyFallback: kMonoFontFallback)),
+                        color: tc.textSub,
+                        fontFamily: kMonoFontFamily,
+                        fontFamilyFallback: kMonoFontFallback,
+                        fontFeatures: kTabularFigures)),
                 const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: (executed ? tc.ok : tc.error).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(rXSmall),
-                  ),
-                  child: Text(
-                    executed ? l10n.auditLogExecuted : l10n.auditLogNotExecuted,
-                    style: TextStyle(
-                      fontSize: fMicro,
-                      color: executed ? tc.ok : tc.error,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                StatusBadge(
+                  state: executed
+                      ? InstrumentState.done
+                      : InstrumentState.blocked,
+                  label: executed
+                      ? l10n.auditLogExecuted
+                      : l10n.auditLogNotExecuted,
+                  dense: true,
                 ),
               ],
             ),
@@ -406,7 +396,7 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
             // 命令
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(pSmall),
               decoration: BoxDecoration(
                 color: tc.bg,
                 borderRadius: BorderRadius.circular(rXSmall),
@@ -414,8 +404,9 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
               child: SelectableText(
                 command,
                 style: TextStyle(
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
+                  fontFeatures: kTabularFigures,
                   fontSize: fMono,
                   color: tc.terminalGreen,
                 ),
@@ -453,8 +444,9 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
                       child: Text(
                         output,
                         style: TextStyle(
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: kMonoFontFamily,
                           fontFamilyFallback: kMonoFontFallback,
+                          fontFeatures: kTabularFigures,
                           fontSize: fMicro,
                           color: tc.textSub,
                         ),

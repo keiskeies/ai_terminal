@@ -318,7 +318,8 @@ class CardX extends StatelessWidget {
         color: color ?? tc.card,
         borderRadius: borderRadius ?? BorderRadius.circular(rCard),
         border: Border.all(color: borderColor ?? tc.border, width: 1),
-        boxShadow: shadows ?? shadowSm,
+        // v4：卡片无阴影，层级靠 6 档表面阶梯 + 1px 线；shadows 仅在调用方显式给出时绘制。
+        boxShadow: shadows,
       ),
       child: child,
     );
@@ -349,9 +350,9 @@ class Popover extends StatelessWidget {
           maxHeight != null ? BoxConstraints(maxHeight: maxHeight!) : null,
       decoration: BoxDecoration(
         color: tc.cardElevated,
-        borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: tc.border, width: 1),
-        boxShadow: shadowLg,
+        borderRadius: BorderRadius.circular(rFloat),
+        border: Border.all(color: tc.borderStrong, width: 1),
+        boxShadow: tc.shadowFloat,
       ),
       padding: padding ?? const EdgeInsets.all(6),
       child: child,

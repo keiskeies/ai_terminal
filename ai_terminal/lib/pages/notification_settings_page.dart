@@ -4,6 +4,13 @@ import '../core/theme_colors.dart';
 import '../l10n/app_localizations.dart';
 import '../services/notification_service.dart';
 import '../core/app_toast.dart';
+import '../widgets/instrument.dart';
+
+/// 分节标题字号 19：v4 §5「分节标题 19/700/(-0.03em)」。
+const double _kSectionTitleSize = 19.0;
+
+/// 分节标题字距 -0.03em：收紧后读作仪表题头。
+const double _kSectionTitleTracking = -0.03;
 
 /// 任务完成通知设置页
 ///
@@ -151,17 +158,22 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.notificationTitle)),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView(
             padding: const EdgeInsets.all(pStandard),
             children: [
               // 启用开关
               Card(
+                elevation: 0,
                 color: tc.card,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(rCard)),
+                    borderRadius: BorderRadius.circular(rCard),
+                    side: BorderSide(color: tc.border)),
                 child: Padding(
                   padding: const EdgeInsets.all(pStandard),
                   child: Row(
@@ -189,7 +201,6 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                       ),
                       Switch(
                         value: _enabled,
-                        activeThumbColor: tc.warn,
                         onChanged: (v) => setState(() => _enabled = v),
                       ),
                     ],
@@ -203,9 +214,11 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 // Webhook URL
                 _buildSectionTitle(l10n.notificationWebhookUrl),
                 Card(
+                  elevation: 0,
                   color: tc.card,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(rCard)),
+                      borderRadius: BorderRadius.circular(rCard),
+                      side: BorderSide(color: tc.border)),
                   child: Padding(
                     padding: const EdgeInsets.all(pStandard),
                     child: Column(
@@ -221,20 +234,20 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                             hintStyle: TextStyle(
                                 color: tc.textMuted, fontSize: fSmall),
                             filled: true,
-                            fillColor: tc.bg,
+                            fillColor: tc.inputFill,
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 10),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(rSmall),
+                              borderRadius: BorderRadius.circular(rInput),
                               borderSide: BorderSide(color: tc.border),
                             ),
                             enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(rSmall),
+                              borderRadius: BorderRadius.circular(rInput),
                               borderSide: BorderSide(color: tc.border),
                             ),
                             focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(rSmall),
-                              borderSide: BorderSide(color: tc.brand),
+                              borderRadius: BorderRadius.circular(rInput),
+                              borderSide: BorderSide(color: tc.run),
                             ),
                           ),
                         ),
@@ -252,9 +265,11 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 // 触发条件
                 _buildSectionTitle(l10n.notificationTriggerTitle),
                 Card(
+                  elevation: 0,
                   color: tc.card,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(rCard)),
+                      borderRadius: BorderRadius.circular(rCard),
+                      side: BorderSide(color: tc.border)),
                   child: Padding(
                     padding: const EdgeInsets.all(pStandard),
                     child: RadioGroup<String>(
@@ -267,7 +282,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                             value: 'failedOnly',
                             title: Text(l10n.notificationFailedOnly),
                             subtitle: Text(l10n.notificationFailedOnlySubtitle),
-                            activeColor: tc.brand,
+                            activeColor: tc.run,
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                           ),
@@ -276,7 +291,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                             value: 'always',
                             title: Text(l10n.notificationAlways),
                             subtitle: Text(l10n.notificationAlwaysSubtitle),
-                            activeColor: tc.brand,
+                            activeColor: tc.run,
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                           ),
@@ -302,8 +317,8 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                       : l10n.notificationSendTest),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(44),
-                    foregroundColor: tc.brand,
-                    side: BorderSide(color: tc.brand.withValues(alpha: 0.5)),
+                    foregroundColor: tc.run,
+                    side: BorderSide(color: tc.runLine),
                   ),
                 ),
               ],
@@ -317,7 +332,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 label: Text(l10n.notificationSaveConfig),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(44),
-                  backgroundColor: tc.brand,
+                  backgroundColor: tc.run,
                   foregroundColor: tc.onAccent,
                 ),
               ),
@@ -328,20 +343,20 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: tc.brand.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(rSmall),
-                  border: Border.all(color: tc.brand.withValues(alpha: 0.2)),
+                  color: tc.runBg,
+                  borderRadius: BorderRadius.circular(rCard),
+                  border: Border.all(color: tc.runLine),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.info_outline, size: 14, color: tc.brand),
+                        Icon(Icons.info_outline, size: 14, color: tc.run),
                         const SizedBox(width: 6),
                         Text(l10n.notificationInstructionsTitle,
                             style: TextStyle(
-                                color: tc.brand,
+                                color: tc.run,
                                 fontSize: fSmall,
                                 fontWeight: FontWeight.w600)),
                       ],
@@ -358,6 +373,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
@@ -369,9 +385,12 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: fTitle,
-          fontWeight: FontWeight.w600,
+          fontSize: _kSectionTitleSize,
+          fontWeight: FontWeight.w700,
+          letterSpacing: _kSectionTitleSize * _kSectionTitleTracking,
           color: tc.textMain,
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback,
         ),
       ),
     );

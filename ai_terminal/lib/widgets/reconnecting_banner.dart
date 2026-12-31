@@ -21,9 +21,10 @@ class ReconnectingBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: tc.warn.withValues(alpha: 0.08),
+        // v4 语义底/线槽：等待/过渡类状态用 warn 系 wash（方角 rSmall）。
+        color: tc.warnBg,
         borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: tc.warn.withValues(alpha: 0.25)),
+        border: Border.all(color: tc.warnLine),
       ),
       child: Row(
         children: [

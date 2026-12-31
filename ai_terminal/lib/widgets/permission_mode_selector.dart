@@ -31,16 +31,33 @@ class PermissionModeSelector extends StatefulWidget {
 class _PermissionModeSelectorState extends State<PermissionModeSelector> {
   final _controller = MenuController();
 
+  /// 四档语义色：对齐 v4 方案页 `.selchip.ask`（询问 = warn 琥珀，不是 run 蓝）。
+  /// 询问从蓝改成琥珀后，自动档改走 run 蓝，保持四档在颜色上互不混淆：
+  /// 只读灰 / 询问琥珀（要你点头）/ 自动蓝（大部分放行）/ 全自动红。
   Color _color(AgentPermissionMode mode) {
     switch (mode) {
       case AgentPermissionMode.readOnly:
         return widget.tc.textSub;
       case AgentPermissionMode.ask:
-        return widget.tc.brand;
-      case AgentPermissionMode.auto:
         return widget.tc.warn;
+      case AgentPermissionMode.auto:
+        return widget.tc.run;
       case AgentPermissionMode.fullAuto:
         return widget.tc.error;
+    }
+  }
+
+  /// 边框色：`selchip` 默认 line；`.selchip.ask` 是 warn 34%；run/err 走主题语义线。
+  Color _borderColor(AgentPermissionMode mode) {
+    switch (mode) {
+      case AgentPermissionMode.readOnly:
+        return widget.tc.border;
+      case AgentPermissionMode.ask:
+        return widget.tc.warn.withValues(alpha: 0.34);
+      case AgentPermissionMode.auto:
+        return widget.tc.runLine;
+      case AgentPermissionMode.fullAuto:
+        return widget.tc.errorLine;
     }
   }
 
@@ -62,6 +79,7 @@ class _PermissionModeSelectorState extends State<PermissionModeSelector> {
     final ui = AgentUiText.of(context);
     final tc = widget.tc;
     final color = _color(widget.mode);
+    final borderColor = _borderColor(widget.mode);
 
     return MenuAnchor(
       controller: _controller,
@@ -72,8 +90,8 @@ class _PermissionModeSelectorState extends State<PermissionModeSelector> {
         elevation: const WidgetStatePropertyAll(10),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(rMedium),
-            side: BorderSide(color: tc.border),
+            borderRadius: BorderRadius.circular(rFloat),
+            side: BorderSide(color: tc.borderStrong),
           ),
         ),
       ),
@@ -119,26 +137,24 @@ class _PermissionModeSelectorState extends State<PermissionModeSelector> {
               ? '${ui.permissionModeTitle}：${ui.permissionModeDescription(widget.mode)}'
               : '${ui.permissionModeTitle}: ${ui.permissionModeDescription(widget.mode)}',
           child: InkWell(
-            borderRadius: BorderRadius.circular(rFull),
+            borderRadius: BorderRadius.circular(rButton),
             onTap: () =>
                 controller.isOpen ? controller.close() : controller.open(),
             child: Container(
-              // 设计稿 .cap-wrap：30 高、10 内边距、**透明底 + 实色 1px 描边**。
-              // 之前 24 高 + 10% 同色底，和旁边 34px 的发送圆钮站在一起
-              // 像两个被压扁的小标签，底栏一排控件高低不一。
-              //
-              // 窄屏只留图标时按 30×30 的正圆渲染：之前只给水平 6 内边距，
-              // 图标 12 + 左右 6 只有 24 宽、高 30，左右两侧被挤扁。
+              // `.selchip`：高 30、canvas 底 + 语义色 1px 边、rButton 方角，
+              // 与右侧模型 chip、发送按钮、工具栏按钮同高 —— 26 高在 30 高的
+              // 控件行里居中时上下各缩 2，底边离输入框内壁 12，而发送键是 10，
+              // 整行看着一高一矮。窄屏只留图标时同为 30×30 触控下限。
               width: widget.compact ? 30 : null,
               height: 30,
               padding: widget.compact
                   ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: 10),
+                  : const EdgeInsets.symmetric(horizontal: 8),
               alignment: widget.compact ? Alignment.center : null,
               decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(rFull),
-                border: Border.all(color: color.withValues(alpha: 0.75)),
+                color: tc.card,
+                borderRadius: BorderRadius.circular(rButton),
+                border: Border.all(color: borderColor),
               ),
               child: widget.compact
                   ? Icon(_icon(widget.mode), size: 14, color: color)
@@ -208,7 +224,7 @@ class _PermissionModeItemState extends State<_PermissionModeItem> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           color: _hovered
               ? widget.color.withValues(alpha: 0.08)
-              : Colors.transparent,
+              : widget.tc.cardElevated,
           child: Row(
             children: [
               Container(

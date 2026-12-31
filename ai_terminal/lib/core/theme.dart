@@ -35,11 +35,11 @@ class AppTheme {
   static final ThemeData darkTheme = ThemeData.dark().copyWith(
     colorScheme: const ColorScheme.dark(
       primary: cBrand,
-      onPrimary: cBg,
+      onPrimary: cOnAccentDark,
       secondary: cGold,
-      onSecondary: cBg,
+      onSecondary: cOnAccentDark,
       error: cStatusError,
-      onError: cBg,
+      onError: cOnAccentDark,
       surface: cCard,
       onSurface: cTextMain,
       surfaceContainerHighest: cSurface,
@@ -68,8 +68,13 @@ class AppTheme {
       ),
       surfaceTintColor: Colors.transparent,
     ),
+    // v4 InstrumentField：canvas 底、1px line、方角 2；聚焦 1px run（外环由 InstrumentField 叠加）。
+    //
+    // 这里必须用深色 token：曾经整套照搬浅色（fillColor cBgLight #EDF0EE、
+    // cBorderLightTheme、cBrandLight…），暗色模式下所有没显式写 fillColor 的
+    // TextField（SFTP 文件编辑器最明显）都变成白底，焦点描边也是深蓝看不清。
     inputDecorationTheme: InputDecorationTheme(
-      fillColor: cSurface,
+      fillColor: cBg,
       filled: true,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(rInput),
@@ -81,7 +86,7 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(rInput),
-        borderSide: const BorderSide(color: cBrand, width: 1.5),
+        borderSide: const BorderSide(color: cBrand),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(rInput),
@@ -89,13 +94,17 @@ class AppTheme {
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(rInput),
-        borderSide: const BorderSide(color: cStatusError, width: 1.5),
+        borderSide: const BorderSide(color: cStatusError),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      hintStyle: const TextStyle(color: cTextMuted, fontFamily: kFontFamily),
+      // 垂直 8 + 行高约 16 = 32 高（桌面 InstrumentField 口径），不再用 12+12 的旧膨胀高度。
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      hintStyle: const TextStyle(
+          color: cTextMuted,
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback),
     ),
     primaryTextTheme:
-        ThemeData.dark().primaryTextTheme.apply(fontFamily: kFontFamily),
+        ThemeData.dark().primaryTextTheme.apply(fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     textTheme: ThemeData.dark()
         .textTheme
         .merge(const TextTheme(
@@ -110,9 +119,12 @@ class AppTheme {
             fontWeight: FontWeight.w500,
           ),
           titleLarge: TextStyle(
-              color: cTextMain, fontSize: fTitle, fontWeight: FontWeight.w500),
+              color: cTextMain,
+              fontSize: fTitle,
+              fontWeight: FontWeight.w700,
+              letterSpacing: fTitle * kTrackingTitle),
         ))
-        .apply(fontFamily: kFontFamily),
+        .apply(fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -125,9 +137,9 @@ class AppTheme {
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
-            return cBg.withValues(alpha: 0.6);
+            return cOnAccentDark.withValues(alpha: 0.6);
           }
-          return cBg;
+          return cOnAccentDark;
         }),
         shape: WidgetStateProperty.all(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(rButton)),
@@ -147,10 +159,9 @@ class AppTheme {
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.pressed)) return cCardElevated;
-          if (states.contains(WidgetState.hovered)) {
-            return const Color(0xFF262B2B);
-          }
+          // 中性按钮：底 s4，hover 抬到 s3，press 落回 s2（v4 阶梯内的三级位移）。
+          if (states.contains(WidgetState.pressed)) return cCardData;
+          if (states.contains(WidgetState.hovered)) return cCardElevated;
           return cSurface;
         }),
         foregroundColor: WidgetStateProperty.all(cTextBody),
@@ -255,15 +266,15 @@ class AppTheme {
           color: cTextBody,
           fontSize: fMicro,
           fontWeight: FontWeight.w500,
-          fontFamily: kFontFamily),
+          fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       secondaryLabelStyle: const TextStyle(
           color: cBrand,
           fontSize: fMicro,
           fontWeight: FontWeight.w500,
-          fontFamily: kFontFamily),
+          fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(rFull),
+        borderRadius: BorderRadius.circular(rXSmall),
         side: const BorderSide(color: cBorder),
       ),
       side: const BorderSide(color: cBorder),
@@ -277,9 +288,9 @@ class AppTheme {
       labelStyle: TextStyle(
           fontSize: fSmall,
           fontWeight: FontWeight.w500,
-          fontFamily: kFontFamily),
+          fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       unselectedLabelStyle:
-          TextStyle(fontSize: fSmall, fontFamily: kFontFamily),
+          TextStyle(fontSize: fSmall, fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: cBrand,
@@ -290,11 +301,11 @@ class AppTheme {
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: cCardElevated,
-        borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: cBorder),
+        borderRadius: BorderRadius.circular(rFloat),
+        border: Border.all(color: cBorderStrong),
       ),
       textStyle: const TextStyle(
-          color: cTextMain, fontSize: fSmall, fontFamily: kFontFamily),
+          color: cTextMain, fontSize: fSmall, fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     ),
     dividerTheme: const DividerThemeData(
       color: cHairline,
@@ -303,7 +314,7 @@ class AppTheme {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: cCardElevated,
       contentTextStyle:
-          const TextStyle(color: cTextMain, fontFamily: kFontFamily),
+          const TextStyle(color: cTextMain, fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(rButton),
       ),
@@ -311,18 +322,41 @@ class AppTheme {
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: cCardElevated,
-      // 设计稿 .menu：1px 描边 + 12 圆角，菜单是浮层但不该是一块"无边界色块"。
+      // v4 浮层：s3 底 + 1px line-strong + r4；Material 自绘 elevation 归零（浮影在外层用 tc.shadowFloat）。
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(rFloat),
-        side: const BorderSide(color: cBorder),
+        side: const BorderSide(color: cBorderStrong),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: cCardElevated,
+      backgroundColor: cCard,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(rLarge),
+        side: const BorderSide(color: cBorderStrong),
       ),
       surfaceTintColor: Colors.transparent,
+    ),
+    // v4 开关（InstrumentSwitch 口径）：Material Switch 颜色统一走主题，组件内不再手改。
+    // 关：轨 s3、滑块 t4；开：轨 accent（NVIDIA 绿）、滑块 onAccent；overlay 关闭（静止控件无涟漪动画）。
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return cCardElevated.withValues(alpha: 0.5);
+        }
+        return states.contains(WidgetState.selected) ? cStatusOk : cCardElevated;
+      }),
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return cTextMuted;
+        return states.contains(WidgetState.selected) ? cOnAccentDark : cTextMuted;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        return states.contains(WidgetState.selected)
+            ? Colors.transparent
+            : cBorder;
+      }),
+      overlayColor: WidgetStateProperty.all(Colors.transparent),
     ),
     listTileTheme: const ListTileThemeData(
       textColor: cTextMain,
@@ -339,11 +373,11 @@ class AppTheme {
   static final ThemeData lightTheme = ThemeData.light().copyWith(
     colorScheme: const ColorScheme.light(
       primary: cBrandLight,
-      onPrimary: Colors.white,
+      onPrimary: cOnAccentLight,
       secondary: cGoldLight,
-      onSecondary: Colors.white,
+      onSecondary: cOnAccentLight,
       error: cStatusErrorLight,
-      onError: Colors.white,
+      onError: cOnAccentLight,
       surface: cCardLight,
       onSurface: cTextMainLight,
       surfaceContainerHighest: cSurfaceLight,
@@ -397,10 +431,10 @@ class AppTheme {
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       hintStyle:
-          const TextStyle(color: cTextMutedLight, fontFamily: kFontFamily),
+          const TextStyle(color: cTextMutedLight, fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     ),
     primaryTextTheme:
-        ThemeData.light().primaryTextTheme.apply(fontFamily: kFontFamily),
+        ThemeData.light().primaryTextTheme.apply(fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     textTheme: ThemeData.light()
         .textTheme
         .merge(const TextTheme(
@@ -417,9 +451,10 @@ class AppTheme {
           titleLarge: TextStyle(
               color: cTextMainLight,
               fontSize: fTitle,
-              fontWeight: FontWeight.w500),
+              fontWeight: FontWeight.w700,
+              letterSpacing: fTitle * kTrackingTitle),
         ))
-        .apply(fontFamily: kFontFamily),
+        .apply(fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -432,9 +467,9 @@ class AppTheme {
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
-            return Colors.white.withValues(alpha: 0.6);
+            return cOnAccentLight.withValues(alpha: 0.6);
           }
-          return Colors.white;
+          return cOnAccentLight;
         }),
         shape: WidgetStateProperty.all(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(rButton)),
@@ -454,12 +489,9 @@ class AppTheme {
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFFDCE3DE);
-          }
-          if (states.contains(WidgetState.hovered)) {
-            return const Color(0xFFEFF2EF);
-          }
+          // 浅色中性按钮：底 s4，hover 抬到 s2，press 落回 canvas。
+          if (states.contains(WidgetState.pressed)) return cBgLight;
+          if (states.contains(WidgetState.hovered)) return cCardDataLight;
           return cSurfaceLight;
         }),
         foregroundColor: WidgetStateProperty.all(cTextMainLight),
@@ -560,15 +592,15 @@ class AppTheme {
           color: cTextMainLight,
           fontSize: fMicro,
           fontWeight: FontWeight.w500,
-          fontFamily: kFontFamily),
+          fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       secondaryLabelStyle: const TextStyle(
           color: cBrandLight,
           fontSize: fMicro,
           fontWeight: FontWeight.w500,
-          fontFamily: kFontFamily),
+          fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(rFull),
+        borderRadius: BorderRadius.circular(rXSmall),
         side: const BorderSide(color: cBorderLightTheme),
       ),
       side: const BorderSide(color: cBorderLightTheme),
@@ -582,9 +614,9 @@ class AppTheme {
       labelStyle: TextStyle(
           fontSize: fSmall,
           fontWeight: FontWeight.w500,
-          fontFamily: kFontFamily),
+          fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       unselectedLabelStyle:
-          TextStyle(fontSize: fSmall, fontFamily: kFontFamily),
+          TextStyle(fontSize: fSmall, fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: cBrandLight,
@@ -595,11 +627,11 @@ class AppTheme {
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: cCardElevatedLight,
-        borderRadius: BorderRadius.circular(rSmall),
-        border: Border.all(color: cBorderLightTheme),
+        borderRadius: BorderRadius.circular(rFloat),
+        border: Border.all(color: cBorderStrongLight),
       ),
       textStyle: const TextStyle(
-          color: cTextMainLight, fontSize: fSmall, fontFamily: kFontFamily),
+          color: cTextMainLight, fontSize: fSmall, fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
     ),
     dividerTheme: const DividerThemeData(
       color: cHairlineLight,
@@ -608,7 +640,7 @@ class AppTheme {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: cCardElevatedLight,
       contentTextStyle:
-          const TextStyle(color: cTextMainLight, fontFamily: kFontFamily),
+          const TextStyle(color: cTextMainLight, fontFamily: kFontFamily, fontFamilyFallback: kFontFallback),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(rButton),
       ),
@@ -616,18 +648,40 @@ class AppTheme {
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: cCardElevatedLight,
-      // 设计稿 .menu：1px 描边 + 12 圆角。
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(rMedium),
-        side: const BorderSide(color: cBorderLightTheme),
+        borderRadius: BorderRadius.circular(rFloat),
+        side: const BorderSide(color: cBorderStrongLight),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: cCardElevatedLight,
+      backgroundColor: cCardLight,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(rLarge),
+        side: const BorderSide(color: cBorderStrongLight),
       ),
       surfaceTintColor: Colors.transparent,
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return cSurfaceLight.withValues(alpha: 0.5);
+        }
+        return states.contains(WidgetState.selected)
+            ? cStatusOkLight
+            : cCardElevatedLight;
+      }),
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return cTextMutedLight;
+        return states.contains(WidgetState.selected) ? cOnAccentLight : cTextSubLight;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        return states.contains(WidgetState.selected)
+            ? Colors.transparent
+            : cBorderLightTheme;
+      }),
+      overlayColor: WidgetStateProperty.all(Colors.transparent),
     ),
     listTileTheme: const ListTileThemeData(
       textColor: cTextMainLight,

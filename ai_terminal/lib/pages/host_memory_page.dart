@@ -9,6 +9,7 @@ import '../models/knowledge_rule.dart';
 import '../providers/knowledge_rule_provider.dart';
 import '../services/daos.dart';
 import '../widgets/host_memory_panel.dart';
+import '../widgets/instrument.dart';
 import 'knowledge_rules_page.dart';
 
 /// 主机记忆页：按主机浏览/编辑 AI 沉淀的事实。
@@ -98,19 +99,23 @@ class _HostMemoryPageState extends ConsumerState<HostMemoryPage> {
               )
             : null,
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: _hostId == null
-              ? _buildHostPicker(tc, entries)
-              : HostMemoryPanel(
-                  hostId: _hostId!,
-                  group: entries
-                      .firstWhere((e) => e.hostId == _hostId,
-                          orElse: () => entries.first)
-                      .group,
-                  onPromoteToRule: _promote,
-                ),
+      // v4 §5：一级页大面积底铺仪表网格。
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: _hostId == null
+                ? _buildHostPicker(tc, entries)
+                : HostMemoryPanel(
+                    hostId: _hostId!,
+                    group: entries
+                        .firstWhere((e) => e.hostId == _hostId,
+                            orElse: () => entries.first)
+                        .group,
+                    onPromoteToRule: _promote,
+                  ),
+          ),
         ),
       ),
     );
@@ -123,10 +128,18 @@ class _HostMemoryPageState extends ConsumerState<HostMemoryPage> {
       separatorBuilder: (_, __) => const SizedBox(height: pSmall),
       itemBuilder: (context, i) {
         final e = entries[i];
-        return ListTile(
+        return Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          color: tc.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(rCard),
+            side: BorderSide(color: tc.border),
+          ),
+          child: ListTile(
           leading: Icon(
               e.hostId == 'local' ? Icons.computer : Icons.dns_outlined,
-              color: tc.brand,
+              color: tc.run,
               size: 20),
           title: Text(e.title, style: TextStyle(color: tc.textMain)),
           subtitle: Text(e.subtitle,
@@ -137,6 +150,7 @@ class _HostMemoryPageState extends ConsumerState<HostMemoryPage> {
             side: BorderSide(color: tc.border),
           ),
           onTap: () => setState(() => _hostId = e.hostId),
+          ),
         );
       },
     );

@@ -105,6 +105,14 @@ List<String> _parseCells(String line) {
       .toList();
 }
 
+// v4 表格排版：表头 mono 10 大写 + 0.08em 字距（t4 色）/ s2 底 / 下边线 line；数据行 12.5。
+const double _kTableHeaderFontSize = fMini;
+const double _kTableRowFontSize = 12.5;
+const double _kTableHeaderTracking = kTrackingCaption;
+const double _kTableMinColWidth = 24.0; // 空列也留一点宽度
+const double _kTableCellHPad = 8.0;
+const double _kTableMeasureSlack = 2.0; // 防浮点取整后差 1px 触发换行
+
 /// 单元格文本清洗：去掉内联标记残留，换行压成空格（交由 Text 自动换行）。
 String _cleanCell(String raw) {
   var text = raw.trim();
@@ -131,7 +139,7 @@ class SmartMarkdownTable extends StatefulWidget {
     super.key,
     required this.data,
     required this.tc,
-    this.fontSize = fAgentBody,
+    this.fontSize = _kTableRowFontSize,
   });
 
   @override
@@ -164,32 +172,42 @@ class _SmartMarkdownTableState extends State<SmartMarkdownTable> {
       final maxWidth =
           constraints.maxWidth.isFinite ? constraints.maxWidth : 600.0;
 
+      const headerStyle = TextStyle(
+        fontSize: _kTableHeaderFontSize,
+        fontWeight: FontWeight.w600,
+        fontFamily: kMonoFontFamily,
+        fontFamilyFallback: kMonoFontFallback,
+        letterSpacing: _kTableHeaderFontSize * _kTableHeaderTracking,
+        height: 1.35,
+      );
+      final rowStyle = TextStyle(
+        fontSize: fontSize,
+        fontWeight: FontWeight.w400,
+        height: 1.35,
+      );
+
       // 按内容测量自然宽度：maxLines=1，宽度即整行文字所需宽度（含 padding）。
+      // 表头与数据行样式不同（mono 10 大写 vs 正文 12.5），分别按各自样式测量。
       final natural = List<double>.generate(columnCount, (col) {
-        var width = 24.0; // 空列也留一点宽度
-        void measure(String text, bool bold) {
+        var width = _kTableMinColWidth;
+        void measure(String text, TextStyle style) {
           if (text.isEmpty) return;
           final painter = TextPainter(
-            text: TextSpan(
-              text: text,
-              style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-                height: 1.35,
-              ),
-            ),
+            text: TextSpan(text: text, style: style),
             maxLines: 1,
             textScaler: textScaler,
             textDirection: TextDirection.ltr,
           )..layout();
-          // +2 防止浮点取整后差 1px 又触发换行
-          width = math.max(width, painter.width + 16 + 2);
+          width = math.max(
+              width, painter.width + _kTableCellHPad * 2 + _kTableMeasureSlack);
           painter.dispose();
         }
 
-        if (col < data.header.length) measure(data.header[col], true);
+        if (col < data.header.length) {
+          measure(data.header[col].toUpperCase(), headerStyle);
+        }
         for (final row in data.rows) {
-          if (col < row.length) measure(row[col], false);
+          if (col < row.length) measure(row[col], rowStyle);
         }
         return width;
       });
@@ -210,26 +228,24 @@ class _SmartMarkdownTableState extends State<SmartMarkdownTable> {
       }
 
       Widget cellBox(String text, int col,
-          {bool bold = false, bool zebra = false}) {
+          {bool header = false, bool zebra = false}) {
         return Container(
           width: widths[col],
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          padding: const EdgeInsets.symmetric(
+              horizontal: _kTableCellHPad, vertical: 5),
           decoration: BoxDecoration(
-            color: zebra ? tc.surface.withValues(alpha: 0.5) : null,
+            color: zebra ? tc.dataCard.withValues(alpha: 0.5) : null,
             border: Border(
               right: BorderSide(color: tc.agentCardBorder, width: 1),
             ),
           ),
           child: Text(
-            text,
+            header ? text.toUpperCase() : text,
             maxLines: 1,
             softWrap: false,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: 1.35,
-              color: bold ? tc.textMain : tc.textBody,
-              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-            ),
+            style: header
+                ? headerStyle.copyWith(color: tc.textMuted)
+                : rowStyle.copyWith(color: tc.textBody),
           ),
         );
       }
@@ -237,11 +253,16 @@ class _SmartMarkdownTableState extends State<SmartMarkdownTable> {
       final tableRows = <TableRow>[];
       if (data.header.isNotEmpty) {
         tableRows.add(TableRow(
-          decoration: BoxDecoration(color: tc.surface),
+          decoration: BoxDecoration(
+            color: tc.dataCard,
+            border: Border(
+              bottom: BorderSide(color: tc.border, width: 1),
+            ),
+          ),
           children: [
             for (var col = 0; col < columnCount; col++)
               cellBox(col < data.header.length ? data.header[col] : '', col,
-                  bold: true),
+                  header: true),
           ],
         ));
       }

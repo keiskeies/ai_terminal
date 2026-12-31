@@ -12,11 +12,19 @@ import '../core/l10n_holder.dart';
 /// - 增加最后连接时间
 /// - 快捷操作按钮外露（连接、SFTP）
 /// - 状态点增加脉冲动画
+// v4：卡片 s1 底、rCard、1px line、无阴影；选中行 s2 底 + 左 2px run 刻度。
+const double _kHostCardHeight = 88;
+const double _kHostCardStripeWidth = 2;
+const double _kHostCardStripeSelectedWidth = 2;
+
 class HostCard extends StatefulWidget {
   final HostConfig host;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+
+  /// 选中行：s2 底 + 左侧 2px run 刻度（列表无持久选中时保持 false）。
+  final bool selected;
 
   const HostCard({
     super.key,
@@ -24,6 +32,7 @@ class HostCard extends StatefulWidget {
     this.onTap,
     this.onEdit,
     this.onDelete,
+    this.selected = false,
   });
 
   @override
@@ -41,7 +50,7 @@ class _HostCardState extends State<HostCard> {
       case 'failed':
         return tc.error;
       default:
-        return tc.textSub;
+        return tc.textMuted;
     }
   }
 
@@ -56,7 +65,7 @@ class _HostCardState extends State<HostCard> {
     }
     switch (widget.host.lastStatus) {
       case 'success':
-        return tc.brand;
+        return tc.ok;
       case 'failed':
         return tc.error;
       default:
@@ -68,8 +77,9 @@ class _HostCardState extends State<HostCard> {
     if (widget.host.lastConnectedAt == null) return null;
     final diff = DateTime.now().difference(widget.host.lastConnectedAt!);
     if (diff.inMinutes < 1) return UiText.t('刚刚', 'just now');
-    if (diff.inMinutes < 60)
+    if (diff.inMinutes < 60) {
       return UiText.count(diff.inMinutes, '分钟前', 'min ago');
+    }
     if (diff.inHours < 24) return UiText.count(diff.inHours, '小时前', 'h ago');
     if (diff.inDays < 30) return UiText.count(diff.inDays, '天前', 'd ago');
     return null;
@@ -95,7 +105,8 @@ class _HostCardState extends State<HostCard> {
           margin: const EdgeInsets.symmetric(
               horizontal: pStandard, vertical: pCompact / 2),
           decoration: BoxDecoration(
-            color: _isHovered ? tc.cardElevated : tc.card,
+            // s1 卡片；hover/选中抬到 s2（dataCard），无阴影。
+            color: (widget.selected || _isHovered) ? tc.dataCard : tc.card,
             borderRadius: BorderRadius.circular(rCard),
             border: Border.all(color: tc.border, width: 1),
           ),
@@ -103,13 +114,15 @@ class _HostCardState extends State<HostCard> {
           child: Row(
             children: [
               Container(
-                width: 3,
-                height: 88,
-                color: tagColor ?? tc.border,
+                width: widget.selected
+                    ? _kHostCardStripeSelectedWidth
+                    : _kHostCardStripeWidth,
+                height: _kHostCardHeight,
+                color: widget.selected ? tc.run : (tagColor ?? tc.border),
               ),
               Expanded(
                 child: Container(
-                  height: 88,
+                  height: _kHostCardHeight,
                   padding: const EdgeInsets.symmetric(horizontal: pStandard),
                   child: Row(
                     children: [
@@ -173,8 +186,11 @@ class _HostCardState extends State<HostCard> {
                             Text(
                               '${widget.host.username}@${widget.host.host}:${widget.host.port}',
                               style: TextStyle(
-                                fontSize: fBody,
+                                fontSize: fSmall,
                                 color: tc.textSub,
+                                fontFamily: kMonoFontFamily,
+                                fontFamilyFallback: kMonoFontFallback,
+                                fontFeatures: kTabularFigures,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),

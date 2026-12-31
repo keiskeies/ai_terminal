@@ -46,7 +46,7 @@ class AgentGoalBanner extends StatelessWidget {
     final isFinished = goal.status == AgentGoalStatus.finished;
     final isActive = goal.status == AgentGoalStatus.active;
     final statusColor =
-        isActive ? tc.brand : (isFinished ? tc.textMuted : tc.gold);
+        isActive ? tc.run : (isFinished ? tc.textMuted : tc.gold);
     final title = isActive
         ? ui.goalRunning
         : (isFinished ? ui.goalFinished : ui.goalPaused);
@@ -66,11 +66,12 @@ class AgentGoalBanner extends StatelessWidget {
         children: [
           Row(
             children: [
+              // v4 状态 LED 方点（尺寸不变，保持 61 高不变量）。
               Container(
                 width: 7,
                 height: 7,
-                decoration:
-                    BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                    color: statusColor, shape: BoxShape.rectangle),
               ),
               const SizedBox(width: 7),
               Text(
@@ -139,8 +140,9 @@ class AgentGoalBanner extends StatelessWidget {
                     style: TextStyle(
                       color: tc.textSub,
                       fontSize: fMicro,
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: kMonoFontFamily,
                       fontFamilyFallback: kMonoFontFallback,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                   if (!isFinished)
@@ -189,7 +191,7 @@ class AgentGoalBanner extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: onTap == null ? Colors.transparent : tc.cardElevated,
+            color: onTap == null ? tc.surface : tc.cardElevated,
             borderRadius: BorderRadius.circular(rXSmall),
             border: Border.all(color: tc.border, width: 1),
           ),

@@ -51,10 +51,6 @@ class AIPromptInput extends StatefulWidget {
   /// 切换执行权限档位；null 时不显示权限胶囊
   final ValueChanged<AgentPermissionMode>? onPermissionModeChanged;
 
-  /// 紧凑模式（WP2 底部栈预算）：手机竖屏底部常驻层多，输入框初始只占一行，
-  /// 聚焦/输入时仍按 [maxLines] 自动增高。桌面保持默认两行起步。
-  final bool dense;
-
   const AIPromptInput({
     super.key,
     required this.enabled,
@@ -73,7 +69,6 @@ class AIPromptInput extends StatefulWidget {
     this.footer,
     this.permissionMode = AgentPermissionMode.ask,
     this.onPermissionModeChanged,
-    this.dense = false,
   });
 
   @override
@@ -170,6 +165,21 @@ class _AIPromptInputState extends State<AIPromptInput> {
 
   /// 输入字符上限
   static const int _maxLength = 50000;
+
+  /// 发送/补充按钮 30×30：v4 `.send{width:30px;height:30px}`（r2 方角）。
+  static const double _kSendButtonSize = 30.0;
+
+  /// 停止态方块 9×9：v4 `.send .sq{width:9px;height:9px}`，填 error 红。
+  static const double _kStopSquareSize = 9.0;
+
+  /// 输入框内边距：文字区与底部控件行四边统一 10。
+  /// 之前是「上 10 / 左右 12 / 下 8」三套数，发送键右缘 12、下缘 8，
+  /// 肉眼能看出框内上下与左右不齐；现在四边同档，发送键贴着右下内壁等距。
+  static const double _kInnerPad = 10.0;
+
+  /// 文字区与底部控件行之间的间隔（v4 `.dock-input{gap:10px}`）。
+  /// 文字区不再预留空行（单行起步），这段间隔就是唯一的一段空白。
+  static const double _kRowGap = 10.0;
 
   late TextEditingController _controller;
   final _focusNode = FocusNode();
@@ -394,9 +404,9 @@ class _AIPromptInputState extends State<AIPromptInput> {
             key: kSlashOverlayKey,
             decoration: BoxDecoration(
               color: tc.cardElevated,
-              borderRadius: BorderRadius.circular(rSmall),
-              border: Border.all(color: tc.border, width: 1),
-              boxShadow: shadowLg,
+              borderRadius: BorderRadius.circular(rFloat),
+              border: Border.all(color: tc.borderStrong, width: 1),
+              boxShadow: tc.shadowFloat,
             ),
             // root Overlay 之上没有 DefaultTextStyle 祖先，缺 Material 时
             // 文字会落到 fallback 样式（黄色双下划线）。
@@ -416,7 +426,10 @@ class _AIPromptInputState extends State<AIPromptInput> {
                               UiText.t('↑↓ 切换   Tab 选择   Enter 执行   Esc 关闭',
                                   '↑↓ navigate   Tab select   Enter run   Esc close'),
                               style: TextStyle(
-                                  color: tc.textSub, fontSize: fMicro),
+                                  color: tc.textSub,
+                                  fontSize: fMicro,
+                                  fontFamily: kMonoFontFamily,
+                                  fontFamilyFallback: kMonoFontFallback),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -424,7 +437,11 @@ class _AIPromptInputState extends State<AIPromptInput> {
                           Text(
                             '${_filteredCommands.length}',
                             style: TextStyle(
-                                color: tc.textMuted, fontSize: fMicro),
+                                color: tc.textMuted,
+                                fontSize: fMicro,
+                                fontFamily: kMonoFontFamily,
+                                fontFamilyFallback: kMonoFontFallback,
+                                fontFeatures: kTabularFigures),
                           ),
                         ],
                       ),
@@ -619,11 +636,13 @@ class _AIPromptInputState extends State<AIPromptInput> {
   Widget build(BuildContext context) {
     final tc = ThemeColors.of(context);
     final running = widget.isRunning;
-    final accent = widget.accentColor;
     final isOrch = widget.isOrchestratorMode;
-    final effectiveAccent = isOrch ? tc.warn : accent;
-    final borderColor =
-        _isFocused ? effectiveAccent : (isOrch ? tc.warn : tc.border);
+    // v4 `.dock-input` / `.dock-input.focus`：s1 底 1px line r3 无阴影；
+    // 聚焦换成 run 边 + 1px runLine 外环（编排模式保留 warn 语义）。
+    final focusLine = isOrch ? tc.warnLine : tc.runLine;
+    final borderColor = _isFocused
+        ? (isOrch ? tc.warn : tc.run)
+        : (isOrch ? tc.warn : tc.border);
 
     return Focus(
       focusNode: _focusNode,
@@ -631,17 +650,15 @@ class _AIPromptInputState extends State<AIPromptInput> {
       child: Container(
         decoration: BoxDecoration(
           color: tc.card,
-          borderRadius: BorderRadius.circular(rMedium),
+          borderRadius: BorderRadius.circular(rCard),
           border: Border.all(
             color: widget.enabled ? borderColor : tc.hairline,
             width: 1,
           ),
-          // 设计稿 .ai-compose:focus-within 是「1px 品牌色边框 + 0 0 0 1px 光晕」，
-          // 只换边框色在深色面板上几乎看不出聚焦，外面再套一圈同色才算亮起来。
           boxShadow: _isFocused
               ? [
                   BoxShadow(
-                    color: effectiveAccent.withValues(alpha: 0.55),
+                    color: focusLine,
                     blurRadius: 0,
                     spreadRadius: 1,
                   ),
@@ -654,9 +671,12 @@ class _AIPromptInputState extends State<AIPromptInput> {
             TextField(
               controller: _controller,
               enabled: widget.enabled,
-              // 单行太矮：多行需求（命令 + 上下文 + 约束）常被压成一屏看不完。
-              // dense（手机底部栈预算）以一行起步，输入后仍可增至 maxLines。
-              minLines: widget.dense ? 1 : 2,
+              // 单行起步（v4 `.dock-input` 只有一行占位文字）：多行输入仍按
+              // [maxLines] 自动长高。桌面此前是 minLines 2，占位文字只占第一行，
+              // 第二行空着把文字与底部控件行之间撑出 ~27dp 的空白，远比上/左
+              // 10~12dp 的内边距宽，四边看着就不齐。单行起步后这段空白收敛到
+              // [_kRowGap] 的 10。
+              minLines: 1,
               maxLines: 5,
               maxLength: _maxLength,
               keyboardType: TextInputType.multiline,
@@ -692,13 +712,19 @@ class _AIPromptInputState extends State<AIPromptInput> {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 disabledBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                // 四边同档 [_kInnerPad]：文字区左/右/上到内壁等距，底部控件行
+                // 左/右/下也同档（见下方 Padding），发送键右下角到内壁都是 10。
+                contentPadding: const EdgeInsets.fromLTRB(
+                    _kInnerPad, _kInnerPad, _kInnerPad, 0),
                 isDense: true,
               ),
               onSubmitted: (_) {},
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 6, 8),
+              // 四边同档 [_kInnerPad]，上沿再加 [_kRowGap]：文字行与控件行之间
+              // 只有这一段空白（之前是顶 10 + 空一行 + 6 = ~27dp）。
+              padding: const EdgeInsets.fromLTRB(
+                  _kInnerPad, _kRowGap, _kInnerPad, _kInnerPad),
               child: Row(
                 children: [
                   if (widget.onPermissionModeChanged != null) ...[
@@ -716,11 +742,12 @@ class _AIPromptInputState extends State<AIPromptInput> {
                       child: widget.footer ?? const SizedBox.shrink(),
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  // v4 `.dock-row{gap:6px}`：模型 chip 与发送按钮间距 6。
+                  const SizedBox(width: 6),
                   // O5: 运行中保留终止按钮，旁边加一个补充指令发送按钮
                   if (running && widget.onSteer != null && widget.enabled) ...[
                     _buildSteerButton(),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 6),
                   ],
                   _buildSendButton(running),
                 ],
@@ -745,11 +772,11 @@ class _AIPromptInputState extends State<AIPromptInput> {
           onTap: _send,
           child: AnimatedContainer(
             duration: animFast,
-            width: 34,
-            height: 34,
+            width: _kSendButtonSize,
+            height: _kSendButtonSize,
             decoration: BoxDecoration(
-              color: isOrch ? tc.warn : tc.brand,
-              borderRadius: BorderRadius.circular(rFull),
+              color: isOrch ? tc.warn : tc.run,
+              borderRadius: BorderRadius.circular(rButton),
             ),
             child: Icon(
               Icons.arrow_upward_rounded,
@@ -766,12 +793,13 @@ class _AIPromptInputState extends State<AIPromptInput> {
     final tc = ThemeColors.of(context);
     final canSend = widget.enabled && !running;
     final isOrch = widget.isOrchestratorMode;
-    final sendColor = isOrch ? tc.warn : tc.brand;
+    // v4 `.send`：30×30 r2，run 底 onAccent；停止态 s2 底 + 1px line + 9×9 error 方块。
+    final sendColor = isOrch ? tc.warn : tc.run;
     final bgColor = running
-        ? tc.error
+        ? tc.dataCard
         : canSend
             ? sendColor
-            : tc.textMuted.withValues(alpha: 0.5);
+            : tc.cardElevated;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -779,24 +807,24 @@ class _AIPromptInputState extends State<AIPromptInput> {
         onTap: running ? widget.onStop : (canSend ? _send : null),
         child: AnimatedContainer(
           duration: animFast,
-          width: 34,
-          height: 34,
-          // 圆形：这一排的其他元素（权限胶囊、模型胶囊）都是全圆角胶囊
+          width: _kSendButtonSize,
+          height: _kSendButtonSize,
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(rFull),
+            borderRadius: BorderRadius.circular(rButton),
+            border: running ? Border.all(color: tc.border, width: 1) : null,
           ),
           child: running
               ? Center(
                   child: Container(
-                    width: 10,
-                    height: 10,
-                    color: tc.onAccent,
+                    width: _kStopSquareSize,
+                    height: _kStopSquareSize,
+                    color: tc.error,
                   ),
                 )
               : Icon(
                   Icons.arrow_upward_rounded,
-                  color: tc.onAccent,
+                  color: canSend ? tc.onAccent : tc.textMuted,
                   size: 16,
                 ),
         ),
@@ -845,9 +873,7 @@ class _SlashCommandItemState extends State<_SlashCommandItem> {
         onTap: widget.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          color: active
-              ? widget.accentColor.withValues(alpha: 0.12)
-              : Colors.transparent,
+          color: active ? widget.tc.surface : widget.tc.agentCardFill,
           child: Row(
             children: [
               // 工作流模板统一用 Material 图标（leadingIcon），旧 emoji 字段
@@ -868,7 +894,7 @@ class _SlashCommandItemState extends State<_SlashCommandItem> {
                   style: TextStyle(
                     color: active ? widget.accentColor : widget.tc.textMain,
                     fontSize: fSmall,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     fontWeight: FontWeight.w600,
                   ),
@@ -885,7 +911,7 @@ class _SlashCommandItemState extends State<_SlashCommandItem> {
                     color: widget.accentColor.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(rXSmall),
                     border: Border.all(
-                      color: widget.accentColor.withValues(alpha: 0.35),
+                      color: widget.tc.border,
                     ),
                   ),
                   child: Text(

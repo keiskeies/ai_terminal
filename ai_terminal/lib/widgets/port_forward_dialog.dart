@@ -6,6 +6,7 @@ import '../core/constants.dart';
 import '../core/theme_colors.dart';
 import '../core/ui_text.dart';
 import '../services/port_forward_service.dart';
+import 'instrument.dart';
 
 /// 端口转发管理弹窗：规则列表 + 添加表单。
 /// [client] 用 getter 传入，重连后能拿到新连接（旧转发已失效，需重新添加）。
@@ -18,6 +19,12 @@ class PortForwardDialog extends StatefulWidget {
 
   final PortForwardService service;
   final SSHClient? Function() client;
+
+  /// 小屏按视口 92% 缩放，大屏保持 560 上限；高度加 85% 视口保护。
+  static const double kPortForwardMaxWidth = 560;
+  static const double kPortForwardWidthFactor = 0.92;
+  static const double kPortForwardHeightFactor = 0.85;
+  static const double kPortForwardFieldWidth = 110;
 
   @override
   State<PortForwardDialog> createState() => _PortForwardDialogState();
@@ -88,8 +95,10 @@ class _PortForwardDialogState extends State<PortForwardDialog> {
       child: ConstrainedBox(
         // 小屏按视口 92% 缩放，大屏保持 560 上限；高度加 85% 视口保护
         constraints: BoxConstraints(
-          maxWidth: math.min(560, size.width * 0.92),
-          maxHeight: math.min(560, size.height * 0.85),
+          maxWidth: math.min(PortForwardDialog.kPortForwardMaxWidth,
+              size.width * PortForwardDialog.kPortForwardWidthFactor),
+          maxHeight: math.min(PortForwardDialog.kPortForwardMaxWidth,
+              size.height * PortForwardDialog.kPortForwardHeightFactor),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -105,6 +114,7 @@ class _PortForwardDialogState extends State<PortForwardDialog> {
                       style: TextStyle(
                           fontSize: fTitle,
                           fontWeight: FontWeight.w600,
+                          letterSpacing: fTitle * kTrackingTitle,
                           color: tc.textMain),
                     ),
                   ),
@@ -145,13 +155,14 @@ class _PortForwardDialogState extends State<PortForwardDialog> {
                                 ? Icons.arrow_forward
                                 : Icons.arrow_back,
                             size: 16,
-                            color: rule.active ? tc.brand : tc.textMuted,
+                            color: rule.active ? tc.run : tc.textMuted,
                           ),
                           title: Text(rule.label,
                               style: TextStyle(
                                   fontSize: fBody,
                                   color: tc.textMain,
-                                  fontFamily: 'JetBrainsMono')),
+                                  fontFamily: kMonoFontFamily,
+                                  fontFamilyFallback: kMonoFontFallback)),
                           subtitle: Text(
                             rule.error ??
                                 UiText.form(
@@ -182,28 +193,29 @@ class _PortForwardDialogState extends State<PortForwardDialog> {
               const SizedBox(height: 8),
               Divider(height: 1, color: tc.hairline),
               const SizedBox(height: 12),
-              SegmentedButton<ForwardDirection>(
+              InstrumentSegmented<ForwardDirection>(
                 segments: [
-                  ButtonSegment(
+                  InstrumentSegment(
                     value: ForwardDirection.local,
-                    label: Text(UiText.t('本地 → 远端', 'Local → Remote')),
+                    label: UiText.t('本地 → 远端', 'Local → Remote'),
                   ),
-                  ButtonSegment(
+                  InstrumentSegment(
                     value: ForwardDirection.remote,
-                    label: Text(UiText.t('远端 → 本地', 'Remote → Local')),
+                    label: UiText.t('远端 → 本地', 'Remote → Local'),
                   ),
                 ],
-                selected: {_direction},
-                onSelectionChanged: (s) => setState(() => _direction = s.first),
+                selected: _direction,
+                onChanged: (value) => setState(() => _direction = value),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   SizedBox(
-                    width: 110,
+                    width: PortForwardDialog.kPortForwardFieldWidth,
                     child: TextField(
                       controller: _bindPortController,
                       keyboardType: TextInputType.number,
+                      cursorColor: tc.run,
                       decoration: InputDecoration(
                         isDense: true,
                         labelText: UiText.t('监听端口', 'Listen port'),
@@ -214,6 +226,7 @@ class _PortForwardDialogState extends State<PortForwardDialog> {
                   Expanded(
                     child: TextField(
                       controller: _targetHostController,
+                      cursorColor: tc.run,
                       decoration: InputDecoration(
                         isDense: true,
                         labelText: UiText.t('目标主机', 'Target host'),
@@ -222,10 +235,11 @@ class _PortForwardDialogState extends State<PortForwardDialog> {
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: 110,
+                    width: PortForwardDialog.kPortForwardFieldWidth,
                     child: TextField(
                       controller: _targetPortController,
                       keyboardType: TextInputType.number,
+                      cursorColor: tc.run,
                       decoration: InputDecoration(
                         isDense: true,
                         labelText: UiText.t('目标端口', 'Target port'),

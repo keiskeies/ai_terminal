@@ -19,6 +19,16 @@ import '../services/command_executor.dart';
 import '../providers/terminal_provider.dart' as tp;
 import '../core/app_toast.dart';
 import '../utils/risk_explainer.dart';
+import '../widgets/instrument.dart';
+
+/// 分节标题字号 19：v4 §5「分节标题 19/700/(-0.03em)」。
+const double _kSectionTitleSize = 19.0;
+
+/// 分节标题字距 -0.03em：19px 大字收紧，读作仪表题头而不是段落。
+const double _kSectionTitleTracking = -0.03;
+
+/// 搜索框高 34：v4 §5 搜索框口径（桌面；窄屏由 InstrumentField 切到 40 触控下限）。
+const double _kSearchFieldHeight = 34.0;
 
 /// 变更台账页面 — 展示修改性命令历史，支持回滚
 class ChangeRecordsPage extends ConsumerStatefulWidget {
@@ -328,7 +338,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       case ChangeType.permission:
         return tc.gold;
       case ChangeType.fileOperation:
-        return tc.brand;
+        return tc.run;
       case ChangeType.modifyConfig:
         return tc.gold;
       case ChangeType.other:
@@ -403,8 +413,9 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
   }
 
   TextStyle _monoStyle(Color color, {double size = fSmall}) => TextStyle(
-        fontFamily: 'JetBrainsMono',
+        fontFamily: kMonoFontFamily,
         fontFamilyFallback: kMonoFontFallback,
+        fontFeatures: kTabularFigures,
         fontSize: size,
         color: color,
         height: 1.4,
@@ -474,8 +485,9 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                       ? record.rollbackHint
                       : (record.rollbackCommand ?? ''),
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
                     fontSize: fMono,
                     color: tc.terminalGreen,
                   ),
@@ -639,6 +651,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
   Future<void> _executeTaskRollback(
       List<ChangeRecord> inExecutionOrder, String taskId) async {
     final l10n = AppLocalizations.of(context)!;
+    final tc = ThemeColors.of(context);
 
     final task = TaskRollback(
       taskId: taskId,
@@ -671,7 +684,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       showTopSnackBar(context,
         SnackBar(
           content: Text(l10n.changeRecordRollbackError(e.toString())),
-          backgroundColor: cDanger,
+          backgroundColor: tc.error,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -722,7 +735,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     showTopSnackBar(context,
       SnackBar(
         content: Text(failed ? '$summary · ${report.failures.first}' : summary),
-        backgroundColor: failed ? cDanger : (report.reverted > 0 ? cSuccess : cWarning),
+        backgroundColor: failed ? tc.error : (report.reverted > 0 ? tc.ok : tc.warn),
         duration: Duration(seconds: failed ? 6 : 3),
         behavior: SnackBarBehavior.floating,
       ),
@@ -770,8 +783,9 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                 child: Text(
                   '· ${_clipCommand(r.command, 70)}',
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
+                    fontFeatures: kTabularFigures,
                     fontSize: fMicro,
                     color: r.isRollbackable ? tc.textMuted : tc.warn,
                   ),
@@ -793,8 +807,8 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: cWarning,
-              foregroundColor: Colors.white,
+              backgroundColor: tc.warn,
+              foregroundColor: tc.onAccent,
             ),
             onPressed: () {
               Navigator.pop(ctx);
@@ -825,6 +839,14 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                     : _hostTitle(_filter.hostId!, hostById),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                // v4 §5 分节标题 19/700/(-0.03em)
+                style: const TextStyle(
+                  fontSize: _kSectionTitleSize,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: _kSectionTitleSize * _kSectionTitleTracking,
+                  fontFamily: kFontFamily,
+                  fontFamilyFallback: kFontFallback,
+                ),
               ),
         actions: [
           if (_searching)
@@ -842,17 +864,20 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
           _buildFilterMenu(l10n),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: Column(
-            children: [
-              // 保留期导出提示条：两视图通用，用户关闭后本会话不再提示
-              if (_showExportNotice) _buildExportNoticeBar(tc),
-              // 筛选状态行：条件激活时明确展示，可逐项移除或一键清除（design §6.4）
-              if (_filter.hasAnyCondition) _buildFilterBar(),
-              Expanded(child: _buildBody(tc, l10n, hostById)),
-            ],
+      body: GridBackground(
+        major: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              children: [
+                // 保留期导出提示条：两视图通用，用户关闭后本会话不再提示
+                if (_showExportNotice) _buildExportNoticeBar(tc),
+                // 筛选状态行：条件激活时明确展示，可逐项移除或一键清除（design §6.4）
+                if (_filter.hasAnyCondition) _buildFilterBar(),
+                Expanded(child: _buildBody(tc, l10n, hostById)),
+              ],
+            ),
           ),
         ),
       ),
@@ -872,14 +897,14 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     if (_isHostOverview) {
       if (_hostSummaries.isEmpty) {
         return _loading
-            ? Center(child: CircularProgressIndicator(color: tc.brand))
+            ? Center(child: CircularProgressIndicator(color: tc.run))
             : _buildEmptyState(l10n);
       }
       return _buildOverviewList(tc, hostById);
     }
     if (_records.isEmpty) {
       return _loading
-          ? Center(child: CircularProgressIndicator(color: tc.brand))
+          ? Center(child: CircularProgressIndicator(color: tc.run))
           : _buildEmptyState(l10n);
     }
     return _buildDetailList(tc);
@@ -893,12 +918,12 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: pStandard, vertical: 6),
       decoration: BoxDecoration(
-        color: tc.brand.withValues(alpha: 0.06),
+        color: tc.runBg,
         border: Border(bottom: BorderSide(color: tc.hairline)),
       ),
       child: Row(
         children: [
-          Icon(Icons.inventory_2_outlined, size: 14, color: tc.brand),
+          Icon(Icons.inventory_2_outlined, size: 14, color: tc.run),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -954,7 +979,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
             label: Text(UiText.t('重试', 'Retry'),
                 style: const TextStyle(fontSize: fSmall)),
             style: OutlinedButton.styleFrom(
-              foregroundColor: tc.brand,
+              foregroundColor: tc.run,
               side: BorderSide(color: tc.borderHover),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
               minimumSize: const Size(0, 32),
@@ -1019,7 +1044,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
             ? host.id
             : '${host.username.trim().isEmpty ? '' : '${host.username.trim()}@'}${host.host.trim()}');
     final hasFailed = s.rollbackFailed > 0;
-    final accent = hasFailed ? tc.error : tc.brand;
+    final accent = hasFailed ? tc.error : tc.run;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -1040,8 +1065,8 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(rSmall),
+                    color: hasFailed ? tc.errorBg : tc.runBg,
+                    borderRadius: BorderRadius.circular(rXSmall),
                   ),
                   child: Icon(Icons.dns_outlined, size: 20, color: accent),
                 ),
@@ -1072,8 +1097,9 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontFamily: 'JetBrainsMono',
+                                  fontFamily: kMonoFontFamily,
                                   fontFamilyFallback: kMonoFontFallback,
+                                  fontFeatures: kTabularFigures,
                                   fontSize: fMicro,
                                   color: tc.textMuted,
                                 ),
@@ -1088,8 +1114,9 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: kMonoFontFamily,
                           fontFamilyFallback: kMonoFontFallback,
+                          fontFeatures: kTabularFigures,
                           fontSize: fMicro,
                           color: tc.textMuted,
                         ),
@@ -1102,20 +1129,25 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                         children: [
                           Text(
                             UiText.form('最近变更 {v1}', 'Last change {v1}', {'v1': _formatShortTime(s.lastTimestamp)}),
-                            style:
-                                TextStyle(fontSize: fMicro, color: tc.textMuted),
+                            style: TextStyle(
+                              fontFamily: kMonoFontFamily,
+                              fontFamilyFallback: kMonoFontFallback,
+                              fontFeatures: kTabularFigures,
+                              fontSize: fMicro,
+                              color: tc.textMuted,
+                            ),
                           ),
                           if (hasFailed)
                             _buildHostStatBadge(
+                              state: InstrumentState.blocked,
                               icon: Icons.error_outline,
                               label: UiText.form('回滚失败 {rollbackFailed}', 'Rollback failed {rollbackFailed}', {'rollbackFailed': s.rollbackFailed}),
-                              color: tc.error,
                             ),
                           if (s.rollbackable > 0)
                             _buildHostStatBadge(
+                              state: InstrumentState.rolledBack,
                               icon: Icons.undo,
                               label: UiText.form('可撤销 {rollbackable}', 'Rollbackable {rollbackable}', {'rollbackable': s.rollbackable}),
-                              color: tc.warn,
                             ),
                         ],
                       ),
@@ -1156,28 +1188,15 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
 
   /// 主机卡片上的状态徽标（回滚失败 / 可撤销）
   Widget _buildHostStatBadge({
+    required InstrumentState state,
     required IconData icon,
     required String label,
-    required Color color,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(rXSmall),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10, color: color),
-          const SizedBox(width: 2),
-          Text(
-            label,
-            style: TextStyle(
-                fontSize: fMicro, color: color, fontWeight: FontWeight.w500),
-          ),
-        ],
-      ),
+    return StatusBadge(
+      state: state,
+      label: label,
+      dense: true,
+      icon: icon,
     );
   }
 
@@ -1218,14 +1237,14 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.arrow_back, size: 14, color: tc.brand),
+                      Icon(Icons.arrow_back, size: 14, color: tc.run),
                       const SizedBox(width: 4),
                       Text(
                         UiText.t('全部主机', 'All hosts'),
                         style: TextStyle(
                             fontSize: fSmall,
                             fontWeight: FontWeight.w500,
-                            color: tc.brand),
+                            color: tc.run),
                       ),
                     ],
                   ),
@@ -1247,32 +1266,41 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       .toString()
       .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
-  /// AppBar 内嵌搜索框（WP5 / design §6.4）：实时按关键字过滤，清空即退出
+  /// AppBar 内嵌搜索框（WP5 / design §6.4）：实时按关键字过滤，清空即退出。
+  /// v4 §5：搜索框高 34、rButton 方角、canvas 底、聚焦 run 边框+外环。
   Widget _buildSearchField(ThemeColors tc) {
-    return TextField(
-      controller: _searchController,
+    return InstrumentField(
+      height: _kSearchFieldHeight,
       focusNode: _searchFocus,
-      autofocus: true,
-      style: TextStyle(fontSize: fBody, color: tc.textMain),
-      cursorColor: tc.brand,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        isDense: true,
-        border: InputBorder.none,
-        hintText: UiText.t(
-            '搜索命令、对象、主机、类型', 'Search command, target, host, type'),
-        hintStyle: TextStyle(fontSize: fBody, color: tc.textMuted),
-        suffixIcon: _searchController.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: UiText.t('清除搜索', 'Clear search'),
-                icon: Icon(Icons.close, size: 16, color: tc.textSub),
-                onPressed: _exitSearch,
-              ),
-        suffixIconConstraints:
-            const BoxConstraints(minWidth: 28, minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: TextField(
+        controller: _searchController,
+        focusNode: _searchFocus,
+        autofocus: true,
+        style: TextStyle(fontSize: fBody, color: tc.textMain),
+        cursorColor: tc.run,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          isDense: true,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          hintText: UiText.t(
+              '搜索命令、对象、主机、类型', 'Search command, target, host, type'),
+          hintStyle: TextStyle(fontSize: fBody, color: tc.textMuted),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: UiText.t('清除搜索', 'Clear search'),
+                  icon: Icon(Icons.close, size: 16, color: tc.textSub),
+                  onPressed: _exitSearch,
+                ),
+          suffixIconConstraints:
+              const BoxConstraints(minWidth: 28, minHeight: 28),
+        ),
+        onChanged: _onSearchChanged,
       ),
-      onChanged: _onSearchChanged,
     );
   }
 
@@ -1319,13 +1347,13 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
           SizedBox(
             width: 18,
             child:
-                selected ? Icon(Icons.check, size: 16, color: tc.brand) : null,
+                selected ? Icon(Icons.check, size: 16, color: tc.run) : null,
           ),
           const SizedBox(width: 6),
           Text(label,
               style: TextStyle(
                 fontSize: fSmall,
-                color: selected ? tc.brand : tc.textMain,
+                color: selected ? tc.run : tc.textMain,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               )),
         ],
@@ -1408,13 +1436,13 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
           SizedBox(
             width: 20,
             child:
-                selected ? Icon(Icons.check, size: 16, color: tc.brand) : null,
+                selected ? Icon(Icons.check, size: 16, color: tc.run) : null,
           ),
           const SizedBox(width: 8),
           Text(label,
               style: TextStyle(
                 fontSize: fBody,
-                color: selected ? tc.brand : tc.textMain,
+                color: selected ? tc.run : tc.textMain,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               )),
         ],
@@ -1490,9 +1518,9 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
     return Container(
       padding: const EdgeInsets.only(left: 8, right: 2),
       decoration: BoxDecoration(
-        color: tc.brand.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(rFull),
-        border: Border.all(color: tc.brand.withValues(alpha: 0.25)),
+        color: tc.runBg,
+        borderRadius: BorderRadius.circular(rXSmall),
+        border: Border.all(color: tc.runLine),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1503,15 +1531,15 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: fMicro,
-                    color: tc.brand,
+                    color: tc.run,
                     fontWeight: FontWeight.w500)),
           ),
           InkWell(
             onTap: onDeleted,
-            borderRadius: BorderRadius.circular(rFull),
+            borderRadius: BorderRadius.circular(rXSmall),
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Icon(Icons.close, size: 12, color: tc.brand),
+              child: Icon(Icons.close, size: 12, color: tc.run),
             ),
           ),
         ],
@@ -1566,7 +1594,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
             SizedBox(
               width: 16,
               height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: tc.brand),
+              child: CircularProgressIndicator(strokeWidth: 2, color: tc.run),
             )
           else
             OutlinedButton.icon(
@@ -1575,7 +1603,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
               label: Text(UiText.t('加载更多', 'Load more'),
                   style: const TextStyle(fontSize: fSmall)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: tc.brand,
+                foregroundColor: tc.run,
                 side: BorderSide(color: tc.borderHover),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
@@ -1620,13 +1648,16 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
       padding: const EdgeInsets.only(top: 6, bottom: 6, left: 2),
       child: Row(
         children: [
-          Icon(Icons.auto_awesome, size: 11, color: tc.brand),
+          Icon(Icons.auto_awesome, size: 11, color: tc.run),
           const SizedBox(width: 4),
           Text(
             '${UiText.t('任务', 'Task')} · $shortId',
             style: TextStyle(
+              fontFamily: kMonoFontFamily,
+              fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
               fontSize: fMicro,
-              color: tc.brand,
+              color: tc.run,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1673,36 +1704,24 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
 
   /// 回滚状态徽标（WP2 / design §6.1）：占卡片头部原「已撤销」位置，
   /// 按 effectiveRollbackStatus 渲染；none 不显示。
+  /// v4：成功=已回滚(warn 回看提示)、失败=blocked、跳过=waiting、未处理=untested。
   Widget _buildRollbackStatusBadge(ChangeRollbackStatus status) {
-    final tc = ThemeColors.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final (String label, Color color) = switch (status) {
-      ChangeRollbackStatus.success => (l10n.changeRecordRolledBack, tc.textSub),
+    final (InstrumentState state, String label) = switch (status) {
+      ChangeRollbackStatus.success =>
+        (InstrumentState.rolledBack, l10n.changeRecordRolledBack),
       ChangeRollbackStatus.failed =>
-        (UiText.t('回滚失败', 'Rollback failed'), tc.error),
+        (InstrumentState.blocked, UiText.t('回滚失败', 'Rollback failed')),
       ChangeRollbackStatus.skippedUserModified =>
-        (UiText.t('已跳过·被手工修改', 'Skipped · edited by you'), tc.warn),
+        (InstrumentState.waiting, UiText.t('已跳过·被手工修改', 'Skipped · edited by you')),
       ChangeRollbackStatus.skippedIrreversible =>
-        (UiText.t('已跳过·不可逆', 'Skipped · irreversible'), tc.warn),
+        (InstrumentState.waiting, UiText.t('已跳过·不可逆', 'Skipped · irreversible')),
       ChangeRollbackStatus.notProcessed =>
-        (UiText.t('未处理', 'Not processed'), tc.textSub),
-      ChangeRollbackStatus.none => ('', tc.textSub),
+        (InstrumentState.untested, UiText.t('未处理', 'Not processed')),
+      ChangeRollbackStatus.none => (InstrumentState.untested, ''),
     };
     if (status == ChangeRollbackStatus.none) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(rXSmall),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-            fontSize: fMicro, color: color, fontWeight: FontWeight.w500),
-      ),
-    );
+    return StatusBadge(state: state, label: label, dense: true);
   }
 
   void _toggleExpanded(String recordId) {
@@ -2190,7 +2209,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                   decoration: BoxDecoration(
                     color: typeColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(rXSmall),
-                    border: Border.all(color: typeColor.withValues(alpha: 0.2)),
+                    border: Border.all(color: typeColor.withValues(alpha: 0.3)),
                   ),
                   child: Text(
                     _typeLabel(record.type),
@@ -2213,28 +2232,19 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                 Text(_formatTime(record.timestamp),
                     style: TextStyle(
                         fontSize: fMicro,
-                        color: tc.textMuted,
-                        fontFamily: 'JetBrainsMono',
-                        fontFamilyFallback: kMonoFontFallback)),
+                        color: tc.textSub,
+                        fontFamily: kMonoFontFamily,
+                        fontFamilyFallback: kMonoFontFallback,
+                        fontFeatures: kTabularFigures)),
                 const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: (record.success ? tc.ok : tc.error)
-                        .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(rXSmall),
-                  ),
-                  child: Text(
-                    record.success
-                        ? l10n.changeRecordSuccess
-                        : l10n.changeRecordFailed,
-                    style: TextStyle(
-                      fontSize: fMicro,
-                      color: record.success ? tc.ok : tc.error,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                StatusBadge(
+                  state: record.success
+                      ? InstrumentState.done
+                      : InstrumentState.blocked,
+                  label: record.success
+                      ? l10n.changeRecordSuccess
+                      : l10n.changeRecordFailed,
+                  dense: true,
                 ),
               ],
             ),
@@ -2242,16 +2252,18 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
             // 命令
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(pSmall),
               decoration: BoxDecoration(
                 color: tc.bg,
                 borderRadius: BorderRadius.circular(rXSmall),
+                border: Border.all(color: tc.hairline),
               ),
               child: SelectableText(
                 record.command,
                 style: TextStyle(
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
+                  fontFeatures: kTabularFigures,
                   fontSize: fMono,
                   color: tc.terminalGreen,
                 ),
@@ -2285,7 +2297,7 @@ class _ChangeRecordsPageState extends ConsumerState<ChangeRecordsPage> {
                       style: const TextStyle(fontSize: fMicro),
                     ),
                     style: TextButton.styleFrom(
-                      foregroundColor: cDanger,
+                      foregroundColor: tc.error,
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
                       minimumSize: const Size(0, 28),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

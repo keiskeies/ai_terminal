@@ -31,61 +31,66 @@ class TerminalPalette {
   String label({required bool isZh}) => isZh ? labelZh : labelEn;
 }
 
-/// 内置默认配色（应用品牌青色系），同时是未知/未设置 id 的回落值。
+/// 内置默认配色（v4 工业仪表色系），同时是未知/未设置 id 的回落值。
 const String kDefaultTerminalPalette = 'default';
 
+/// v4「工业仪表」默认终端配色（深色）：底 = inset #020404；前景/ANSI 取自
+/// docs/design/ui-redesign-v4.html 的 --term-* 与语义色，并保证每个 ANSI 色在底上
+/// 对比 ≥ 5.2（foreground 17.29 / brightBlack 5.25 / cyan 7.16 / red 6.81 / green 11.35）。
 const _appDark = xterm.TerminalTheme(
-  cursor: Color(0xFF45C8C3),
-  selection: Color(0x4D45C8C3),
-  foreground: Color(0xFFE6ECE8),
-  background: Color(0xFF040707),
-  black: Color(0xFF1A1D1C),
-  red: Color(0xFFF07C86),
-  green: Color(0xFF6FD39A),
-  yellow: Color(0xFFF09A5C),
-  blue: Color(0xFF6AA9FF),
+  cursor: Color(0xFF93D61F), // accentHi：提示符/光标强调（仅装饰）
+  selection: Color(0x4D93D61F), // accentHi 30%
+  foreground: Color(0xFFE6EDEA),
+  background: Color(0xFF020404), // inset
+  black: Color(0xFF1E2422),
+  red: Color(0xFFFF5C61), // error
+  green: Color(0xFF8FD41A), // --term-green
+  yellow: Color(0xFFF0A93A), // warn
+  blue: Color(0xFF6FB8FF), // --term-blue / runHi
   magenta: Color(0xFFD98AD9),
-  cyan: Color(0xFF45C8C3),
-  white: Color(0xFFE6ECE8),
-  brightBlack: Color(0xFF6F7671),
-  brightRed: Color(0xFFFF9AA2),
-  brightGreen: Color(0xFF8FE7B4),
-  brightYellow: Color(0xFFF2C276),
-  brightBlue: Color(0xFF8CC0FF),
+  cyan: Color(0xFF3A9BFF), // --term-cyan / run
+  white: Color(0xFFE6EDEA),
+  brightBlack: Color(0xFF75847F), // --term-dim
+  brightRed: Color(0xFFFF8589),
+  brightGreen: Color(0xFF93D61F), // accentHi
+  brightYellow: Color(0xFFFFC46B),
+  brightBlue: Color(0xFF9CCBFF),
   brightMagenta: Color(0xFFE9A8E9),
-  brightCyan: Color(0xFF6ADDD8),
+  brightCyan: Color(0xFF6FB8FF),
   brightWhite: Color(0xFFFFFFFF),
-  searchHitBackground: Color(0xFF1A2423),
-  searchHitBackgroundCurrent: Color(0xFF243331),
-  searchHitForeground: Color(0xFFF1F3F1),
+  // 搜索命中：run 蓝 20% / 34% 叠在 inset 上（文字对比 10.2+）。
+  searchHitBackground: Color(0xFF0D2236),
+  searchHitBackgroundCurrent: Color(0xFF153759),
+  searchHitForeground: Color(0xFFF2F6F4),
 );
 
+/// v4 默认终端配色（浅色）：底 = 代码块底 #E8ECEA；ANSI 色对底对比均 ≥ 4.5
+/// （green 4.96 / yellow 5.35 / blue·cyan 5.16 / red 5.48 / brightMagenta 穿过 4.5）。
 const _appLight = xterm.TerminalTheme(
-  cursor: Color(0xFF0B7A75),
-  selection: Color(0x330B7A75),
-  foreground: Color(0xFF1A1F1D),
-  background: Color(0xFFE8EBE8),
-  black: Color(0xFF2A2F2C),
-  red: Color(0xFFB42318),
-  green: Color(0xFF1B7F4B),
-  yellow: Color(0xFF8A5D0A),
-  blue: Color(0xFF1F5FA8),
-  magenta: Color(0xFF8A3A8A),
-  cyan: Color(0xFF0B7A75),
-  white: Color(0xFF6F7872),
-  // 终端次要文字（ls 灰、进度提示）也走 UI 同一档灰：旧值 #8A938D 在
-  // 亮色终端底上只有 2.6:1，小字号不可读。
-  brightBlack: Color(0xFF606963),
-  brightRed: Color(0xFFD14343),
-  brightGreen: Color(0xFF2E9B63),
-  brightYellow: Color(0xFFA66F00),
-  brightBlue: Color(0xFF2E7BC4),
-  brightMagenta: Color(0xFFA94FA9),
-  brightCyan: Color(0xFF159792),
-  brightWhite: Color(0xFF171B19),
-  searchHitBackground: Color(0xFFDFF3F1),
-  searchHitBackgroundCurrent: Color(0xFFC9EAE7),
-  searchHitForeground: Color(0xFF171B19),
+  cursor: Color(0xFF2F7D0A), // accentHi light
+  selection: Color(0x332F7D0A),
+  foreground: Color(0xFF18201E), // --term-fg
+  background: Color(0xFFE8ECEA), // cTerminalBgLight
+  black: Color(0xFF1E2422),
+  red: Color(0xFFB3261E), // error light
+  green: Color(0xFF2A7308), // ok light
+  yellow: Color(0xFF8A5206), // --term-yellow
+  blue: Color(0xFF0B5FC0), // --term-cyan / run light
+  magenta: Color(0xFF8A2F8A),
+  cyan: Color(0xFF0B5FC0),
+  white: Color(0xFF4A5552),
+  brightBlack: Color(0xFF5C6A66), // --term-dim（4.75）
+  brightRed: Color(0xFFC23028),
+  brightGreen: Color(0xFF2A7308),
+  brightYellow: Color(0xFF9A5B06),
+  brightBlue: Color(0xFF1F5FA8), // --term-blue
+  brightMagenta: Color(0xFF7F2F7F),
+  brightCyan: Color(0xFF0E6E8A),
+  brightWhite: Color(0xFF0E1312),
+  // 搜索命中：run 蓝 12% / 20% 叠在底上（文字对比 11.1）。
+  searchHitBackground: Color(0xFFCDDBE5),
+  searchHitBackgroundCurrent: Color(0xFFBCD0E2),
+  searchHitForeground: Color(0xFF0E1312),
 );
 
 const _oneDark = xterm.TerminalTheme(
@@ -300,8 +305,8 @@ const _nord = xterm.TerminalTheme(
 const List<TerminalPalette> kTerminalPalettes = [
   TerminalPalette(
     id: kDefaultTerminalPalette,
-    labelZh: '默认（青）',
-    labelEn: 'Default (teal)',
+    labelZh: '默认（仪表）',
+    labelEn: 'Default (Instrument)',
     dark: _appDark,
     light: _appLight,
   ),

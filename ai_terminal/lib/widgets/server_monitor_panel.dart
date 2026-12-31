@@ -320,9 +320,10 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
                       value: snap == null || !snap.cpuAvailable
                           ? '-'
                           : '${snap.cpuPercent.toStringAsFixed(1)}%',
+                      // v4：CPU 读数/趋势图 = run 蓝（正在发生的活动）。
                       color: staleColor(monitorColorByPercent(
                           snap?.cpuPercent ?? 0, tc,
-                          normal: tc.brand)),
+                          normal: tc.run)),
                       // 无读数的帧不进折线：补一个 0 会在趋势上画出一道假谷底
                       chartData: history
                           .where((s) => s.cpuAvailable)
@@ -344,10 +345,13 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
                       value: snap != null && snap.memTotalMB > 0
                           ? '${fmtFromMB(snap.memUsedMB)}/${fmtFromMB(snap.memTotalMB)}'
                           : '-',
-                      color: staleColor(
-                          monitorColorByPercent(snap?.memPercent ?? 0, tc)),
-                      valueColor: staleColor(
-                          monitorColorByPercent(snap?.memPercent ?? 0, tc)),
+                      // v4：内存读数/趋势图 = accent 绿（容量正常档；超阈值转 warn/error）。
+                      color: staleColor(monitorColorByPercent(
+                          snap?.memPercent ?? 0, tc,
+                          normal: tc.accent)),
+                      valueColor: staleColor(monitorColorByPercent(
+                          snap?.memPercent ?? 0, tc,
+                          normal: tc.accent)),
                       valueMaxWidth: 110,
                     ),
                     _divider(tc),
@@ -357,8 +361,9 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
                       label: l10n.monitorUpload,
                       showLabel: false,
                       value: fmtRate(snap?.netUpKBps ?? 0),
-                      color: staleColor(tc.brand),
-                      valueColor: staleColor(tc.brand),
+                      // v4：流量不是状态，用 t3 中性色，状态色留给 CPU/内存/磁盘。
+                      color: staleColor(tc.textSub),
+                      valueColor: staleColor(tc.textSub),
                       valueMaxWidth: 90,
                     ),
                     _divider(tc),
@@ -368,8 +373,8 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
                       label: l10n.monitorDownload,
                       showLabel: false,
                       value: fmtRate(snap?.netDownKBps ?? 0),
-                      color: staleColor(tc.ok),
-                      valueColor: staleColor(tc.ok),
+                      color: staleColor(tc.textSub),
+                      valueColor: staleColor(tc.textSub),
                       valueMaxWidth: 90,
                     ),
                     _divider(tc),
@@ -486,8 +491,10 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
                   color: valueColor ?? tc.textSub,
                   fontWeight:
                       valueColor != null ? FontWeight.w600 : FontWeight.w500,
-                  fontFamily: 'JetBrainsMono',
+                  fontFamily: kMonoFontFamily,
                   fontFamilyFallback: kMonoFontFallback,
+                  // v4：读数为等宽数字，数值刷新时宽度不跳动。
+                  fontFeatures: kTabularFigures,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -527,8 +534,9 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
               fontSize: fMicro,
               color: color,
               fontWeight: FontWeight.w600,
-              fontFamily: 'JetBrainsMono',
+              fontFamily: kMonoFontFamily,
               fontFamilyFallback: kMonoFontFallback,
+              fontFeatures: kTabularFigures,
             ),
           ),
           const SizedBox(width: 4),
@@ -707,10 +715,11 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
           color: Colors.transparent,
           child: Container(
             decoration: BoxDecoration(
+              // v4 浮层：s3 底 + line-strong 轮廓 + rFloat + 唯一允许的浮影。
               color: tc.cardElevated,
-              borderRadius: BorderRadius.circular(rMedium),
-              border: Border.all(color: tc.border, width: 1),
-              boxShadow: shadowXl,
+              borderRadius: BorderRadius.circular(rFloat),
+              border: Border.all(color: tc.borderStrong, width: 1),
+              boxShadow: tc.shadowFloat,
             ),
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -764,8 +773,9 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
     List<(String, String)> rows,
   ) {
     // 网络/磁盘 → 表格布局；系统信息 → 单栏（长文本）；其他 → 两栏
-    if (metric == 'netUp' || metric == 'netDown')
+    if (metric == 'netUp' || metric == 'netDown') {
       return _buildNetOverlayContent(tc, snap);
+    }
     if (metric == 'disk') return _buildDiskOverlayContent(tc, snap);
     if (metric == 'uptime') return _buildSingleColumnRows(tc, rows);
     return twoColumnRows(tc, rows);
@@ -941,9 +951,10 @@ class _ServerMonitorPanelState extends ConsumerState<ServerMonitorPanel> {
                   style: TextStyle(
                     fontSize: fMicro,
                     color: tc.textSub,
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: kMonoFontFamily,
                     fontFamilyFallback: kMonoFontFallback,
                     fontWeight: FontWeight.w500,
+                    fontFeatures: kTabularFigures,
                   ),
                   textAlign: TextAlign.right,
                 ),

@@ -7,6 +7,9 @@ import '../providers/agent_provider.dart';
 import '../services/conversation_service.dart';
 import '../models/conversation.dart';
 
+/// 列表行选中态左侧内嵌条宽度：与 v4 焦点环/面板选中条同口径 2px。
+const double _kSelectedRowBarWidth = 2;
+
 /// 会话历史对话框
 class SessionHistoryDialog extends ConsumerStatefulWidget {
   const SessionHistoryDialog({super.key});
@@ -41,9 +44,13 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
     final l10n = AppLocalizations.of(context)!;
     final tc = ThemeColors.of(context);
     return Dialog(
+      // v4 modal：s1 底 + rLarge + 1px 强描边 + 无 elevation。
       backgroundColor: tc.card,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rLarge),
+        side: BorderSide(color: tc.borderStrong),
+      ),
       child: Container(
         width: MediaQuery.sizeOf(context).width * 0.55,
         height: MediaQuery.sizeOf(context).height * 0.7,
@@ -53,13 +60,14 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
           children: [
             Row(
               children: [
-                Icon(Icons.history, color: tc.brand, size: 18),
+                Icon(Icons.history, color: tc.run, size: 18),
                 const SizedBox(width: 8),
                 Text(l10n.terminalSessionHistory,
                     style: TextStyle(
                         color: tc.textMain,
                         fontSize: fBody,
-                        fontWeight: FontWeight.w600)),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: fBody * kTrackingTitle)),
                 const Spacer(),
                 // 新建会话按钮
                 TextButton.icon(
@@ -69,9 +77,9 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
                     if (!ctx.mounted) return;
                     Navigator.of(ctx).pop();
                   },
-                  icon: Icon(Icons.add, size: 14, color: tc.brand),
+                  icon: Icon(Icons.add, size: 14, color: tc.run),
                   label: Text(l10n.sessionNew,
-                      style: TextStyle(fontSize: fSmall, color: tc.brand)),
+                      style: TextStyle(fontSize: fSmall, color: tc.run)),
                   style: TextButton.styleFrom(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -115,15 +123,25 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
     final hasSummary = conv.summary != null && conv.summary!.isNotEmpty;
     return Container(
       margin: const EdgeInsets.only(bottom: 4),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: isActive ? tc.brand.withValues(alpha: 0.08) : Colors.transparent,
-        borderRadius: BorderRadius.circular(rSmall),
+        // v4 列表行选中：s2 底 + 左侧 2px 运行蓝内嵌条 + 强边；未选中透明底 + 细边。
+        color: isActive ? tc.dataCard : Colors.transparent,
+        borderRadius: BorderRadius.circular(rXSmall),
         border: Border.all(
-          color: isActive ? tc.brand.withValues(alpha: 0.3) : tc.border,
+          color: isActive ? tc.borderStrong : tc.border,
         ),
       ),
+      foregroundDecoration: isActive
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(rXSmall),
+              border: Border(
+                left: BorderSide(color: tc.run, width: _kSelectedRowBarWidth),
+              ),
+            )
+          : null,
       child: InkWell(
-        borderRadius: BorderRadius.circular(rSmall),
+        borderRadius: BorderRadius.circular(rXSmall),
         onTap: () async {
           await ref.read(agentProvider.notifier).switchSession(conv.id);
           // 选完就回到会话本身：弹窗继续悬浮会挡住刚加载出来的回答
@@ -148,7 +166,7 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
                             height: 6,
                             margin: const EdgeInsets.only(right: 6, top: 6),
                             decoration: BoxDecoration(
-                              color: tc.brand,
+                              color: tc.run,
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -156,9 +174,10 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
                           child: Text(
                             conv.listDisplayTitle,
                             style: TextStyle(
-                              color: isActive ? tc.brand : tc.textMain,
+                              color: isActive ? tc.textMain : tc.textBody,
                               fontSize: fBody,
-                              fontWeight: FontWeight.w500,
+                              fontWeight:
+                                  isActive ? FontWeight.w600 : FontWeight.w500,
                               height: 1.3,
                             ),
                             maxLines: 2,
@@ -172,8 +191,12 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
                       children: [
                         Text(
                           '${conv.updatedAt.month}/${conv.updatedAt.day} ${conv.updatedAt.hour.toString().padLeft(2, '0')}:${conv.updatedAt.minute.toString().padLeft(2, '0')}',
-                          style:
-                              TextStyle(color: tc.textMuted, fontSize: fMicro),
+                          style: TextStyle(
+                              color: tc.textMuted,
+                              fontSize: fMini,
+                              fontFamily: kMonoFontFamily,
+                              fontFamilyFallback: kMonoFontFallback,
+                              fontFeatures: kTabularFigures),
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -185,15 +208,19 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 1),
+                                horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: tc.agentGreen.withValues(alpha: 0.15),
+                              // 状态贴片：accentWash 底 + accent 字 + rXSmall 方角。
+                              color: tc.accentBg,
                               borderRadius: BorderRadius.circular(rXSmall),
+                              border: Border.all(color: tc.okLine),
                             ),
                             child: Text(
                               l10n.sessionCompressed,
                               style: TextStyle(
-                                  color: tc.agentGreen, fontSize: fMicro),
+                                  color: tc.ok,
+                                  fontSize: fMini,
+                                  fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -233,16 +260,19 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
     final controller = TextEditingController(text: conv.displayTitle);
     showDialog(
       context: context,
+      // v4：蒙层 tc.scrim + dialogTheme（s1 底 / rLarge / borderStrong / 无 elevation）。
+      barrierColor: tc.scrim,
       builder: (ctx) => AlertDialog(
-        backgroundColor: ThemeColors.of(context).cardElevated,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
         title: Text(l10n.sessionRenameTitle,
             style: TextStyle(
-                color: ThemeColors.of(context).textMain, fontSize: fBody)),
+                color: ThemeColors.of(context).textMain,
+                fontSize: fBody,
+                fontWeight: FontWeight.w700,
+                letterSpacing: fBody * kTrackingTitle)),
         content: TextField(
           controller: controller,
           autofocus: true,
+          cursorColor: tc.run,
           style: TextStyle(
               color: ThemeColors.of(context).textMain, fontSize: fBody),
           decoration: InputDecoration(
@@ -268,7 +298,7 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
               Navigator.pop(ctx);
             },
             style: ElevatedButton.styleFrom(
-                backgroundColor: tc.brand, foregroundColor: tc.onAccent),
+                backgroundColor: tc.run, foregroundColor: tc.onAccent),
             child: Text(l10n.save, style: const TextStyle(fontSize: fBody)),
           ),
         ],
@@ -281,13 +311,14 @@ class _SessionHistoryDialogState extends ConsumerState<SessionHistoryDialog> {
     final tc = ThemeColors.of(context);
     showDialog(
       context: context,
+      barrierColor: tc.scrim,
       builder: (ctx) => AlertDialog(
-        backgroundColor: ThemeColors.of(context).cardElevated,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLarge)),
         title: Text(l10n.sessionDeleteTitle,
             style: TextStyle(
-                color: ThemeColors.of(context).textMain, fontSize: fBody)),
+                color: ThemeColors.of(context).textMain,
+                fontSize: fBody,
+                fontWeight: FontWeight.w700,
+                letterSpacing: fBody * kTrackingTitle)),
         // 与列表展示同一口径（60 字截断），用户手动改过的超长标题不会把弹窗顶高
         content: Text(l10n.sessionDeleteConfirm(conv.listDisplayTitle),
             style: TextStyle(
