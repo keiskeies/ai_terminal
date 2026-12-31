@@ -21,9 +21,13 @@ namespace {
 // 主密钥保存在 libsecret Secret Service（gnome-keyring/ kwallet 等）中：
 // 首次使用 CSPRNG 随机生成 32 字节，之后只从安全存储读取。
 // 不再使用 /etc/machine-id + 固定 salt 派生，也绝不回退到源码内常量。
+// 属性表以全零项结尾。终止项的 type 必须写枚举值本身：写成整数 0 时
+// clang（CI 的 Ubuntu 24.04+ 默认编译器）报 cannot initialize a member
+// subobject of type 'SecretSchemaAttributeType' with an rvalue of type 'int'，
+// v1.5.11 的 Linux 构建因此失败过。
 static const SecretSchema kMasterKeySchema = {
   "com.keiskei.aiterminal.MasterKey", SECRET_SCHEMA_NONE,
-  { { "purpose", SECRET_SCHEMA_ATTRIBUTE_STRING }, { nullptr, 0 } }
+  { { "purpose", SECRET_SCHEMA_ATTRIBUTE_STRING }, {} }
 };
 
 static bool RandomBytes(uint8_t* out, size_t len) {
