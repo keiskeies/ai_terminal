@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.10-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.11-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -27,13 +27,13 @@
 ---
 
 <p align="center">
-  <img src="./docs/screenshots/agent-audit-workflow-dark-en.gif" width="960" alt="AI agent server audit workflow" />
+  <img src="./docs/screenshots/session-dark-en.png" width="960" alt="AI agent session analysing disk usage on a Debian host" />
   <br />
-  <sub>真实 Agent 体检 CentOS 8 服务器：模型思考 → 6 步计划 → 远程命令 → 证据 → 结论；英文界面 / 深色主题</sub>
+  <sub>真实 Agent 会话：在 Debian 主机上分析磁盘占用——证据行带命令、耗时与状态徽章，左侧 SSH 终端与 SFTP，右侧 AI 面板；英文界面 / 深色主题</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.10</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>下载最新版 v1.5.11</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">访问官网</a>
 </p>
@@ -53,6 +53,19 @@
 ## 一眼看懂
 
 `5 个平台` · `14 种界面语言` · `22 个 AI 供应商` · `90+ 预设模型` · `27 个内置工具` · `8 个斜杠命令` · `11 种联网搜索后端`
+
+## 1.5.11 新增
+
+这一版给界面换了一套材质与状态语法——「工业仪表」：颜色只做信号（蓝 = 正在发生，绿 = 完成 / 在线，琥珀 = 等你决定，红 = 失败 / 拦截），卡片不再靠阴影分层，控件收成方角，事件区铺 24px 坐标纸网格；字体改为离线打包的 Inter 与 Roboto Mono，终端仍可选用 JetBrains Mono。业务能力与信息架构不变，同时修掉深色主题下 SFTP 编辑器输入框发白、路径栏返回箭头退不出编辑两个问题。
+
+- **状态语法**：`cBrand` 系列改为 run 蓝（焦点 / 主操作 / 运行中），新增 NVIDIA 绿 accent（完成 / 在线 / 品牌标记），琥珀只给等待决定，红只给失败与拦截；新增 `lib/widgets/instrument.dart` 仪表件库：7 态 `StatusBadge`（已执行 / 执行中 / 等待确认 / 已拦截 / 已回滚 / 已连接 / 未测试）、刻度进度条 `TickedProgressBar`、网格底 `GridBackground`、扫描线蒙层 `InstrumentScrim`、输入框与开关材质
+- **材质层**：6 档表面阶梯（inset → canvas → s1 → s2 → s3 → s4，由 `theme_surface_ladder_test` 锁定亮度递增），圆角 2–4px，卡片 `boxShadow: none` 只靠发丝线分层，只有浮层带 `shadowFloat`；深色三档灰字对全部表面 ≥4.5:1
+- **字体离线打包**：UI 用 Inter（400/500/600/700），等宽读数 / 标识符 / 表头用 Roboto Mono，中文回落 MiSans；终端保留 JetBrains Mono 可选项；两套字体按 SIL OFL 1.1 随包分发，OFL 全文随包打包并登记进应用许可清单
+- **终端工作区**：顶栏 42px canvas 底 + 下边线，标签等宽 11.5px，选中标签 s1 底 + 底部 2px run 指示条；运行中标签的连接点换成旋转环，其余为已连接绿点 / 失败红点；右键菜单 s3 底 + 强描边 + 浮层投影；命令面板（Ctrl+K）分组标题等宽大写，选中行 s4 底 + 绿图标，蒙层带扫描线
+- **AI 面板**：桌面端固定 436px 列宽（旧键 `aiPanelWidthV2` 忽略，在新版里拖过的宽度记入 `aiPanelWidthV3`）；证据行左侧 2px 状态槽 + `$` 提示符，结论卡 s1 底 + kicker，执行计划带勾选清单，用户消息改为左侧粗刻度条 + 等宽 `YOU` 标签，事件区铺 24px 网格；发送键 30×30 方角 run 底、停止态 9×9 红方块；底坞四边同留 14、输入框内四边 10，输入框起始单行
+- **抽屉与一级页**：抽屉改为 s1 底 + 左边线无阴影，分区标签底部 2px 蓝条，列表行选中 s2 + 左侧 2px 蓝条；台账 / 审计 / 设置 / 主机 / 运维手册 / SFTP / 监控的表头与读数改等宽字体，分节标题 19/700，主机卡 s1 无阴影 + 选中左蓝条
+- **两处修复**：深色主题此前也套用浅色 `inputDecorationTheme`，SFTP 编辑器输入框发白——现按主题取 canvas 底与焦点 / 错误描边；SFTP 路径栏在编辑态点返回箭头或提交空串都会退出编辑、回到面包屑
+- **测试**：新增 4 个 UI 契约测试文件（底坞留白、AI 面板宽 V3 键、深色输入框、SFTP 路径栏返回），并更新表面阶梯 / 终端配色 / 空态 / 布局相关测试；全量 3353 通过、34 跳过，`flutter analyze` 0 error / 0 warning
 
 ## 1.5.10 新增
 
@@ -256,9 +269,9 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 
 ### 体验与安全
 
-- **石墨青主题**：深色与浅色两套配色；青色用于交互与当前状态，金色用于数据强调
-- **表面阶梯**：外框、面板、卡片、数据卡片各用一档底色，靠发丝线分层而不是重边框；行内代码用字色区分，不再垫一块背景
-- **更干净的操作件**：圆形发送按钮、加高的 Agent 输入框、去掉字数计数；顶部只保留每个标签页的状态圆点，不再重复显示「已连接」
+- **工业仪表配色与状态语义**：深色与浅色两套；蓝 = 正在发生（焦点、主操作、运行中），绿 = 完成 / 在线 / 品牌标记，琥珀 = 等你决定，红 = 失败 / 拦截——状态永远同时有图标和文字，颜色不是唯一信号
+- **表面与材质**：inset / canvas / s1–s4 六档底色由发丝线分层，卡片无阴影、只有浮层投影，圆角 2–4px；刚体类文本（读数、标识符、表头）统一等宽字体与等宽数字，事件区铺 24px 坐标纸网格
+- **更干净的操作件**：30×30 方角发送键（停止态为红方块）、底坞四边同留白、AI 面板桌面固定 436px 列；顶部只保留每个标签页的状态点（运行中为旋转环）
 - **结构化 Agent 日志**：按级别、标签或当前任务筛选，一条事件一行，筛选结果可整段复制
 - **界面语言覆盖**：Agent 操作单、联网搜索、MCP 服务器、诊断、内置运维模板和终端右键菜单在 14 种语言下都跟随界面语言
 - **14 种界面语言**：简体中文、English、日本語、한국어、Deutsch、Français、Русский、Español、Português、العربية、Italiano、हिन्दी、ไทย、Tiếng Việt
@@ -267,13 +280,13 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 
 ## 场景截图：服务器管理与运维
 
-| Agent 体检结果 | 服务器管理 |
+| 分析结论与表格 | 服务器管理 |
 |:---:|:---:|
-| <img src="./docs/screenshots/server-audit-dark-en.png" width="440" /> | <img src="./docs/screenshots/server-list-dark-en.png" width="440" /> |
+| <img src="./docs/screenshots/analysis-dark-en.png" width="440" /> | <img src="./docs/screenshots/server-list-dark-en.png" width="440" /> |
 
-| Agent 操作单 | 终端右键菜单 |
+| Agent 会话过程 | 终端右键菜单 |
 |:---:|:---:|
-| <img src="./docs/screenshots/operation-sheet-dark-en.png" width="440" /> | <img src="./docs/screenshots/terminal-context-menu-dark-en.png" width="440" /> |
+| <img src="./docs/screenshots/server-audit-dark-en.png" width="440" /> | <img src="./docs/screenshots/terminal-context-menu-dark-en.png" width="440" /> |
 
 | SFTP 文件管理 | 审计与活动日志 |
 |:---:|:---:|
@@ -283,20 +296,20 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 |:---:|:---:|
 | <img src="./docs/screenshots/runbooks-dark-en.png" width="440" /> | <img src="./docs/screenshots/settings-overview-dark-en.png" width="440" /> |
 
-| 外观与主题 | 任务通知 |
+| 外观与主题 | 命令面板 |
 |:---:|:---:|
-| <img src="./docs/screenshots/settings-dark-en.png" width="440" /> | <img src="./docs/screenshots/task-notifications-dark-en.png" width="440" /> |
+| <img src="./docs/screenshots/settings-dark-en.png" width="440" /> | <img src="./docs/screenshots/command-palette-dark-en.png" width="440" /> |
 
-- **Agent 体检结果**：真实 Agent 对 CentOS 8 容器做体检：6 步计划、14 条远程命令、一次针对 EOL 仓库的安装失败，以及带风险的结论；底部 CPU/内存/磁盘/网络监控保持实时，执行证据可展开。
-- **服务器管理**：分组、搜索、快速连接、打开终端或 SFTP；截图中的主机位于私有演示环境。
-- **Agent 操作单**：先给结论，再展开计划、运行指标和可展开的证据。
-- **终端右键菜单**：按用途分组——本地编辑/导出、选区发给 Agent、字号调整、左右/上下分屏、命令历史，以及远程 SFTP / 审计入口。
-- **SFTP 文件管理**：与终端并排的侧栏，浏览远端目录、上传/下载、预览与编辑；远程路径在任何客户端系统上都使用 POSIX 分隔符。
-- **审计与活动日志**：每行记录命令、时间、主机、结果与安全判定，支持搜索与带输出复制。
-- **内置运维模板**：巡检、安全、部署、故障排查与日常维护模板，支持英文，一键执行。
-- **设置抽屉**：终端、AI 模型、Agent、安全、MCP 服务器、联网搜索、House Rules、通知与语言在一列里滚动完成，改动过的设置置顶。
-- **外观与主题**：深色/浅色/跟随系统、8 套终端配色带真实提示符预览、终端字号调整。
-- **任务通知**：钉钉 / 飞书 / 企业微信 Webhook，可选每次运行推送或仅失败推送。
+- **分析结论与表格**：Agent 把磁盘占用拆成带大小的 Markdown 表格（`/home/cjm` 93G 逐层拆解），标出「三份完全相同的 5.18G 数据库副本」，解释 `du` 因权限读不到的 `/var/lib/docker`；左侧终端与 SFTP 并排。
+- **服务器管理**：分组、搜索、新建主机，一键打开终端或 SFTP；截图中的主机位于私有演示环境（公网地址已打码）。
+- **Agent 会话过程**：证据行显示命令、耗时与「已执行」状态徽章，正文用蓝条引用要点，标签页绿点表示已连接；左侧 SFTP 停在会话工作目录（`checkpoints` / `jobs`）。
+- **终端右键菜单**：按用途分组——编辑与导出、字号调整、分屏、远端 SFTP / 审计 / 变更记录入口；方角深底，危险项 `Clear scrollback` 标红。
+- **SFTP 文件管理**：与终端并排的侧栏，浏览远端目录、上传/下载、预览与编辑；文件大小与时间用等宽字体；远程路径在任何客户端系统上都使用 POSIX 分隔符。
+- **审计与活动日志**：每行记录命令、时间、主机与安全判定（`Allowed` 绿 / `Not run` 琥珀），支持搜索与带输出复制。
+- **内置运维模板**：主机巡检、服务宕机、高 CPU / 内存 OOM / 磁盘问题、慢查询与发布回滚模板，可一键执行。
+- **设置抽屉**：终端、AI 模型、Agent、安全、MCP 服务器等分组卡片；改动过的设置置顶在 `CHANGED` 区，顶部带搜索。
+- **外观与主题**：深色 / 浅色 / 跟随系统，8 套终端配色（含默认的工业仪表配色）带真实提示符预览，终端字号调整。
+- **命令面板**：`Ctrl+K` 唤起，分组列出可执行动作与跳转，选中行 s4 底 + 绿图标，脚注提示键位。
 
 ## 下载安装
 
@@ -304,11 +317,11 @@ Agent 也能直接读写跑着这个 App 的这台电脑，而不只是服务器
 
 | 平台 | 文件 |
 |---|---|
-| macOS | `AI_Terminal_v1.5.10_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.10_iOS.ipa`（未签名） |
-| Android | `AI_Terminal_v1.5.10_Android.apk` |
-| Windows | `AI_Terminal_v1.5.10_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.10_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.11_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.11_iOS.ipa`（未签名） |
+| Android | `AI_Terminal_v1.5.11_Android.apk` |
+| Windows | `AI_Terminal_v1.5.11_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.11_Linux_x64.tar.gz` |
 
 macOS 首次打开如提示“无法验证开发者”，可执行：
 
@@ -327,7 +340,7 @@ git clone https://github.com/keiskeies/ai_terminal.git
 cd ai_terminal/ai_terminal
 
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+flutter gen-l10n   # 生成 lib/l10n/app_localizations*.dart（已加入 gitignore，干净检出必须先跑）
 flutter run
 ```
 

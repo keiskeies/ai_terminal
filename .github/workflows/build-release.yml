@@ -210,19 +210,21 @@ jobs:
 
             AI Terminal 是一款将 AI 助手与 SSH / 本地终端深度集成的跨平台应用。无论你是刚买服务器的小白、不想记命令的开发者、还是需要批量管理服务器的运维人员——打开它，用中文告诉 AI 你要干什么，它帮你连服务器、跑命令、装软件、查问题。全程安全可控。
 
-            ### 🆕 v1.5.10 界面好读、底栏有预算、焦点看得见
+            ### 🆕 v1.5.11 界面换代：工业仪表
 
-            这一版把界面从能用到好读：AI 回答正文 13px、Markdown 层级收口，深色三档灰字对全部表面 ≥4.5:1；手机底栏定了层叠预算，空会话给出可点的示例，指标条不再横向藏，触控目标与键盘焦点也按可达性补齐。
+            这一版给界面换了一套材质与状态语法——颜色只做信号（蓝 = 正在发生，绿 = 完成 / 在线，琥珀 = 等你决定，红 = 失败 / 拦截），卡片不靠阴影分层、控件收成方角、事件区铺 24px 坐标纸网格；字体改为离线打包的 Inter 与 Roboto Mono，终端仍可选 JetBrains Mono。业务能力与信息架构不变，并修掉深色主题 SFTP 编辑框发白、路径栏返回箭头退不出编辑。
 
-            - **正文更好读**：AI 回答 Markdown 层级收口到 `buildAgentMarkdownStyle`，正文 `fAgentBody` 由 10px 升到 13px；深色 `textMuted` / `textSub` 对全部表面 ≥4.5:1，浅色主题截图走查
-            - **底栏层叠预算**：`resolveBottomStack` 纯规则让手机竖屏常驻层不超过 2 层、收单行、同一信息不重复汇报，其余收进可展开清单；桌面布局不变
-            - **空会话可行动**：AI 空态 3 个示例任务（点击只填入输入框）；主机列表 FAB 改回「添加主机」，AI 引导降为空态文字入口
-            - **指标条不再横向藏**：窄面板先显示轮/步与上下文占用环，其余进「更多指标」浮层，高度恒定，极窄退回原滚动布局
-            - **焦点与触控**：主题按钮焦点环、抽屉与顶栏动作、可点区语义与 `ActivateIntent`；顶栏动作、抽屉图标盒、SFTP 头部/路径栏/行 40dp 下限
-            - **设置与清理**：整页设置加上同款搜索与空态；运行手册 emoji 图标换 Material 映射；SFTP 行按面板宽切换完整时间；删掉未用的 `tab_bar_widget.dart`；新增 12 个 UI 契约测试，全量 3270 通过
+            - **状态语法**：`cBrand` 改为 run 蓝（焦点 / 主操作 / 运行中），新增 NVIDIA 绿 accent（完成 / 在线 / 品牌标记）；新增 `lib/widgets/instrument.dart` 仪表件库：7 态 `StatusBadge`（已执行 / 执行中 / 等待确认 / 已拦截 / 已回滚 / 已连接 / 未测试）、刻度进度条 `TickedProgressBar`、网格底 `GridBackground`、扫描线蒙层 `InstrumentScrim`、输入框与开关材质
+            - **材质层**：6 档表面阶梯（inset → canvas → s1–s4，亮度严格递增由 `theme_surface_ladder_test` 锁定），圆角 2–4px，卡片 `boxShadow: none` 只靠发丝线分层，只有浮层带 `shadowFloat`；深色三档灰字对全部表面 ≥4.5:1
+            - **字体离线打包**：Inter（400/500/600/700）+ Roboto Mono（读数 / 标识符 / 表头），中文回落 MiSans，终端保留 JetBrains Mono；两套字体按 SIL OFL 1.1 随包分发，OFL 全文随包打包并登记进应用许可清单
+            - **终端工作区**：42px 顶栏 + 下边线，标签等宽 11.5px、选中 s1 底 + 底部 2px run 指示条，运行中标签连接点换旋转环；右键菜单 s3 底 + 强描边 + 浮层投影；命令面板（Ctrl+K）分组标题等宽大写、选中行 s4 底 + 绿图标、扫描线蒙层
+            - **AI 面板**：桌面固定 436px 列（旧键 `aiPanelWidthV2` 忽略，新版拖动宽度记入 `aiPanelWidthV3`）；证据行左侧 2px 状态槽 + `$` 提示符，结论卡 s1 底 + kicker，执行计划勾选清单，用户消息左侧粗刻度条 + 等宽 `YOU`，事件区 24px 网格；发送键 30×30 方角 run 底、停止态 9×9 红方块；底坞四边 14、输入框内四边 10、起始单行
+            - **抽屉与一级页**：抽屉 s1 底 + 左边线无阴影，分区标签底部 2px 蓝条，列表行选中 s2 + 左侧 2px 蓝条；台账 / 审计 / 设置 / 主机 / 运维手册 / SFTP / 监控表头与读数改等宽，分节标题 19/700，主机卡 s1 无阴影 + 选中左蓝条
+            - **修复与测试**：深色主题此前套用浅色 `inputDecorationTheme` 导致 SFTP 编辑框发白，现按主题取 canvas 底与焦点 / 错误描边；SFTP 路径栏编辑态点返回箭头或提交空串都退出编辑回到面包屑；新增 4 个 UI 契约测试文件，全量 3353 通过 / 34 跳过，`flutter analyze` 0 error / 0 warning
 
             #### 📁 继续包含
 
+            - v1.5.10 的「界面好读、底栏有预算、焦点看得见」：AI 回答正文 13px 并收口 Markdown 层级，深色三档灰字对全部表面 ≥4.5:1；`resolveBottomStack` 给手机底栏定层叠预算（常驻 ≤2 层、收单行、其余收进可展开清单），空会话 3 个可点示例，指标条窄屏先显轮/步与上下文环、其余进「更多指标」；主题焦点环、抽屉与顶栏语义、40dp 触控下限；整页设置加搜索，运行手册 emoji 换 Material 图标，SFTP 行按面板宽切换完整时间
             - v1.5.9 的「台账读得懂、回滚有账，14 种语言对齐」：变更台账每条记录给出命令解释、影响范围、回滚方式与结果（成功/失败/跳过/未处理，含时间与错误）；执行证据与结构化目标写入快照；按主机总览 + SQL 筛选排序分页；90 天先脱敏导出 NDJSON 再裁剪；14 语言对齐，手机端权限按钮、底部弹层、AI 面板位置与抽屉宽度修复
             - v1.5.8 的「记得住服务器的 AI」：主机记忆（三级作用域 + TTL + 预算注入）、连接与工作流草案（审阅确认才落库、凭据不经模型）、注入边界防伪造、可逆性证据化与失败任务逐项回滚、送模型全链路脱敏、空闲渲染不再烧帧
             - v1.5.7 的「先预演、可回滚、有证据」：写操作前出计划卡（真实 diff + dry-run、校验不过回灌修配置），一次任务一个整体快照逆序回滚并逐项给证据，七类验证门（未验证不放行）；主机画像、托管长任务、多机灰度发布、定时巡检 Runbook、长会话压缩重做（80% 触发 / 90% 兜底、关键事实确定性抽取）、手机固定竖屏
@@ -304,19 +306,21 @@ jobs:
 
             AI Terminal is a cross-platform app that deeply integrates an AI assistant with SSH and local terminals. Whether you're a beginner who just rented a VPS, a developer tired of googling commands, or a DevOps engineer managing dozens of servers — open it, tell the AI what you want in plain English (or Chinese), and it handles the rest. Safe, transparent, and under your control.
 
-            ### 🆕 What's New in v1.5.10 · Readable UI, a Bottom-Stack Budget, Visible Focus
+            ### 🆕 What's New in v1.5.11 · Industrial-Instrument Redesign
 
-            This release takes the interface from usable to readable: AI answer prose moves to 13px under one Markdown hierarchy, the three dark secondary grays clear 4.5:1 on every surface, the phone bottom stack gets a layering budget, empty sessions offer clickable examples, the metrics bar stops hiding sideways, and touch targets and keyboard focus are brought up to accessibility requirements.
+            This release gives the interface a new material layer and status grammar: colour is a signal only (blue = happening now, green = done / online, amber = waiting on you, red = failed / blocked), cards are separated by hairlines instead of shadows, controls are square-cornered, and the event area sits on a 24px grid. Type moves to bundled Inter and Roboto Mono while the terminal keeps JetBrains Mono as an option. Capabilities and layout are unchanged; two bugs are fixed — white SFTP editor fields under the dark theme, and the SFTP path-bar back arrow not leaving edit mode.
 
-            - **Prose that reads** — AI answer Markdown levels go through one `buildAgentMarkdownStyle` (body `fAgentBody` 10px → 13px); dark `textMuted` / `textSub` clear 4.5:1 on every surface, with a light-theme screenshot review
-            - **A bottom-stack budget** — the pure `resolveBottomStack` rule keeps at most two persistent layers on a phone in portrait, one line each, no duplicate reporting, with the rest in a collapsible list; desktop layout is unchanged
-            - **An empty session you can act on** — three clickable example tasks in the AI empty state (they fill the input, never send); the host list FAB is "Add host" again and the AI tip becomes an empty-state text link
-            - **Metrics stop hiding sideways** — a narrow panel shows rounds/steps and the context ring first, tucks the rest behind a "More metrics" overlay at constant height, and falls back to scrolling when very narrow
-            - **Focus and touch** — theme-button focus rings, drawer and top-bar actions, hit-region semantics and `ActivateIntent`; 40dp floors for top-bar actions, drawer icon boxes and the SFTP header / path bar / rows
-            - **Settings and cleanup** — the full settings page gets the same search and empty state; runbook emoji icons map to Material icons; SFTP row time switches to full form by panel width; the unused `tab_bar_widget.dart` is gone; 12 new UI contract tests, 3,270 passing
+            - **Status grammar** — `cBrand` becomes run blue (focus / primary action / running) and a new NVIDIA-green accent covers done / online / brand marks; a new `lib/widgets/instrument.dart` kit: 7-state `StatusBadge` (executed / running / waiting for confirmation / blocked / rolled back / connected / untested), `TickedProgressBar`, `GridBackground`, `InstrumentScrim`, plus field and switch materials
+            - **Material layer** — six surface steps (inset → canvas → s1–s4, strictly ascending, locked by `theme_surface_ladder_test`), 2–4px radii, `boxShadow: none` on cards with hairlines doing the layering and only floating layers carrying `shadowFloat`; all three dark secondary grays clear 4.5:1 on every surface
+            - **Fonts bundled offline** — Inter (400/500/600/700) + Roboto Mono (readouts / identifiers / table headers), MiSans as CJK fallback, JetBrains Mono still selectable in the terminal; both families ship under SIL OFL 1.1 with the licence text bundled and registered in the app's licence list
+            - **Terminal workspace** — 42px top bar with a bottom line, mono 11.5px tabs with an s1 fill and a 2px run underline when active, the running tab's connection dot becomes a spinner; the context menu is s3 with a strong outline and the floating shadow; the command palette (Ctrl+K) gets mono uppercase group titles, s4 selected rows with an accent icon and a scanline scrim
+            - **AI panel** — fixed 436px column on desktop (old `aiPanelWidthV2` key ignored; widths dragged here are stored under `aiPanelWidthV3`); evidence rows carry a 2px status slot and `$` prompt, the conclusion card is s1 with a kicker, the plan is a checklist, user messages become a left tick bar plus a mono `YOU` label, the event area gets the 24px grid; a 30×30 square run-blue send button with a 9×9 red stop square; dock gutters 14 on all sides, input 10 inside, starting single-line
+            - **Drawers and pages** — drawers move to an s1 fill with a left line and no shadow, section tabs get a 2px blue bottom bar, selected rows sit on s2 with a 2px blue bar on the left; ledger / audit / settings / hosts / runbooks / SFTP / monitor headers and readouts switch to mono, section titles to 19/700, host cards to s1 without shadows and a blue left bar when selected
+            - **Fixes and tests** — the dark theme had been using the light `inputDecorationTheme`, turning SFTP editor fields white; it now takes the canvas fill and focus / error outlines per theme. In the SFTP path bar the back arrow and an empty submit both leave edit mode back to the breadcrumb. Four new UI contract test files, 3,353 passing / 34 skipped in total, `flutter analyze` 0 errors / 0 warnings
 
             #### 📁 Still included
 
+            - The v1.5.10 "readable UI, a bottom-stack budget, visible focus" release: AI answer prose at 13px under one Markdown hierarchy, the three dark secondary grays clearing 4.5:1 on every surface; `resolveBottomStack` gives the phone bottom stack a layering budget (at most two persistent layers, one line each, the rest in a collapsible list), three clickable example tasks in the empty state, and a metrics bar that shows rounds/steps and the context ring first on narrow panels with the rest behind "More metrics"; theme-button focus rings, drawer and top-bar semantics, 40dp touch floors; searchable full settings page, runbook emoji mapped to Material icons, SFTP row time switching to full form by panel width
             - The v1.5.9 "a ledger you can read, rollbacks on the record" release: every change record explains the command, its scope, its rollback method and outcome (success / failed / skipped / pending with timestamp and error); execution evidence and structured targets snapshotted at write time; per-host overview plus SQL filtering, sorting and paging; records older than 90 days exported redacted to NDJSON before pruning; 14-language UI realigned and phone fixes for the permission pill, bottom sheets, AI panel position and drawer width
             - The v1.5.8 "the agent remembers the server" release: host memory (three scopes + TTL + budgeted injection), connection and workflow drafts (review before write, credentials never through the model), forgery-proof memory injection, demonstrated reversibility with per-item rollback evidence, redaction on every path to the model, and no idle rendering burn
             - The v1.5.7 "rehearse before, roll back after, finish with evidence" release: a plan card with real diff and dry-run before any write, one snapshot per task rolled back in reverse with per-item evidence, a seven-kind verification gate (no proof, no green); host profiles, managed long jobs, batched multi-host rollouts with a canary, scheduled runbook inspection, long-session compaction redone (80% trigger / 90% fuse, deterministic fact extraction), and phones locked to portrait

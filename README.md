@@ -10,7 +10,7 @@
     <a href="https://github.com/keiskeies/ai_terminal/issues">Issues</a>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.5.10-orange?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-1.5.11-orange?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/platforms-5-green?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/languages-14-blue?style=flat-square" alt="Languages" />
@@ -27,13 +27,13 @@
 ---
 
 <p align="center">
-  <img src="./docs/screenshots/agent-audit-workflow-dark-en.gif" width="960" alt="AI agent server audit workflow" />
+  <img src="./docs/screenshots/session-dark-en.png" width="960" alt="AI agent session analysing disk usage on a Debian host" />
   <br />
-  <sub>A real Agent health check on a CentOS 8 server: model reasoning → 6-step plan → remote commands → evidence → conclusion; English UI / dark theme</sub>
+  <sub>A real Agent session: analysing disk usage on a Debian host — evidence rows with command, duration and a status badge, SSH terminal and SFTP on the left, AI panel on the right; English UI / dark theme</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.10</strong></a>
+  <a href="https://github.com/keiskeies/ai_terminal/releases"><strong>Download v1.5.11</strong></a>
   ·
   <a href="https://ai-terminal.keiskei.top">Visit the website</a>
 </p>
@@ -53,6 +53,19 @@ A chat assistant tells you what to run. AI Terminal runs it on your servers and 
 ## At a glance
 
 `5 platforms` · `14 UI languages` · `22 AI providers` · `90+ preset models` · `27 built-in tools` · `8 slash commands` · `11 web search backends`
+
+## New in 1.5.11
+
+This release gives the interface a new material layer and status grammar — "industrial instrument": colour is a signal only (blue = happening now, green = done / online, amber = waiting on you, red = failed / blocked), cards are separated by hairlines instead of shadows, controls are square-cornered, and the event area sits on a 24px graph-paper grid. Type moves to bundled Inter and Roboto Mono, while the terminal keeps JetBrains Mono as an option. Capabilities and layout are unchanged; two bugs are fixed along the way — white SFTP editor fields under the dark theme, and the SFTP path-bar back arrow failing to leave edit mode.
+
+- **Status grammar**: the `cBrand` series becomes run blue (focus / primary action / running) and a new NVIDIA-green accent covers done / online / brand marks; amber is reserved for waiting on a decision and red for failure or interception. A new `lib/widgets/instrument.dart` kit ships a 7-state `StatusBadge` (executed / running / waiting for confirmation / blocked / rolled back / connected / untested), `TickedProgressBar`, `GridBackground`, `InstrumentScrim`, plus field and switch materials
+- **Material layer**: six surface steps (inset → canvas → s1 → s2 → s3 → s4, locked strictly ascending by `theme_surface_ladder_test`), 2–4px radii, `boxShadow: none` on cards with hairlines doing the layering and only floating layers carrying `shadowFloat`; all three dark secondary grays clear 4.5:1 on every surface
+- **Fonts bundled offline**: Inter (400/500/600/700) for the UI, Roboto Mono for readouts / identifiers / table headers, MiSans as the CJK fallback; JetBrains Mono stays selectable in the terminal; both new families ship under SIL OFL 1.1 with the licence text bundled and registered in the app's licence list
+- **Terminal workspace**: a 42px canvas top bar with a bottom line, mono 11.5px tabs with an s1 fill and a 2px run underline on the active tab; the connection dot of a running tab becomes a spinner, otherwise a green connected or red failed dot; the context menu is s3 with a strong outline and the floating shadow; the command palette (Ctrl+K) gets mono uppercase group titles, s4 selected rows with an accent icon and a scanline scrim
+- **AI panel**: fixed 436px column on desktop (the old `aiPanelWidthV2` key is ignored; widths dragged in this version are stored under `aiPanelWidthV3`); evidence rows carry a 2px status slot and `$` prompt on the left, the conclusion card is s1 with a kicker, the execution plan is a checklist, user messages become a left tick bar plus a mono `YOU` label, and the event area gets the 24px grid; the send button is a 30×30 square in run blue with a 9×9 red square for stop; the bottom dock uses 14 on all four sides and the input 10 inside, starting as a single line
+- **Drawers and pages**: drawers move to an s1 fill with a left line and no shadow, section tabs get a 2px blue bottom bar, selected list rows sit on s2 with a 2px blue bar on the left; ledger / audit / settings / hosts / runbooks / SFTP / monitor headers and readouts switch to mono, section titles to 19/700, host cards to s1 without shadows and a blue bar when selected
+- **Two fixes**: the dark theme had been using the light `inputDecorationTheme`, which turned SFTP editor fields white — it now takes the canvas fill and focus / error outlines per theme; in the SFTP path bar, the back arrow and an empty submit both leave edit mode and return to the breadcrumb
+- **Tests**: four new UI contract test files (dock gutters, AI panel width V3 key, dark input theme, SFTP path-bar back) and updated surface-ladder / terminal-theme / empty-state / layout tests; 3,353 passing and 34 skipped in total, `flutter analyze` with 0 errors and 0 warnings
 
 ## New in 1.5.10
 
@@ -256,9 +269,9 @@ The Agent can also read and write the computer this app runs on, not just your s
 
 ### Experience & security
 
-- **Graphite theme**: dark and light palettes; cyan for interaction/current state, gold for data emphasis
-- **Surface ladder**: separate surface steps for chrome, panels, cards and data cards, separated by hairlines instead of heavy borders; inline code is tinted by color rather than a background patch
-- **Cleaner controls**: circular send button, a taller Agent input, no character counter, and the tab status dot as the only connection indicator
+- **Instrument palette and status semantics**: dark and light sets; blue = happening now (focus, primary action, running), green = done / online / brand mark, amber = waiting on your decision, red = failed / blocked — every state carries an icon and a word as well, so colour is never the only signal
+- **Surfaces and materials**: six base steps (inset / canvas / s1–s4) layered by hairlines, no shadows on cards and shadows only on floating layers, 2–4px radii; rigid text (readouts, identifiers, table headers) uses one mono face with tabular figures, and the event area sits on a 24px grid
+- **Cleaner controls**: a 30×30 square send button (a red square while stopping), equal gutters on all four sides of the bottom dock, a fixed 436px AI column on desktop, and only the per-tab status dot in the top bar (a spinner while that tab runs)
 - **Structured Agent log**: filter by level, tag, or current task; one line per event; copy the filtered view
 - **Interface language coverage**: the Agent operation sheet, Web Search, MCP servers, Diagnostics, built-in runbooks, and the terminal context menu follow the interface language in all 14 locales
 - **14 UI languages**: 简体中文, English, 日本語, 한국어, Deutsch, Français, Русский, Español, Português, العربية, Italiano, हिन्दी, ไทย, Tiếng Việt
@@ -267,13 +280,13 @@ The Agent can also read and write the computer this app runs on, not just your s
 
 ## Screenshots: server management & operations
 
-| Agent audit result | Server inventory |
+| Analysis answer and tables | Server inventory |
 |:---:|:---:|
-| <img src="./docs/screenshots/server-audit-dark-en.png" width="440" /> | <img src="./docs/screenshots/server-list-dark-en.png" width="440" /> |
+| <img src="./docs/screenshots/analysis-dark-en.png" width="440" /> | <img src="./docs/screenshots/server-list-dark-en.png" width="440" /> |
 
-| Agent operation sheet | Terminal context menu |
+| Agent session in progress | Terminal context menu |
 |:---:|:---:|
-| <img src="./docs/screenshots/operation-sheet-dark-en.png" width="440" /> | <img src="./docs/screenshots/terminal-context-menu-dark-en.png" width="440" /> |
+| <img src="./docs/screenshots/server-audit-dark-en.png" width="440" /> | <img src="./docs/screenshots/terminal-context-menu-dark-en.png" width="440" /> |
 
 | SFTP file manager | Activity log & audit |
 |:---:|:---:|
@@ -283,20 +296,20 @@ The Agent can also read and write the computer this app runs on, not just your s
 |:---:|:---:|
 | <img src="./docs/screenshots/runbooks-dark-en.png" width="440" /> | <img src="./docs/screenshots/settings-overview-dark-en.png" width="440" /> |
 
-| Appearance & themes | Task notifications |
+| Appearance & themes | Command palette |
 |:---:|:---:|
-| <img src="./docs/screenshots/settings-dark-en.png" width="440" /> | <img src="./docs/screenshots/task-notifications-dark-en.png" width="440" /> |
+| <img src="./docs/screenshots/settings-dark-en.png" width="440" /> | <img src="./docs/screenshots/command-palette-dark-en.png" width="440" /> |
 
-- **Agent audit result**: a real Agent health-checks a CentOS 8 container: 6-step plan, 14 remote commands, one failed package install against EOL repos, and a conclusion with risks. Live CPU/memory/disk/network metrics stay visible and evidence can be expanded.
-- **Server inventory**: groups, search, quick connect, and terminal/SFTP shortcuts; the hosts shown are a private demo environment.
-- **Agent operation sheet**: conclusion first, then plan, run metrics, and expandable evidence.
-- **Terminal context menu**: right-click groups local edit/export actions, selection actions for the Agent, font size, split panes, command history, and remote SFTP / audit entry points.
-- **SFTP file manager**: a side panel next to the terminal — browse remote directories, upload/download, preview and edit; remote paths use POSIX separators on every client OS.
-- **Activity log & audit**: command, time, host, result and safety verdict are traceable per row, with search and copy-with-output.
-- **Built-in runbooks**: inspection, security, deployment, troubleshooting and maintenance templates, localized to English, run in one tap.
-- **Settings drawer**: terminal, AI model, Agent, security, MCP servers, web search, house rules, notifications and language in one scrollable list, with the settings you changed pinned on top.
-- **Appearance & themes**: dark/light/system, eight terminal palettes with a live preview of your own prompt, and font size.
-- **Task notifications**: DingTalk / Feishu / WeCom webhooks, with a choice of every run or failures only.
+- **Analysis answer and tables**: the Agent breaks disk usage into a Markdown table with sizes (a level-by-level walk of the 93G `/home/cjm`), calls out "three identical 5.18G database copies", and explains the `/var/lib/docker` that `du` could not read for lack of permission; terminal and SFTP sit beside the panel.
+- **Server inventory**: groups, search and a new-host button, with one-click terminal or SFTP; the hosts shown are a private demo environment (public addresses are pixelated).
+- **Agent session in progress**: evidence rows show the command, duration and an "Executed" status badge, key points are quoted with a blue bar, and the green dot on the tab means connected; SFTP on the left is parked in the session's working directory (`checkpoints` / `jobs`).
+- **Terminal context menu**: grouped by purpose — edit and export, font size, split panes, remote SFTP / audit / change-record entry points; square dark surface with the destructive `Clear scrollback` in red.
+- **SFTP file manager**: a side panel next to the terminal — browse remote directories, upload/download, preview and edit; sizes and times use mono type; remote paths use POSIX separators on every client OS.
+- **Activity log & audit**: each row records the command, time, host and safety verdict (`Allowed` green / `Not run` amber), with search and copy-with-output.
+- **Built-in runbooks**: host inspection, service down, high CPU, memory and OOM, disk, slow query, and application release templates, run in one tap.
+- **Settings drawer**: grouped cards for terminal, AI model, Agent, security and MCP servers; settings you changed are pinned on top under `CHANGED`, with a search field above.
+- **Appearance & themes**: dark / light / system, eight terminal palettes (including the default Instrument palette) with a live prompt preview, and font size.
+- **Command palette**: opened with `Ctrl+K`, lists runnable actions and navigation in groups; the selected row is s4 with an accent icon, and the footer shows the keys.
 
 ## Download
 
@@ -304,11 +317,11 @@ Get the latest build from [GitHub Releases](https://github.com/keiskeies/ai_term
 
 | Platform | File |
 |---|---|
-| macOS | `AI_Terminal_v1.5.10_macOS.zip` |
-| iOS | `AI_Terminal_v1.5.10_iOS.ipa` (unsigned) |
-| Android | `AI_Terminal_v1.5.10_Android.apk` |
-| Windows | `AI_Terminal_v1.5.10_Windows.zip` |
-| Linux x64 | `AI_Terminal_v1.5.10_Linux_x64.tar.gz` |
+| macOS | `AI_Terminal_v1.5.11_macOS.zip` |
+| iOS | `AI_Terminal_v1.5.11_iOS.ipa` (unsigned) |
+| Android | `AI_Terminal_v1.5.11_Android.apk` |
+| Windows | `AI_Terminal_v1.5.11_Windows.zip` |
+| Linux x64 | `AI_Terminal_v1.5.11_Linux_x64.tar.gz` |
 
 If macOS reports that the developer cannot be verified:
 
@@ -327,7 +340,7 @@ git clone https://github.com/keiskeies/ai_terminal.git
 cd ai_terminal/ai_terminal
 
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+flutter gen-l10n   # generates lib/l10n/app_localizations*.dart (gitignored; required on a clean checkout)
 flutter run
 ```
 
